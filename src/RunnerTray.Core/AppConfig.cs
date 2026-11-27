@@ -44,6 +44,21 @@ public sealed class AppConfig
 
     public bool NotifyOnSuccess { get; set; }
 
+    /// <summary>Notify when a run starts.</summary>
+    public bool NotifyOnStart { get; set; }
+
+    /// <summary>Notify when a workflow passes after it failed on the same branch.</summary>
+    public bool NotifyOnFixed { get; set; } = true;
+
+    /// <summary>Notify when a workflow fails again after a failure. Needs NotifyOnFailure.</summary>
+    public bool NotifyStillFailing { get; set; } = true;
+
+    /// <summary>No notifications for these: "repo", "owner/repo" or "repo/Workflow name". Case does not matter.</summary>
+    public List<string> MutedWorkflows { get; set; } = new();
+
+    /// <summary>No run notifications until this time. Null: not paused.</summary>
+    public DateTimeOffset? NotificationsPausedUntil { get; set; }
+
     /// <summary>Download and install new versions automatically (installed version only).</summary>
     public bool AutoUpdate { get; set; } = true;
 
@@ -124,6 +139,11 @@ public sealed class AppConfig
         RunnerNameFilter = (RunnerNameFilter ?? "").Trim();
         DockerJobLabel = (DockerJobLabel ?? "").Trim();
         DockerWorkDir = string.IsNullOrWhiteSpace(DockerWorkDir) ? "/actions-runner/_work" : DockerWorkDir.Trim();
+        MutedWorkflows = (MutedWorkflows ?? new List<string>()).Select(m => (m ?? "").Trim().Trim('/').Trim()).Where(m => m.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (NotificationsPausedUntil is { } until && until > DateTimeOffset.Now.AddDays(7))
+        {
+            NotificationsPausedUntil = DateTimeOffset.Now.AddDays(7); // a hand-edited pause cannot hide notifications for ever
+        }
 
         // A shortcut that cannot be read is kept as written, so the app can say which text is wrong.
         Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? ""

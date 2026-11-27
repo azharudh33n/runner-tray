@@ -100,6 +100,19 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Shortcut key").And(cf.ByControlType(ControlType.ComboBox))));
     }
 
+    [Fact]
+    public void Settings_offers_notification_events_and_a_mute_list()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        foreach (var name in new[] { "Notify when a run starts", "Notify when a failing workflow is fixed", "Notify when a workflow fails again" })
+        {
+            Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.CheckBox))));
+        }
+
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Mute workflows").And(cf.ByControlType(ControlType.Edit))));
+    }
+
     [Theory]
     [InlineData("panel", "RunnerTray")]
     [InlineData("settings", "Settings - RunnerTray")]

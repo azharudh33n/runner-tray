@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Better notifications:** RunnerTray tells you when a workflow is fixed or is still failing, and optionally when a run starts. Several events in one refresh come as one notification; click it to open the latest run.
+- **Mute** repositories or workflows in Settings, and **pause** notifications for 1 hour or until tomorrow from the tray menu. RunnerTray stays quiet during Windows Do Not Disturb, presentations and full-screen apps.
 - **Hide passing runs** setting: the Recent runs list leaves out runs that passed and keeps every other run, including ones waiting for approval. The summary still counts every run. (#11)
 - **Shortcut key** to open or close the panel from anywhere, Win+Shift+R by default. Change it or turn it off in Settings. If another app already uses it, RunnerTray says so once and keeps running. (#12)
 - **Start with Windows** is on after a new install (portable: off, as before). Updates keep your choice.

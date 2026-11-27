@@ -49,8 +49,10 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
 - **This machine:** if your runners run in Docker containers on this PC,
   RunnerTray shows which repository and job each container is running, with a
   live timer.
-- **Notifications** when a run fails (optional: when a run passes). Click the
-  notification to open the run.
+- **Notifications** when a run fails, is fixed, or is still failing (optional: when a run starts or
+  passes). Several events in one refresh come as one notification. Click it to open the run. Mute
+  a repository or workflow in **Settings**. Right-click the icon, then **Notifications** to pause
+  for 1 hour or until tomorrow. RunnerTray stays quiet during Do Not Disturb and full-screen apps.
 
   ![Notification for a failed run](docs/notification.png)
 
@@ -185,7 +187,8 @@ Right-click the icon, then **Settings**. Changes apply at once. The settings are
 | Runner name contains | all | Only show runners whose name contains this text. |
 | Docker label on this PC | off | Label of runner containers on this PC, for example `ci-job=build-box`. Turns on **This machine**. |
 | Runner work folder | `/actions-runner/_work` | Work folder inside those containers. |
-| Notifications | failures | Notify when a run fails, passes, or both. |
+| Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
+| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. |
 | Shortcut key | Win+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
