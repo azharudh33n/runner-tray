@@ -69,8 +69,9 @@ internal sealed class TrayApp : ApplicationContext
             if (SnapshotStore.Load() is { } saved)
             {
                 _services.Source.Seed(saved);
-                _last = saved;
-                _popup.ShowSnapshot(saved);
+                _last = RunFilter.Apply(saved, _config, null); // the login is known after the first refresh
+                _popup.FilterNote = RunFilter.Note(_config, null);
+                _popup.ShowSnapshot(_last);
             }
 
             _configWatcher = WatchConfig();
@@ -117,6 +118,7 @@ internal sealed class TrayApp : ApplicationContext
         switch (options.TestUi)
         {
             case "settings": Post(OpenSettings); break;
+            case "settings-then-panel": Post(() => { OpenSettings(); OpenPopup(); }); break;
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
@@ -189,9 +191,9 @@ internal sealed class TrayApp : ApplicationContext
             var fetched = await _source.FetchAsync(CancellationToken.None);
 
             // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
-            // Stale snapshots carry the last unfiltered data, so they are filtered too.
+            // The source keeps every run it read, unfiltered; stale snapshots carry that data, so they are filtered too.
             var snapshot = RunFilter.Apply(fetched, _config, ViewerLogin);
-            _popup.FilterNote = RunFilter.Note(fetched, snapshot, _config, ViewerLogin);
+            _popup.FilterNote = RunFilter.Note(_config, ViewerLogin);
             _failuresInRow = snapshot.Failure is FailureKind.Offline or FailureKind.ServerError or FailureKind.Unexpected
                 ? _failuresInRow + 1
                 : 0;
@@ -206,7 +208,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
 
                 Notify(snapshot);
-                SnapshotStore.Save(snapshot);
+                SnapshotStore.Save(fetched); // unfiltered, so a wider filter after a restart still has runs to show
             }
 
             _last = snapshot;
@@ -544,9 +546,7 @@ internal sealed class TrayApp : ApplicationContext
 
         if (_options.Demo)
         {
-            _config = updated;
-            _popup.HidePassingRuns = updated.HidePassingRuns;
-            ApplyHotkey();
+            ApplyConfig(updated); // nothing is saved; refreshes at once with new notification memory, so old runs do not notify
             return;
         }
 

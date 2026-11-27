@@ -117,8 +117,9 @@ public sealed class GitHubSource : IDataSource
 
             _insights = _insights.Learn(runs);
 
-            var top = runs.OrderByDescending(r => r.Created).Take(_config.RunCount).ToList();
-            var snapshot = new Snapshot(_owner!, _ownerIsOrg, top, runners, null, _now())
+            // Every run read, newest first. RunFilter applies the scope filters, then keeps RunCount runs.
+            var all = runs.OrderByDescending(r => r.Created).ToList();
+            var snapshot = new Snapshot(_owner!, _ownerIsOrg, all, runners, null, _now())
             {
                 Insights = _insights,
                 DataAt = _now(),
@@ -359,8 +360,28 @@ public sealed class GitHubSource : IDataSource
     private async Task<IReadOnlyList<RunInfo>> GetRunsAsync(string repo, CancellationToken ct)
     {
         using var doc = await _api.GetJsonAsync(
-            $"repos/{Uri.EscapeDataString(_owner!)}/{Uri.EscapeDataString(repo)}/actions/runs?per_page=5", ct);
+            $"repos/{Uri.EscapeDataString(_owner!)}/{Uri.EscapeDataString(repo)}/actions/runs?{RunsQuery()}", ct);
         return doc.RootElement.GetProperty("workflow_runs").EnumerateArray().Select(r => ParseRun(repo, r)).ToList();
+    }
+
+    /// <summary>
+    /// Scope filters GitHub can apply itself, so the runs read per repository match them: actor for Only my runs,
+    /// branch for one exact branch name. RunFilter still checks every run. Other settings give other cache keys.
+    /// </summary>
+    private string RunsQuery()
+    {
+        var query = "per_page=5";
+        if (_config.OnlyMyRuns && !string.IsNullOrEmpty(_login))
+        {
+            query += $"&actor={Uri.EscapeDataString(_login)}";
+        }
+
+        if (RunFilter.ExactBranch(_config.BranchFilter) is { } branch)
+        {
+            query += $"&branch={Uri.EscapeDataString(branch)}";
+        }
+
+        return query;
     }
 
     internal static RunInfo ParseRun(string repo, JsonElement r) => new(
