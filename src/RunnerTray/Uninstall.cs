@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Win32;
 
 namespace RunnerTray;
 
@@ -13,14 +12,11 @@ namespace RunnerTray;
 /// Portable: wherever the user extracted the zip.
 ///
 /// Outside the install folder RunnerTray creates: the sign-in in Windows Credential Manager,
-/// the Start with Windows registry value, %LOCALAPPDATA%\RunnerTray-data (cache, logs, last data)
+/// the Start with Windows registry values (<see cref="StartupEntry"/>), %LOCALAPPDATA%\RunnerTray-data (cache, logs, last data)
 /// and %APPDATA%\RunnerTray (settings). <see cref="CleanUp"/> removes them.
 /// </summary>
 internal static class Uninstall
 {
-    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string RunValue = "RunnerTray";
-
     /// <summary>Folder with Update.exe when installed with Setup.exe, otherwise null.</summary>
     public static string? InstallRoot
     {
@@ -44,44 +40,17 @@ internal static class Uninstall
             ? Path.Combine(root, "RunnerTray.exe")
             : Environment.ProcessPath ?? Application.ExecutablePath;
 
-    public static bool StartupEnabled()
+    /// <summary>Turns Start with Windows on for this copy after Setup.exe installs it for the first time.</summary>
+    public static void EnableStartupAfterInstall()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(RunValue) is string;
-    }
-
-    public static void SetStartup(bool enabled)
-    {
-        try
+        if (StartupEntry.CurrentUser.Set(true, LaunchPath))
         {
-            if (enabled)
-            {
-                // The Run key can be missing on new or cleaned-up Windows profiles: create it.
-                using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
-                key.SetValue(RunValue, $"\"{LaunchPath}\"");
-            }
-            else
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-                key?.DeleteValue(RunValue, throwOnMissingValue: false);
-            }
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-        {
-            Log.Warn($"Could not change Start with Windows: {ex.Message}");
+            Log.Info($"Installed: Start with Windows turned on ({LaunchPath}).");
         }
     }
 
-    /// <summary>If Start with Windows points somewhere else (old copy, moved folder), point it at this copy.</summary>
-    public static void RepairStartup()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        if (key?.GetValue(RunValue) is string value && !value.Contains(LaunchPath, StringComparison.OrdinalIgnoreCase))
-        {
-            Log.Info($"Start with Windows pointed at {value}; updating it to this copy.");
-            SetStartup(true);
-        }
-    }
+    /// <summary>If Start with Windows runs another copy (old version, moved folder), point it at this copy.</summary>
+    public static void RepairStartup() => StartupEntry.CurrentUser.Repair(LaunchPath);
 
     /// <summary>
     /// Removes everything RunnerTray created outside its install folder. Never throws.
@@ -89,11 +58,7 @@ internal static class Uninstall
     /// </summary>
     public static void CleanUp(bool keepSettings)
     {
-        Try(() =>
-        {
-            using var run = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            run?.DeleteValue(RunValue, throwOnMissingValue: false);
-        });
+        Try(StartupEntry.CurrentUser.Remove);
         Try(() => new CredentialManagerStore().Delete("github"));
         Try(() =>
         {

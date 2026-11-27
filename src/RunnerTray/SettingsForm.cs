@@ -25,7 +25,7 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
 
-    public SettingsForm(AppConfig config, string account, bool startWithWindows, bool updatesAvailable)
+    public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable)
     {
         _config = config.Clone();
 
@@ -98,6 +98,15 @@ internal sealed class SettingsForm : Form
         Check(_notifyPass);
         Row("Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
         Check(_startup);
+        if (startup == StartupState.DisabledInWindows)
+        {
+            const string hint = "Turned off in Task Manager. Select it to turn it back on.";
+            _startup.AccessibleDescription = hint;
+            var note = new Label { Text = hint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
+            grid.Controls.Add(note);
+            grid.SetColumnSpan(note, 2);
+        }
+
         Check(_autoUpdate);
         _autoUpdate.Enabled = updatesAvailable;
         if (!updatesAvailable)
@@ -134,7 +143,7 @@ internal sealed class SettingsForm : Form
         _dockerDir.Text = _config.DockerWorkDir;
         _notifyFail.Checked = _config.NotifyOnFailure;
         _notifyPass.Checked = _config.NotifyOnSuccess;
-        _startup.Checked = startWithWindows;
+        _startup.Checked = startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
     }
 

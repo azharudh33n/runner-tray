@@ -4,6 +4,9 @@
 
 - **Hide passing runs** setting: the Recent runs list leaves out runs that passed and keeps every other run, including ones waiting for approval. The summary still counts every run. (#11)
 - **Shortcut key** to open or close the panel from anywhere, Win+Shift+R by default. Change it or turn it off in Settings. If another app already uses it, RunnerTray says so once and keeps running. (#12)
+- **Start with Windows** is on after a new install (portable: off, as before). Updates keep your choice.
+- Start with Windows shows the truth when you turn RunnerTray off in Task Manager's Startup tab: the menu says "turned off in Task Manager", and selecting it turns it back on. Uninstalling also removes the Task Manager mark. If the setting cannot be saved, RunnerTray tells you.
+- Demo mode no longer changes the real Start with Windows setting.
 - Each run's **commit message or pull request title** appears in its tooltip and is read by screen readers. No extra GitHub requests. (#13)
 
 ## 0.9.9 (beta)

@@ -16,7 +16,9 @@ internal static class Program
     private static int Main(string[] args)
     {
         // Velopack handles install, update and uninstall hooks first, then returns.
+        // A first install turns Start with Windows on; updates keep the user's choice.
         VelopackApp.Build()
+            .OnAfterInstallFastCallback(_ => Uninstall.EnableStartupAfterInstall())
             .OnBeforeUninstallFastCallback(_ => Uninstall.CleanUp(keepSettings: true))
             .Run();
 

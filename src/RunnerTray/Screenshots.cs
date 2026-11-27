@@ -54,7 +54,7 @@ internal static class Screenshots
             SaveWindow(signIn, Path.Combine(folder, "sign-in.png"));
         }
 
-        using (var settings = new SettingsForm(new AppConfig { Owner = "northwind-labs" }, "Signed in with GitHub, watching northwind-labs.", true, true))
+        using (var settings = new SettingsForm(new AppConfig { Owner = "northwind-labs" }, "Signed in with GitHub, watching northwind-labs.", StartupState.On, true))
         {
             SaveWindow(settings, Path.Combine(folder, "settings.png"));
         }
@@ -243,4 +243,4 @@ internal static class Screenshots
         using var img = Image.FromFile(file);
         g.DrawImage(img, x, y, width, width * img.Height / img.Width);
     }
-}
+}

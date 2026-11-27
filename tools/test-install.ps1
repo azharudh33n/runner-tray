@@ -16,6 +16,7 @@ $data = Join-Path $env:LOCALAPPDATA 'RunnerTray-data'
 $settings = Join-Path $env:APPDATA 'RunnerTray'
 $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\RunnerTray'
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$approvedKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'
 $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\RunnerTray.lnk'
 $failures = New-Object System.Collections.Generic.List[string]
 
@@ -64,6 +65,9 @@ Start-Process (Join-Path $root 'RunnerTray.exe')
 Check (Wait-Until { Get-Process RunnerTray -ErrorAction SilentlyContinue } 20 'RunnerTray running') 'app starts from the stable launcher'
 New-Item -Path $runKey -Force -ErrorAction SilentlyContinue | Out-Null
 New-ItemProperty -Path $runKey -Name RunnerTray -Value "`"$(Join-Path $root 'RunnerTray.exe')`"" -Force | Out-Null
+# What Task Manager writes when the user turns RunnerTray off in its Startup tab.
+New-Item -Path $approvedKey -Force -ErrorAction SilentlyContinue | Out-Null
+New-ItemProperty -Path $approvedKey -Name RunnerTray -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
 cmdkey /generic:RunnerTray:github /user:RunnerTray /pass:test-token | Out-Null
 Check (Wait-Until { Test-Path $settings } 20 'settings folder') 'settings folder created'
 
@@ -93,6 +97,7 @@ Check (Wait-Until { -not (Test-Path $root) } 30 'install folder removed') 'insta
 Check (-not (Test-Path $uninstallKey)) 'Settings > Apps entry removed'
 Check (-not (Test-Path $shortcut)) 'Start menu shortcut removed'
 Check ($null -eq (Get-ItemProperty $runKey -Name RunnerTray -ErrorAction SilentlyContinue)) 'Start with Windows removed'
+Check ($null -eq (Get-ItemProperty $approvedKey -Name RunnerTray -ErrorAction SilentlyContinue)) 'Task Manager startup mark removed'
 Check (-not ((cmdkey /list:RunnerTray:github) -match 'Target:')) 'sign-in removed from Credential Manager'
 Check (-not (Test-Path $data)) 'cache and logs removed'
 Check (Test-Path $settings) 'settings kept for a reinstall (by design)'

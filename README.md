@@ -187,7 +187,7 @@ Right-click the icon, then **Settings**. Changes apply at once. The settings are
 | Runner work folder | `/actions-runner/_work` | Work folder inside those containers. |
 | Notifications | failures | Notify when a run fails, passes, or both. |
 | Shortcut key | Win+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
-| Start with Windows | off | Start RunnerTray when you sign in to Windows. |
+| Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
 
 ### Runner containers on this PC

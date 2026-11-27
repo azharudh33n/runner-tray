@@ -26,7 +26,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _configDebounce = new() { Interval = 700 };
     private readonly ToolStripMenuItem _signInItem = new();
     private readonly ToolStripMenuItem _updateItem = new() { Visible = false };
-    private readonly ToolStripMenuItem _startupItem = new("Start with &Windows") { CheckOnClick = true };
+    private readonly ToolStripMenuItem _startupItem = new("Start with &Windows");
     private readonly HotkeyWindow _hotkey = new();
 
     private AppConfig _config;
@@ -43,6 +43,7 @@ internal sealed class TrayApp : ApplicationContext
     private DateTime _lastProblemBalloon = DateTime.MinValue;
     private DateTime _ignoreConfigUntil = DateTime.MinValue;
     private string? _hotkeyProblemShown;
+    private bool _demoStartup; // demo and UI tests never touch the real Start with Windows entry
 
     public TrayApp(StartOptions options)
     {
@@ -493,15 +494,19 @@ internal sealed class TrayApp : ApplicationContext
                 TokenKind.GitHubCli => "Using the GitHub CLI sign-in (gh). You can also sign in with GitHub from the menu.",
                 _ => "Not signed in. Use Sign in with GitHub from the menu.",
             };
-        using var form = new SettingsForm(_config, account, IsStartupEnabled(), _updater.Installed);
+        var startup = CurrentStartup;
+        using var form = new SettingsForm(_config, account, startup, _updater.Installed);
         if (form.ShowDialog() != DialogResult.OK)
         {
             return;
         }
 
         var updated = form.Result;
-        SetStartup(form.StartWithWindows);
-        _startupItem.Checked = form.StartWithWindows;
+        if (form.StartWithWindows != (startup == StartupState.On))
+        {
+            SetStartup(form.StartWithWindows);
+        }
+
         if (_options.Demo)
         {
             _config = updated;
@@ -641,6 +646,7 @@ internal sealed class TrayApp : ApplicationContext
 
         sb.AppendLine($"Next refresh in:     {(_pollTimer.Enabled ? $"{_pollTimer.Interval / 1000} s" : _locked ? "paused (screen locked)" : "-")}");
         sb.AppendLine($"Last result:         {_last?.Failure.ToString() ?? "-"}{(_last?.Error is { } e ? $": {e}" : "")}");
+        sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
         sb.AppendLine($"Log folder:          {Log.Dir}");
         sb.AppendLine();
@@ -698,9 +704,10 @@ internal sealed class TrayApp : ApplicationContext
         });
         menu.Items.Add("S&ettings…", null, (_, _) => OpenSettings());
         menu.Items.Add("&Diagnostics…", null, (_, _) => OpenDiagnostics());
-        _startupItem.Checked = IsStartupEnabled();
-        _startupItem.CheckedChanged += (_, _) => SetStartup(_startupItem.Checked);
+        _startupItem.Click += (_, _) => SetStartup(!_startupItem.Checked);
         menu.Items.Add(_startupItem);
+        menu.Opening += (_, _) => SyncStartupItem(); // the user may have changed it in Task Manager
+        SyncStartupItem();
         _updateItem.Click += async (_, _) => await _updater.ApplyAndRestartAsync();
         menu.Items.Add(_updateItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -719,9 +726,34 @@ internal sealed class TrayApp : ApplicationContext
         return menu;
     }
 
-    private static bool IsStartupEnabled() => Uninstall.StartupEnabled();
+    // ---------- Start with Windows ----------
 
-    private static void SetStartup(bool enabled) => Uninstall.SetStartup(enabled);
+    private StartupState CurrentStartup => _options.Demo
+        ? (_demoStartup ? StartupState.On : StartupState.Off)
+        : StartupEntry.CurrentUser.State;
+
+    private void SetStartup(bool enabled)
+    {
+        if (_options.Demo)
+        {
+            _demoStartup = enabled;
+        }
+        else if (!StartupEntry.CurrentUser.Set(enabled, Uninstall.LaunchPath))
+        {
+            Balloon("RunnerTray", "Start with Windows could not be changed. Details were saved in the log.", ToolTipIcon.Warning, null);
+        }
+
+        SyncStartupItem();
+    }
+
+    private void SyncStartupItem()
+    {
+        var state = CurrentStartup;
+        _startupItem.Checked = state == StartupState.On;
+        _startupItem.Text = state == StartupState.DisabledInWindows
+            ? "Start with &Windows (turned off in Task Manager)"
+            : "Start with &Windows";
+    }
 
     protected override void ExitThreadCore()
     {
