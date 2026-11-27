@@ -28,7 +28,7 @@ public sealed class AppConfig
     /// <summary>Repositories whose runs come first in the list. Nothing is hidden.</summary>
     public List<string> PinnedRepos { get; set; } = new();
 
-    /// <summary>Global shortcut that opens or closes the panel, for example "Win+Shift+R". Empty: off.</summary>
+    /// <summary>Global shortcut that opens or closes the panel, for example "Ctrl+Alt+Shift+R". Empty: off.</summary>
     public string Hotkey { get; set; } = GlobalHotkey.Default;
 
     /// <summary>Refresh interval while nothing is running. Runs in progress refresh every 15 seconds.</summary>

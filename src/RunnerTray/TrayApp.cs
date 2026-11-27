@@ -384,6 +384,11 @@ internal sealed class TrayApp : ApplicationContext
 
     private void Balloon(string title, string text, ToolTipIcon icon, string? url)
     {
+        if (_options.TestUi is not null)
+        {
+            return; // UI tests start many copies; they must not fill the user's screen with notifications
+        }
+
         _balloonUrl = url;
         _icon.ShowBalloonTip(8000, title, text, icon);
     }
@@ -576,7 +581,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         var text = _config.Hotkey;
         string problem;
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text) || _options.TestUi is not null) // UI tests never take the user's shortcut
         {
             _hotkey.Unregister();
             _hotkeyProblemShown = null;
