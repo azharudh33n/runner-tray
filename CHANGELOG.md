@@ -14,7 +14,7 @@
 - **Pinned repositories** setting: runs of these repositories come first in the list.
 - Running runs show the **estimated time left**, from the usual duration of recent successful runs. A run that takes longer than usual says so.
 - **Who broke it:** for a failing workflow, the tooltip and the summary line name the author and commit of the first failing run after the last success.
-- **Run details:** click a run, or press Enter or Space, to see its jobs and the failed step, with links to the logs. RunnerTray reads the jobs only when you open a run.
+- **Run details:** click a run, or press Enter or Space, to see its jobs and the failed step, with links to the logs. RunnerTray reads the jobs when you open a run and again when that run changes. Ctrl+Enter opens a run on GitHub without showing its jobs.
 - **Beta update channel:** set **Get updates from** to Beta in Settings to also get pre-releases. If you go back to Stable, a downloaded beta is not installed. After an update, a notification links to what is new.
 - **Settings** has four tabs (Watch, Runners, Notifications, General), so the window fits on small screens. Ctrl+Tab moves between them.
 - **ARM64 build:** `RunnerTray-win-arm64-Setup.exe` and a portable zip run natively on ARM64 PCs and update from their own channel.

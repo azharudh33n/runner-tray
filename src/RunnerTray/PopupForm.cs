@@ -21,6 +21,7 @@ internal sealed class PopupForm : Form
     private bool _hidePassing;
     private long? _expandedRun;
     private JobsResult? _expandedJobs;
+    private RunInfo? _jobsReadFor;
     private RunDetails? _details;
     private int _jobsLoad;
 
@@ -83,7 +84,7 @@ internal sealed class PopupForm : Form
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        _title = new Label { Text = "RunnerTray", Font = Theme.Title, AutoSize = true, ForeColor = Theme.Fg, Margin = new Padding(0, 2, 0, 0) };
+        _title = new Label { Text = "RunnerTray", Font = Theme.Title, AutoSize = true, UseMnemonic = false, ForeColor = Theme.Fg, Margin = new Padding(0, 2, 0, 0) };
 
         // The RunnerTray mark, then the title, side by side.
         var titleRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg };
@@ -107,7 +108,7 @@ internal sealed class PopupForm : Form
         _refresh.FlatAppearance.MouseOverBackColor = Theme.Hover;
         _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
 
-        _status = new Label { AutoSize = true, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(1, 2, 0, 4) };
+        _status = new Label { AutoSize = true, UseMnemonic = false, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(1, 2, 0, 4) };
         _summary = new SummaryControl { Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(0, 2, 0, 0) };
 
         header.Controls.Add(titleRow, 0, 0);
@@ -256,6 +257,7 @@ internal sealed class PopupForm : Form
     {
         var s = _snapshot;
         var hadFocus = _list.ContainsFocus;
+        RunInfo? reload = null;
 
         // Keep keyboard focus on the same run (or its details) after a refresh.
         var focusRun = _details?.ContainsFocus == true
@@ -353,7 +355,7 @@ internal sealed class PopupForm : Form
             {
                 _list.Controls.Add(new Label
                 {
-                    Text = FilterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false,
+                    Text = FilterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false, UseMnemonic = false,
                     Height = LogicalToDeviceUnits(Theme.Scaled(22)), Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, 0),
                     Margin = Padding.Empty, AccessibleRole = AccessibleRole.StaticText, AccessibleName = FilterNote,
                 });
@@ -396,7 +398,17 @@ internal sealed class PopupForm : Form
                 };
                 row.ToggleRequested += (_, _) => ToggleDetails(row, run);
                 AddRow(row);
-                if (row.Expanded) AddDetails(run);
+                if (row.Expanded)
+                {
+                    // The run changed (for example it failed) since its jobs were read: read them again, once.
+                    if (_jobsReadFor is { } read && JobLogic.Outdated(read, run))
+                    {
+                        _expandedJobs = null;
+                        reload = run;
+                    }
+
+                    AddDetails(run);
+                }
             }
 
             if (_expandedRun is { } open && !shown.Any(r => r.Id == open))
@@ -434,6 +446,8 @@ internal sealed class PopupForm : Form
             if (same is not null) same.Focus();
             else FocusFirst();
         }
+
+        if (reload is not null) _ = LoadJobsAsync(reload);
     }
 
     // ---------- run details ----------
@@ -485,12 +499,14 @@ internal sealed class PopupForm : Form
         _details = null;
         _expandedRun = null;
         _expandedJobs = null;
+        _jobsReadFor = null;
         _jobsLoad++; // A read still running is ignored when it ends.
     }
 
     private async Task LoadJobsAsync(RunInfo run)
     {
         var load = ++_jobsLoad;
+        _jobsReadFor = run;
         JobsResult result;
         try
         {
@@ -584,7 +600,7 @@ internal sealed class PopupForm : Form
     {
         _list.Controls.Add(new Label
         {
-            Text = text, Font = Theme.Section, ForeColor = Theme.Muted, AutoSize = false,
+            Text = text, Font = Theme.Section, ForeColor = Theme.Muted, AutoSize = false, UseMnemonic = false,
             Height = LogicalToDeviceUnits(Theme.Scaled(30)), TextAlign = ContentAlignment.BottomLeft,
             Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, LogicalToDeviceUnits(4)), Margin = Padding.Empty,
             AccessibleRole = AccessibleRole.StaticText,
@@ -749,7 +765,7 @@ internal sealed class Banner : Panel
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, BackColor = Color.Transparent };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        _text = new Label { AutoSize = true, Font = Theme.Small, ForeColor = Theme.Fg, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 8, 4) };
+        _text = new Label { AutoSize = true, UseMnemonic = false, Font = Theme.Small, ForeColor = Theme.Fg, Anchor = AnchorStyles.Left, Margin = new Padding(0, 4, 8, 4) };
         _button = new Button
         {
             AutoSize = true, FlatStyle = FlatStyle.Flat, Font = Theme.Small, ForeColor = Theme.Fg, BackColor = Theme.Surface,

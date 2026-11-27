@@ -93,6 +93,7 @@ Every build runs [Axe.Windows](https://github.com/microsoft/axe-windows) on the 
 | Shift+F10 or the Menu key | Open the menu, then select **Open** |
 | Tab, Shift+Tab, Up, Down | Move between runs |
 | Enter or Space | Show or hide the jobs of the selected run; on a runner, open it on GitHub |
+| Ctrl+Enter | Open the selected run on GitHub without showing its jobs |
 | F5 | Refresh now |
 | Esc | Close the panel |
 

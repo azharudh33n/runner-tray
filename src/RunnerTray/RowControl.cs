@@ -102,17 +102,29 @@ internal sealed class RowControl : Control
         Activate();
     }
 
-    protected override bool IsInputKey(Keys keyData) => keyData is Keys.Enter or Keys.Space || base.IsInputKey(keyData);
+    protected override bool IsInputKey(Keys keyData) =>
+        keyData is Keys.Enter or Keys.Space or (Keys.Enter | Keys.Control) || base.IsInputKey(keyData);
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyCode is Keys.Enter or Keys.Space)
+        if (e.KeyCode == Keys.Enter && e.Control && Expandable && Url is not null)
+        {
+            // Ctrl+Enter opens an expandable row on GitHub without showing its details.
+            Proc.Open(Url);
+            e.Handled = true;
+        }
+        else if (e.KeyCode is Keys.Enter or Keys.Space && !e.Control)
         {
             Activate();
             e.Handled = true;
         }
     }
+
+    /// <summary>Keyboard help for screen readers. Null: none.</summary>
+    public string? HelpText => Expandable && Url is not null
+        ? "Press Enter to show or hide the jobs. Press Ctrl+Enter to open the run on GitHub."
+        : null;
 
     public void Activate()
     {
@@ -228,6 +240,7 @@ internal sealed class RowControl : Control
         public override string? Description => string.IsNullOrEmpty(_row.Description) ? null : _row.Description;
         public override AccessibleRole Role => _row.RowRole;
         public override string? DefaultAction => _row.ActionWords;
+        public override string? Help => _row.HelpText;
         public override void DoDefaultAction() => _row.Activate();
 
         public override AccessibleStates State => _row.Expandable
@@ -288,7 +301,7 @@ internal sealed class RunDetails : FlowLayoutPanel
         }
         else
         {
-            var (shown, more) = JobLogic.ForDisplay(result.Jobs, MaxJobs);
+            var (shown, more) = JobLogic.ForDisplay(result.Jobs, MaxJobs, result.Total);
             foreach (var job in shown)
             {
                 controls.Add(Line($"{JobLogic.Words(job)}   ·   {job.Name}", Theme.Fg));
@@ -302,7 +315,7 @@ internal sealed class RunDetails : FlowLayoutPanel
 
         controls.Add(Link("Open run on GitHub", _run.Url));
         Replace(controls);
-        return result.Error ?? JobLogic.Summary(result.Jobs);
+        return result.Error ?? JobLogic.Summary(result.Jobs, result.Total);
     }
 
     private void Replace(IReadOnlyList<Control> controls)
