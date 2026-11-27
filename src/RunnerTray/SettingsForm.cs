@@ -158,7 +158,7 @@ internal sealed class SettingsForm : Form
         _branches.Text = string.Join(", ", _config.BranchFilter);
         _onlyMine.Checked = _config.OnlyMyRuns;
         _pinned.Text = string.Join(", ", _config.PinnedRepos);
-        _hotkey.Items.AddRange(new object[] { HotkeyOff, GlobalHotkey.Default, "Ctrl+Alt+R", "Ctrl+Alt+Shift+R" });
+        _hotkey.Items.AddRange(new object[] { HotkeyOff, GlobalHotkey.Default, "Ctrl+Alt+R" });
         var hotkey = string.IsNullOrEmpty(_config.Hotkey) ? HotkeyOff : _config.Hotkey;
         if (!_hotkey.Items.Contains(hotkey)) _hotkey.Items.Add(hotkey); // a shortcut written in the settings file
         _hotkey.SelectedItem = hotkey;

@@ -121,10 +121,11 @@ public class GlobalHotkeyTests
     public void Rejects_text_that_is_not_one_modifier_set_and_one_key(string text) => Assert.False(GlobalHotkey.TryParse(text, out _));
 
     [Fact]
-    public void Default_is_Win_Shift_R_with_the_Windows_codes()
+    public void Default_is_Ctrl_Alt_Shift_R_with_the_Windows_codes()
     {
         Assert.True(GlobalHotkey.TryParse(GlobalHotkey.Default, out var hotkey));
-        Assert.Equal(HotkeyModifiers.Win | HotkeyModifiers.Shift, hotkey.Modifiers);
+        Assert.Equal(GlobalHotkey.Default, hotkey.ToString());
+        Assert.Equal(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, hotkey.Modifiers);
         Assert.Equal(0x52, hotkey.VirtualKey); // VK_R
         Assert.True(GlobalHotkey.TryParse("Ctrl+F1", out var f1));
         Assert.Equal(0x70, f1.VirtualKey);     // VK_F1
@@ -254,7 +255,7 @@ public class ConfigAndStorageTests : IDisposable
     {
         var path = Path.Combine(_dir, "config.json");
         Assert.False(new AppConfig().HidePassingRuns);
-        Assert.Equal("Win+Shift+R", new AppConfig().Hotkey);
+        Assert.Equal("Ctrl+Alt+Shift+R", new AppConfig().Hotkey);
 
         new AppConfig { HidePassingRuns = true, Hotkey = "ctrl + alt + r" }.Save(path);
         var config = AppConfig.Load(path);
