@@ -27,6 +27,8 @@ public sealed class GitHubSource : IDataSource
     private DateTimeOffset _reposAt = DateTimeOffset.MinValue;
     private string? _installUrl;
     private Snapshot? _lastGood;
+    private RunInsights _insights = RunInsights.Empty;
+    private string? _insightsOwner;
 
     public GitHubSource(AppConfig config, ApiClient api, Func<DateTimeOffset>? now = null, LocalDockerReader? docker = null)
     {
@@ -61,7 +63,17 @@ public sealed class GitHubSource : IDataSource
     }
 
     /// <summary>Seed with data saved from the previous session, shown until the first refresh finishes.</summary>
-    public void Seed(Snapshot snapshot) => _lastGood ??= snapshot;
+    public void Seed(Snapshot snapshot)
+    {
+        if (_lastGood is not null)
+        {
+            return;
+        }
+
+        _lastGood = snapshot;
+        _insights = snapshot.Insights;
+        _insightsOwner = snapshot.Owner;
+    }
 
     public async Task<Snapshot> FetchAsync(CancellationToken ct)
     {
@@ -96,9 +108,19 @@ public sealed class GitHubSource : IDataSource
                 notices.Add($"RunnerTray is not installed on {_owner}. Install it to see its repositories.");
             }
 
+            // Learn from every run read, also the ones not listed. Another owner has other workflows.
+            if (!string.Equals(_insightsOwner, _owner, StringComparison.OrdinalIgnoreCase))
+            {
+                _insights = RunInsights.Empty;
+                _insightsOwner = _owner;
+            }
+
+            _insights = _insights.Learn(runs);
+
             var top = runs.OrderByDescending(r => r.Created).Take(_config.RunCount).ToList();
             var snapshot = new Snapshot(_owner!, _ownerIsOrg, top, runners, null, _now())
             {
+                Insights = _insights,
                 DataAt = _now(),
                 Notices = notices,
                 InstallUrl = _installUrl,
@@ -125,6 +147,68 @@ public sealed class GitHubSource : IDataSource
     }
 
     public Task<IReadOnlyList<LocalJob>> FetchLocalAsync(CancellationToken ct) => _docker.GetJobsAsync(_config, ct);
+
+    /// <summary>One request, only when the user expands a run. ETags make repeated reads free.</summary>
+    public async Task<JobsResult> FetchJobsAsync(RunInfo run, CancellationToken ct)
+    {
+        var owner = _owner ?? _lastGood?.Owner;
+        if (string.IsNullOrEmpty(owner))
+        {
+            return JobsResult.Failed("RunnerTray is still loading. Try again in a moment.");
+        }
+
+        try
+        {
+            using var doc = await _api.GetJsonAsync(
+                $"repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(run.Repo)}/actions/runs/{run.Id}/jobs?per_page=100", ct);
+            return new JobsResult(ParseJobs(doc.RootElement), null);
+        }
+        catch (GitHubException ex)
+        {
+            Log.Warn($"Reading jobs failed ({ex.Kind}): {ex.Message}");
+            return JobsResult.Failed(ex.Kind switch
+            {
+                FailureKind.SignInRequired => "Sign in to GitHub to see the jobs.",
+                FailureKind.RateLimited => ex.RetryAt is { } at
+                    ? $"GitHub rate limit reached. Try again after {at.ToLocalTime():HH:mm}."
+                    : "GitHub rate limit reached. Try again later.",
+                FailureKind.NotFound or FailureKind.Forbidden => "GitHub did not show the jobs of this run.",
+                _ => "Could not read the jobs from GitHub. Try again later.",
+            });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Unexpected data from GitHub must not crash the app.
+            Log.Error("Unexpected error while reading jobs", ex);
+            return JobsResult.Failed("Something went wrong while reading the jobs. Details are in the log.");
+        }
+    }
+
+    internal static List<JobInfo> ParseJobs(JsonElement root) => root.GetProperty("jobs").EnumerateArray()
+        .Select(j =>
+        {
+            var conclusion = Str(j, "conclusion");
+            return new JobInfo(
+                j.GetProperty("id").GetInt64(),
+                Str(j, "name"),
+                ToState(Str(j, "status"), conclusion),
+                conclusion == "skipped",
+                FailedStep(j),
+                Str(j, "html_url"));
+        })
+        .ToList();
+
+    private static string FailedStep(JsonElement job) =>
+        job.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array
+            ? steps.EnumerateArray()
+                .Where(s => Str(s, "conclusion") is "failure" or "timed_out")
+                .Select(s => Str(s, "name"))
+                .FirstOrDefault() ?? ""
+            : "";
 
     private Snapshot Stale(FailureKind kind, string message, DateTimeOffset? retryAt)
     {
@@ -292,6 +376,7 @@ public sealed class GitHubSource : IDataSource
         Str(r, "html_url"))
     {
         Message = RunLogic.Headline(RunMessage(r)),
+        Started = r.TryGetProperty("run_started_at", out var s) && s.ValueKind == JsonValueKind.String ? s.GetDateTimeOffset() : null,
     };
 
     /// <summary>

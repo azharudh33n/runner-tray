@@ -42,8 +42,9 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
 
 - **Recent runs** across all your repositories (or a list you choose), with
   repository, workflow, branch, trigger, author, and age. Running jobs show a
-  live timer. Hover a run to see its commit message or pull request title. Click a run to open it
-  on GitHub. You can hide passing runs in **Settings**.
+  live timer and the estimated time left. Hover a run to see its commit message or pull request
+  title and, for a failing workflow, who broke it. Click a run to see its jobs, the failed step,
+  and links to the logs and to the run on GitHub. You can hide passing runs in **Settings**.
 - **Self-hosted runners** of an organization: online, busy, or offline, with
   their labels.
 - **This machine:** if your runners run in Docker containers on this PC,
@@ -90,7 +91,7 @@ Every build runs [Axe.Windows](https://github.com/microsoft/axe-windows) on the 
 | Win+B, then arrow keys | Move to the RunnerTray icon in the tray |
 | Shift+F10 or the Menu key | Open the menu, then select **Open** |
 | Tab, Shift+Tab, Up, Down | Move between runs |
-| Enter or Space | Open the selected run on GitHub |
+| Enter or Space | Show or hide the jobs of the selected run; on a runner, open it on GitHub |
 | F5 | Refresh now |
 | Esc | Close the panel |
 

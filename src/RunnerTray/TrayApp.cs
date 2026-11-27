@@ -54,6 +54,7 @@ internal sealed class TrayApp : ApplicationContext
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
         _popup.RefreshRequested += (_, _) => RefreshNow();
         _popup.BannerActionRequested += (_, a) => OnBannerAction(a);
+        _popup.JobsLoader = (run, ct) => _source!.FetchJobsAsync(run, ct); // _source is set below, before the panel can open.
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
         if (options.Demo)
