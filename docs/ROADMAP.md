@@ -87,16 +87,18 @@ Blocking, in this order:
 
 ### 1.1: daily driver
 
-- Notifications like the best tools: started, failed, fixed, still failing; per repository and
-  workflow; pause for 1 hour or until tomorrow; respect Windows Do Not Disturb.
+- ✔ Notifications like the best tools: started, failed, fixed, still failing; per repository and
+  workflow; pause for 1 hour or until tomorrow; quiet during full-screen apps and presentations.
 - Modern Windows notifications with buttons: "Open run", "Open logs", "Mute this workflow".
-- Estimated time left for running workflows (median of recent successful runs).
-- "Who broke it": the actor and commit of the first failing run after a success.
-- Run details: expand a run to see its jobs and the failed step; commit message or PR title.
-- Filters: pin repositories, hide passing, filter by branch, "my runs only".
-- Global hotkey to open the panel (configurable).
-- Stable and beta update channels; "What's new" after updating.
-- winget, Scoop and Chocolatey packages; GitHub Marketplace listing.
+  Moved to 1.2; see docs/notifications-toasts.md.
+- ✔ Estimated time left for running workflows (median of recent successful runs).
+- ✔ "Who broke it": the actor and commit of the first failing run after a success.
+- ✔ Run details: expand a run to see its jobs and the failed step; commit message or PR title.
+- ✔ Filters: pin repositories, hide passing, filter by branch, "my runs only".
+- ✔ Global hotkey to open the panel (configurable).
+- ✔ Stable and beta update channels; "What's new" after updating.
+- winget, Scoop and Chocolatey packages; GitHub Marketplace listing. (winget templates ✔, not
+  submitted.)
 - Comparison page on the website (RunnerTray vs. other build monitors) and a short demo video.
 
 ### 1.2: teams and scale
@@ -106,7 +108,7 @@ Blocking, in this order:
 - Runner insights: queue length per label, longest-waiting job, offline runners alert.
 - Build screen: a large window for a team monitor.
 - Admin guide: silent install, preset configuration file, Group Policy notes.
-- ARM64 build.
+- ✔ ARM64 build (in the release workflow; not yet tested on an ARM64 PC).
 - Translations (start with the most requested languages).
 
 ### Later, if users ask
