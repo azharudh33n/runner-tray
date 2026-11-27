@@ -27,6 +27,9 @@ public sealed record JobInfo(long Id, string Name, RunState State, bool Skipped,
 /// <summary>The jobs of one run, or why they could not be read.</summary>
 public sealed record JobsResult(IReadOnlyList<JobInfo> Jobs, string? Error)
 {
+    /// <summary>How many jobs GitHub has for the run. Can be more than <see cref="Jobs"/>: only the first page is read.</summary>
+    public int Total { get; init; }
+
     public static JobsResult Failed(string error) => new(Array.Empty<JobInfo>(), error);
 }
 
@@ -139,14 +142,23 @@ public static class JobLogic
     };
 
     /// <summary>
-    /// At most <paramref name="max"/> jobs in GitHub's order. When there are more, failed and running jobs
-    /// are kept first. Also returns how many jobs are left out.
+    /// True when the jobs read for a run are out of date: the run has a new state or was updated since.
+    /// Then they are read again, once per change.
     /// </summary>
-    public static (List<JobInfo> Shown, int More) ForDisplay(IReadOnlyList<JobInfo> jobs, int max)
+    public static bool Outdated(RunInfo readFor, RunInfo now) =>
+        readFor.Id != now.Id || readFor.State != now.State || readFor.Updated != now.Updated;
+
+    /// <summary>
+    /// At most <paramref name="max"/> jobs in GitHub's order. When there are more, failed and running jobs
+    /// are kept first. Also returns how many jobs are left out, counted from <paramref name="total"/>
+    /// (GitHub's count, which can be larger than the jobs read).
+    /// </summary>
+    public static (List<JobInfo> Shown, int More) ForDisplay(IReadOnlyList<JobInfo> jobs, int max, int total = 0)
     {
+        total = Math.Max(total, jobs.Count);
         if (jobs.Count <= max)
         {
-            return (jobs.ToList(), 0);
+            return (jobs.ToList(), total - jobs.Count);
         }
 
         var shown = jobs
@@ -157,11 +169,11 @@ public static class JobLogic
             .OrderBy(x => x.index)
             .Select(x => x.job)
             .ToList();
-        return (shown, jobs.Count - max);
+        return (shown, total - max);
     }
 
     /// <summary>One sentence or two for screen readers, for example "3 jobs: 2 passed, 1 failed. Tests failed at step Run tests."</summary>
-    public static string Summary(IReadOnlyList<JobInfo> jobs)
+    public static string Summary(IReadOnlyList<JobInfo> jobs, int total = 0)
     {
         if (jobs.Count == 0)
         {
@@ -173,6 +185,11 @@ public static class JobLogic
         foreach (var failed in jobs.Where(j => j.State == RunState.Failure))
         {
             text += failed.FailedStep.Length > 0 ? $" {failed.Name} failed at step {failed.FailedStep}." : $" {failed.Name} failed.";
+        }
+
+        if (total > jobs.Count)
+        {
+            text += $" {total - jobs.Count} more jobs on GitHub.";
         }
 
         return text;

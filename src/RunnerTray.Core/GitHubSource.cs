@@ -161,7 +161,8 @@ public sealed class GitHubSource : IDataSource
         {
             using var doc = await _api.GetJsonAsync(
                 $"repos/{Uri.EscapeDataString(owner)}/{Uri.EscapeDataString(run.Repo)}/actions/runs/{run.Id}/jobs?per_page=100", ct);
-            return new JobsResult(ParseJobs(doc.RootElement), null);
+            var jobs = ParseJobs(doc.RootElement);
+            return new JobsResult(jobs, null) { Total = Math.Max(TotalCount(doc.RootElement), jobs.Count) };
         }
         catch (GitHubException ex)
         {
@@ -201,6 +202,10 @@ public sealed class GitHubSource : IDataSource
                 Str(j, "html_url"));
         })
         .ToList();
+
+    /// <summary>GitHub's total_count: all jobs of the run, also the ones after the first page.</summary>
+    internal static int TotalCount(JsonElement root) =>
+        root.TryGetProperty("total_count", out var t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt32(out var n) ? n : 0;
 
     private static string FailedStep(JsonElement job) =>
         job.TryGetProperty("steps", out var steps) && steps.ValueKind == JsonValueKind.Array

@@ -273,6 +273,39 @@ public class JobTests
     }
 
     [Fact]
+    public void More_jobs_count_uses_the_total_from_GitHub()
+    {
+        // A matrix run with 250 jobs: GitHub returns the first 100 and total_count 250.
+        var page = string.Join(",", Enumerable.Range(1, 100).Select(i =>
+            $$"""{"id":{{i}},"name":"test ({{i}})","status":"completed","conclusion":"success","html_url":"u"}"""));
+        using var doc = JsonDocument.Parse($$"""{"total_count":250,"jobs":[{{page}}]}""");
+        var jobs = GitHubSource.ParseJobs(doc.RootElement);
+        var total = GitHubSource.TotalCount(doc.RootElement);
+
+        var (shown, more) = JobLogic.ForDisplay(jobs, 10, total);
+
+        Assert.Equal(250, total);
+        Assert.Equal(10, shown.Count);
+        Assert.Equal(240, more);
+        Assert.EndsWith("150 more jobs on GitHub.", JobLogic.Summary(jobs, total), StringComparison.Ordinal);
+
+        // Few jobs read but more on GitHub; and an unknown total falls back to the jobs read.
+        Assert.Equal(98, JobLogic.ForDisplay(jobs.Take(2).ToList(), 10, 100).More);
+        Assert.Equal(0, JobLogic.ForDisplay(jobs.Take(2).ToList(), 10).More);
+    }
+
+    [Fact]
+    public void Jobs_are_outdated_when_the_run_changes()
+    {
+        var running = new RunInfo(1, "web", "CI", "main", "push", "dev", RunState.Running, Now, Now, "u");
+
+        Assert.False(JobLogic.Outdated(running, running with { }));
+        Assert.True(JobLogic.Outdated(running, running with { State = RunState.Failure }));
+        Assert.True(JobLogic.Outdated(running, running with { Updated = Now.AddMinutes(1) }));
+        Assert.True(JobLogic.Outdated(running, running with { Id = 2 }));
+    }
+
+    [Fact]
     public void Long_job_lists_keep_failed_and_running_jobs_in_order()
     {
         var jobs = Enumerable.Range(1, 12).Select(i => J(i, RunState.Success)).ToList();
@@ -317,6 +350,7 @@ public class JobTests
 
         Assert.Null(result.Error);
         Assert.Equal(3, result.Jobs.Count);
+        Assert.Equal(3, result.Total);
         Assert.Equal(before + 1, handler.Requests.Count);
         Assert.Equal(1, handler.MaxConcurrent);
     }
