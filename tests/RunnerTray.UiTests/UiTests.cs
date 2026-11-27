@@ -157,6 +157,29 @@ public sealed class UiTests : IDisposable
     }
 
     [Fact]
+    public void New_filters_apply_as_soon_as_settings_are_saved()
+    {
+        var settings = Start("settings-then-panel", "Settings - RunnerTray");
+
+        settings.FindFirstDescendant(cf => cf.ByName("Branches").And(cf.ByControlType(ControlType.Edit)))!.AsTextBox().Text = "main";
+        settings.FindFirstDescendant(cf => cf.ByName("Save").And(cf.ByControlType(ControlType.Button)))!.AsButton().Invoke();
+
+        // Demo mode refreshes at once. The next poll is 15 seconds away (demo runs are running), so wait less.
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        AutomationElement? note = null;
+        while (note is null && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+            note = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id))
+                .Where(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal))
+                .Select(w => w.FindFirstDescendant(cf => cf.ByName("Filtered: branch main")))
+                .FirstOrDefault(e => e is not null);
+        }
+
+        Assert.NotNull(note);
+    }
+
+    [Fact]
     public void Settings_offers_notification_events_and_a_mute_list()
     {
         var settings = Start("settings", "Settings - RunnerTray");

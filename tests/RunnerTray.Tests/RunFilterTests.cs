@@ -48,7 +48,7 @@ public class RunFilterTests
 
         Assert.Equal(new long[] { 1, 2, 3 }, Ids(filtered));
         Assert.Same(snapshot.Runners, filtered.Runners);
-        Assert.Null(RunFilter.Note(snapshot, filtered, C(), "alice"));
+        Assert.Null(RunFilter.Note(C(), "alice"));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class RunFilterTests
 
         Assert.Equal(new long[] { 1, 3, 4 }, Ids(filtered));
         Assert.Single(filtered.Runners);
-        Assert.Equal("Filtered: branch main or release/*", RunFilter.Note(snapshot, filtered, config, null));
+        Assert.Equal("Filtered: branch main or release/*", RunFilter.Note(config, null));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public class RunFilterTests
         var filtered = RunFilter.Apply(snapshot, config, "alice");
 
         Assert.Equal(new long[] { 1, 3 }, Ids(filtered));
-        Assert.Equal("Filtered: my runs", RunFilter.Note(snapshot, filtered, config, "alice"));
+        Assert.Equal("Filtered: my runs", RunFilter.Note(config, "alice"));
     }
 
     [Theory]
@@ -87,7 +87,7 @@ public class RunFilterTests
         var filtered = RunFilter.Apply(snapshot, config, login);
 
         Assert.Equal(new long[] { 1, 2 }, Ids(filtered));
-        Assert.Null(RunFilter.Note(snapshot, filtered, config, login));
+        Assert.Null(RunFilter.Note(config, login));
     }
 
     [Fact]
@@ -99,16 +99,51 @@ public class RunFilterTests
         var filtered = RunFilter.Apply(snapshot, config, "alice");
 
         Assert.Equal(new long[] { 1 }, Ids(filtered));
-        Assert.Equal("Filtered: branch main, my runs", RunFilter.Note(snapshot, filtered, config, "alice"));
+        Assert.Equal("Filtered: branch main, my runs", RunFilter.Note(config, "alice"));
     }
 
     [Fact]
-    public void Note_is_empty_when_the_filter_hid_nothing()
+    public void Note_shows_while_a_filter_is_on_even_if_no_listed_run_was_hidden()
     {
+        // GitHub may already have left out the other runs (actor and branch query parameters).
         var snapshot = S(R(1, branch: "main"));
         var config = C(new[] { "main" });
-        Assert.Null(RunFilter.Note(snapshot, RunFilter.Apply(snapshot, config, null), config, null));
+        Assert.Single(RunFilter.Apply(snapshot, config, null).Runs);
+        Assert.Equal("Filtered: branch main", RunFilter.Note(config, null));
     }
+
+    [Fact]
+    public void Filters_run_before_the_list_is_cut_to_runs_shown()
+    {
+        // A busy organization: the 15 newest runs are on pull request branches, older ones on main.
+        var runs = Enumerable.Range(1, 15).Select(i => R(i, branch: $"feat/{i}"))
+            .Concat(Enumerable.Range(16, 20).Select(i => R(i, branch: "main")))
+            .Reverse() // the order from the source does not matter
+            .ToArray();
+        var config = C(new[] { "main" });
+        config.RunCount = 15;
+
+        var filtered = RunFilter.Apply(S(runs), config, null);
+
+        Assert.Equal(Enumerable.Range(16, 15).Select(i => (long)i), Ids(filtered));
+    }
+
+    [Fact]
+    public void Without_filters_the_newest_runs_shown_are_kept()
+    {
+        var config = C();
+        config.RunCount = 5;
+        var filtered = RunFilter.Apply(S(Enumerable.Range(1, 8).Select(i => R(i)).Reverse().ToArray()), config, null);
+        Assert.Equal(new long[] { 1, 2, 3, 4, 5 }, Ids(filtered));
+    }
+
+    [Theory]
+    [InlineData("main", "main")]
+    [InlineData("release/*", null)]
+    [InlineData("main,dev", null)]
+    [InlineData("", null)]
+    public void Exact_branch_is_one_name_without_a_wildcard(string patterns, string? expected) =>
+        Assert.Equal(expected, RunFilter.ExactBranch(patterns.Split(',', StringSplitOptions.RemoveEmptyEntries)));
 
     [Fact]
     public void Pinned_repositories_come_first_and_the_order_is_stable()
@@ -119,7 +154,7 @@ public class RunFilterTests
         var filtered = RunFilter.Apply(snapshot, config, null);
 
         Assert.Equal(new long[] { 2, 3, 4, 1, 5 }, Ids(filtered));
-        Assert.Null(RunFilter.Note(snapshot, filtered, config, null));
+        Assert.Null(RunFilter.Note(config, null));
     }
 
     [Fact]
@@ -141,6 +176,27 @@ public class RunFilterTests
 
         Assert.Equal(new[] { "main", "release/*" }, config.BranchFilter);
         Assert.Empty(config.PinnedRepos);
+    }
+
+    [Fact]
+    public void Saved_unfiltered_runs_allow_a_wider_filter_after_a_restart()
+    {
+        // TrayApp saves the source's unfiltered snapshot and filters when it shows it.
+        var path = Path.Combine(Path.GetTempPath(), $"rt-last-{Guid.NewGuid():N}.json");
+        try
+        {
+            var fetched = S(R(1, branch: "main"), R(2, branch: "dev"), R(3, branch: "feat/x")) with { DataAt = T };
+            SnapshotStore.Save(fetched, path);
+            var saved = SnapshotStore.Load(path)!;
+
+            Assert.Equal(new long[] { 1 }, Ids(RunFilter.Apply(saved, C(new[] { "main" }), null)));
+            Assert.Equal(new long[] { 1, 2 }, Ids(RunFilter.Apply(saved, C(new[] { "main", "dev" }), null)));
+            Assert.Equal(new long[] { 1, 2, 3 }, Ids(RunFilter.Apply(saved, C(), null)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
