@@ -180,6 +180,22 @@ public sealed class UiTests : IDisposable
         Assert.False(channel.IsEnabled);
     }
 
+    [Fact]
+    public void Tray_menu_access_keys_are_unique()
+    {
+        var menu = Start("menu", "");
+
+        var items = menu.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem));
+        var keys = items.Select(i => (i.Name, Key: i.Properties.AccessKey.ValueOrDefault ?? "")).ToList();
+        foreach (var (name, key) in keys) _output.WriteLine($"{name}: {key}");
+
+        Assert.Contains(keys, k => k.Name.StartsWith("Sign out", StringComparison.Ordinal));
+        Assert.Contains(keys, k => k.Name.StartsWith("Notifications", StringComparison.Ordinal));
+        var duplicates = keys.Where(k => k.Key.Length > 0).GroupBy(k => k.Key, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        Assert.True(keys.Count(k => k.Key.Length > 0) >= 8, "Expected access keys on the menu items.");
+        Assert.Empty(duplicates);
+    }
+
     [Theory]
     [InlineData("panel", "RunnerTray")]
     [InlineData("settings", "Settings - RunnerTray")]

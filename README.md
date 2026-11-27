@@ -53,7 +53,8 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
 - **Notifications** when a run fails, is fixed, or is still failing (optional: when a run starts or
   passes). Several events in one refresh come as one notification. Click it to open the run. Mute
   a repository or workflow in **Settings**. Right-click the icon, then **Notifications** to pause
-  for 1 hour or until tomorrow. RunnerTray stays quiet during Do Not Disturb and full-screen apps.
+  for 1 hour or until tomorrow. RunnerTray stays quiet while a full-screen app or presentation
+  runs; Windows Do Not Disturb also applies.
 
   ![Notification for a failed run](docs/notification.png)
 
