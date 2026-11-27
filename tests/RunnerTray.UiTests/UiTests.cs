@@ -169,6 +169,17 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Mute workflows").And(cf.ByControlType(ControlType.Edit))));
     }
 
+    [Fact]
+    public void Settings_offers_an_update_channel()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        // Demo mode is not an installed copy, so the channel is shown but cannot be changed.
+        var channel = settings.FindFirstDescendant(cf => cf.ByName("Get updates from").And(cf.ByControlType(ControlType.ComboBox)));
+        Assert.NotNull(channel);
+        Assert.False(channel.IsEnabled);
+    }
+
     [Theory]
     [InlineData("panel", "RunnerTray")]
     [InlineData("settings", "Settings - RunnerTray")]

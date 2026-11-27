@@ -5,36 +5,23 @@ namespace RunnerTray;
 
 /// <summary>
 /// Updates from GitHub Releases with Velopack. Works only for the installed version
-/// (Setup.exe); the portable zip never updates itself.
+/// (Setup.exe); the portable zip never updates itself. The beta channel also accepts
+/// pre-releases. Each build checks its own Velopack channel (win for x64, win-arm64 for ARM64),
+/// which the installed package knows.
 /// </summary>
 internal sealed class Updater
 {
-    private const string RepoUrl = "https://github.com/azharudh33n/runner-tray";
+    // RUNNERTRAY_UPDATE_DIR: read updates from a local folder instead (for testing the update path).
+    private readonly string? _localDir = Environment.GetEnvironmentVariable("RUNNERTRAY_UPDATE_DIR");
 
-    private readonly UpdateManager? _manager;
+    private UpdateManager? _manager;
+    private bool _prerelease;
     private UpdateInfo? _pending;
-    private bool _downloaded;
+    private string? _downloadedVersion;
 
     public Updater()
     {
-        try
-        {
-            // RUNNERTRAY_UPDATE_DIR: read updates from a local folder instead (for testing the update path).
-            var localDir = Environment.GetEnvironmentVariable("RUNNERTRAY_UPDATE_DIR");
-            IUpdateSource source = string.IsNullOrEmpty(localDir)
-                ? new GithubSource(RepoUrl, null, false)
-                : new SimpleFileSource(new DirectoryInfo(localDir));
-            var manager = new UpdateManager(source);
-            if (manager.IsInstalled)
-            {
-                _manager = manager;
-            }
-        }
-        catch (Exception ex)
-        {
-            // Updates are optional; never stop the app for them.
-            Log.Warn($"Updates unavailable: {ex.Message}");
-        }
+        _manager = Create(prerelease: false);
     }
 
     public bool Installed => _manager is not null;
@@ -42,14 +29,25 @@ internal sealed class Updater
     /// <summary>Version waiting to be installed, or null.</summary>
     public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString();
 
-    public bool ReadyToRestart => _downloaded;
+    public bool ReadyToRestart => _pending is not null && _downloadedVersion == PendingVersion;
 
-    /// <summary>Checks GitHub Releases. Downloads too when <paramref name="download"/> is true. Never throws.</summary>
-    public async Task<bool> CheckAsync(bool download)
+    /// <summary>
+    /// Checks GitHub Releases on <paramref name="channel"/> (a change applies here, at the next check).
+    /// Downloads too when <paramref name="download"/> is true. Never throws.
+    /// </summary>
+    public async Task<bool> CheckAsync(bool download, string channel)
     {
         if (_manager is null)
         {
             return false;
+        }
+
+        var prerelease = UpdateChannels.AllowsPrerelease(channel);
+        if (prerelease != _prerelease && string.IsNullOrEmpty(_localDir))
+        {
+            _manager = Create(prerelease) ?? _manager;
+            _prerelease = prerelease;
+            Log.Info($"Update channel is now {UpdateChannels.Normalize(channel)}.");
         }
 
         try
@@ -61,10 +59,10 @@ internal sealed class Updater
             }
 
             _pending = info;
-            if (download && !_downloaded)
+            if (download && !ReadyToRestart)
             {
                 await _manager.DownloadUpdatesAsync(info);
-                _downloaded = true;
+                _downloadedVersion = PendingVersion;
                 Log.Info($"Update {PendingVersion} downloaded.");
             }
 
@@ -87,10 +85,10 @@ internal sealed class Updater
 
         try
         {
-            if (!_downloaded)
+            if (!ReadyToRestart)
             {
                 await _manager.DownloadUpdatesAsync(_pending);
-                _downloaded = true;
+                _downloadedVersion = PendingVersion;
             }
 
             _manager.ApplyUpdatesAndRestart(_pending);
@@ -98,6 +96,25 @@ internal sealed class Updater
         catch (Exception ex)
         {
             Problems.Report("The update could not be installed", ex);
+        }
+    }
+
+    /// <summary>An update manager for the installed app, or null for a portable or development copy.</summary>
+    private UpdateManager? Create(bool prerelease)
+    {
+        try
+        {
+            IUpdateSource source = string.IsNullOrEmpty(_localDir)
+                ? new GithubSource(Releases.RepoUrl, null, prerelease)
+                : new SimpleFileSource(new DirectoryInfo(_localDir));
+            var manager = new UpdateManager(source);
+            return manager.IsInstalled ? manager : null;
+        }
+        catch (Exception ex)
+        {
+            // Updates are optional; never stop the app for them.
+            Log.Warn($"Updates unavailable: {ex.Message}");
+            return null;
         }
     }
 }

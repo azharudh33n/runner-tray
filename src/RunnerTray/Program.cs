@@ -1,3 +1,4 @@
+using System.Reflection;
 using Velopack;
 
 namespace RunnerTray;
@@ -69,7 +70,11 @@ internal sealed record StartOptions(bool Demo, string? TestUi);
 
 internal static class AppVersion
 {
-    public static string Text => typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    /// <summary>The release version, for example 1.1.0 or 1.2.0-beta.1 (without build metadata).</summary>
+    public static string Text =>
+        ReleaseVersion.Clean(typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion)
+        ?? typeof(Program).Assembly.GetName().Version?.ToString(3)
+        ?? "0.0.0";
 }
 
 /// <summary>Reports unexpected errors: logged, and shown once as a notification without crashing.</summary>
