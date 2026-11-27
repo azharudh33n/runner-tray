@@ -19,7 +19,8 @@ public enum HotkeyModifiers
 /// </summary>
 public readonly record struct GlobalHotkey(HotkeyModifiers Modifiers, int VirtualKey)
 {
-    public const string Default = "Win+Shift+R";
+    // Not Win+Shift+R: Windows 11 Snipping Tool uses it for screen recording, so registering it always fails.
+    public const string Default = "Ctrl+Alt+Shift+R";
 
     private const int F1 = 0x70;
 

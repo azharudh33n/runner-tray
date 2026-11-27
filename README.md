@@ -86,7 +86,7 @@ Every build runs [Axe.Windows](https://github.com/microsoft/axe-windows) on the 
 
 | Key | Action |
 |---|---|
-| Win+Shift+R | Open or close the panel from anywhere (change or turn off in **Settings**) |
+| Ctrl+Alt+Shift+R | Open or close the panel from anywhere (change or turn off in **Settings**) |
 | Win+B, then arrow keys | Move to the RunnerTray icon in the tray |
 | Shift+F10 or the Menu key | Open the menu, then select **Open** |
 | Tab, Shift+Tab, Up, Down | Move between runs |
@@ -198,7 +198,7 @@ Right-click the icon, then **Settings**. Changes apply at once. The settings are
 | Runner work folder | `/actions-runner/_work` | Work folder inside those containers. |
 | Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
 | Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. |
-| Shortcut key | Win+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
+| Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
 | Get updates from | Stable releases | Update channel. **Beta** also installs pre-releases. A change applies at the next update check. Installer and portable zip only. |
