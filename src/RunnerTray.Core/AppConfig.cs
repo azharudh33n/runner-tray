@@ -19,6 +19,15 @@ public sealed class AppConfig
     /// <summary>Leave passing runs out of the Recent runs list. The summary line still counts them.</summary>
     public bool HidePassingRuns { get; set; }
 
+    /// <summary>Only show runs on these branches, for example "main" and "release/*". * matches any text. Empty: all branches.</summary>
+    public List<string> BranchFilter { get; set; } = new();
+
+    /// <summary>Only show runs started by the signed-in user.</summary>
+    public bool OnlyMyRuns { get; set; }
+
+    /// <summary>Repositories whose runs come first in the list. Nothing is hidden.</summary>
+    public List<string> PinnedRepos { get; set; } = new();
+
     /// <summary>Global shortcut that opens or closes the panel, for example "Win+Shift+R". Empty: off.</summary>
     public string Hotkey { get; set; } = GlobalHotkey.Default;
 
@@ -43,6 +52,21 @@ public sealed class AppConfig
     public bool NotifyOnFailure { get; set; } = true;
 
     public bool NotifyOnSuccess { get; set; }
+
+    /// <summary>Notify when a run starts.</summary>
+    public bool NotifyOnStart { get; set; }
+
+    /// <summary>Notify when a workflow passes after it failed on the same branch.</summary>
+    public bool NotifyOnFixed { get; set; } = true;
+
+    /// <summary>Notify when a workflow fails again after a failure. Needs NotifyOnFailure.</summary>
+    public bool NotifyStillFailing { get; set; } = true;
+
+    /// <summary>No notifications for these: "repo", "owner/repo" or "repo/Workflow name". Case does not matter.</summary>
+    public List<string> MutedWorkflows { get; set; } = new();
+
+    /// <summary>No run notifications until this time. Null: not paused.</summary>
+    public DateTimeOffset? NotificationsPausedUntil { get; set; }
 
     /// <summary>Download and install new versions automatically (installed version only).</summary>
     public bool AutoUpdate { get; set; } = true;
@@ -123,10 +147,18 @@ public sealed class AppConfig
         Repos = (Repos ?? new List<string>()).Select(r => r.Trim()).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         LookbackDays = Math.Clamp(LookbackDays, 1, 90);
         RunCount = Math.Clamp(RunCount, 5, 50);
+        BranchFilter = CleanList(BranchFilter);
+        PinnedRepos = CleanList(PinnedRepos);
         RefreshSeconds = Math.Clamp(RefreshSeconds, 30, 900);
         RunnerNameFilter = (RunnerNameFilter ?? "").Trim();
         DockerJobLabel = (DockerJobLabel ?? "").Trim();
         DockerWorkDir = string.IsNullOrWhiteSpace(DockerWorkDir) ? "/actions-runner/_work" : DockerWorkDir.Trim();
+        MutedWorkflows = (MutedWorkflows ?? new List<string>()).Select(m => (m ?? "").Trim().Trim('/').Trim()).Where(m => m.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (NotificationsPausedUntil is { } until && until > DateTimeOffset.Now.AddDays(7))
+        {
+            NotificationsPausedUntil = DateTimeOffset.Now.AddDays(7); // a hand-edited pause cannot hide notifications for ever
+        }
+
         UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
 
         // A shortcut that cannot be read is kept as written, so the app can say which text is wrong.
@@ -134,6 +166,10 @@ public sealed class AppConfig
             : GlobalHotkey.TryParse(Hotkey, out var hotkey) ? hotkey.ToString()
             : Hotkey.Trim();
     }
+
+    /// <summary>Trimmed, non-empty, no duplicates (case-insensitive), at most 50 entries.</summary>
+    private static List<string> CleanList(List<string>? items) => (items ?? new List<string>())
+        .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
 
     public AppConfig Clone() => JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
 }

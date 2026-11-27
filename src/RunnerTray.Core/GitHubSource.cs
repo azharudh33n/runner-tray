@@ -41,6 +41,9 @@ public sealed class GitHubSource : IDataSource
     /// <summary>Repositories checked in the last refresh, for diagnostics.</summary>
     public IReadOnlyList<string> WatchedRepos => _repos;
 
+    /// <summary>Login of the signed-in user, read once per sign-in with the identity. Null until known.</summary>
+    public string? Login => _login;
+
     /// <summary>Use new settings from the next refresh on.</summary>
     public void UpdateConfig(AppConfig config)
     {

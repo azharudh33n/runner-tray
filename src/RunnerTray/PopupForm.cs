@@ -42,6 +42,9 @@ internal sealed class PopupForm : Form
         }
     }
 
+    /// <summary>Line under Recent runs when the branch or my-runs filter hid runs, for example "Filtered: branch main". Null: none.</summary>
+    public string? FilterNote { get; set; }
+
     /// <summary>Hide when the popup loses focus (off for screenshots).</summary>
     public bool AutoHide { get; set; } = true;
 
@@ -326,9 +329,19 @@ internal sealed class PopupForm : Form
             var shown = RunLogic.Visible(s.Runs, _hidePassing);
             var hidden = s.Runs.Count - shown.Count;
             AddSection(hidden > 0 ? $"RECENT RUNS   {hidden} passing hidden" : "RECENT RUNS");
+            if (FilterNote is not null)
+            {
+                _list.Controls.Add(new Label
+                {
+                    Text = FilterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false,
+                    Height = LogicalToDeviceUnits(Theme.Scaled(22)), Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, 0),
+                    Margin = Padding.Empty, AccessibleRole = AccessibleRole.StaticText, AccessibleName = FilterNote,
+                });
+            }
+
             if (s.Runs.Count == 0)
             {
-                AddRow(new RowControl { Compact = true, Title = "No runs yet", Subtitle = "in the watched repositories" });
+                AddRow(new RowControl { Compact = true, Title = "No runs yet", Subtitle = FilterNote is null ? "in the watched repositories" : "that match the filters" });
             }
             else if (shown.Count == 0)
             {

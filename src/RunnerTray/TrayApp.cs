@@ -20,7 +20,8 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _pollTimer = new();
     private readonly System.Windows.Forms.Timer _localTimer = new() { Interval = 5000 };
     private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
-    private readonly Dictionary<long, RunState> _seen = new();
+    private readonly ToolStripMenuItem _notificationsItem = new("&Notifications");
+    private readonly ToolStripMenuItem _resumeItem = new("&Resume");
     private readonly IDisposable _showSignal;
     private readonly FileSystemWatcher? _configWatcher;
     private readonly System.Windows.Forms.Timer _configDebounce = new() { Interval = 700 };
@@ -34,7 +35,6 @@ internal sealed class TrayApp : ApplicationContext
     private IReadOnlyList<LocalJob> _local = Array.Empty<LocalJob>();
     private bool _fetching;
     private bool _refreshAgain;
-    private bool _firstLoad = true;
     private bool _locked;
     private int _failuresInRow;
     private string _runsSignature = "";
@@ -43,6 +43,7 @@ internal sealed class TrayApp : ApplicationContext
     private DateTime _lastProblemBalloon = DateTime.MinValue;
     private DateTime _ignoreConfigUntil = DateTime.MinValue;
     private string? _hotkeyProblemShown;
+    private NotificationMemory _notified = NotificationMemory.Empty;
     private bool _demoStartup; // demo and UI tests never touch the real Start with Windows entry
 
     public TrayApp(StartOptions options)
@@ -184,7 +185,12 @@ internal sealed class TrayApp : ApplicationContext
         _pollTimer.Stop();
         try
         {
-            var snapshot = await _source.FetchAsync(CancellationToken.None);
+            var fetched = await _source.FetchAsync(CancellationToken.None);
+
+            // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
+            // Stale snapshots carry the last unfiltered data, so they are filtered too.
+            var snapshot = RunFilter.Apply(fetched, _config, ViewerLogin);
+            _popup.FilterNote = RunFilter.Note(fetched, snapshot, _config, ViewerLogin);
             _failuresInRow = snapshot.Failure is FailureKind.Offline or FailureKind.ServerError or FailureKind.Unexpected
                 ? _failuresInRow + 1
                 : 0;
@@ -225,6 +231,9 @@ internal sealed class TrayApp : ApplicationContext
             }
         }
     }
+
+    /// <summary>The signed-in user's login for "Only my runs". Null in demo mode and until the first refresh.</summary>
+    private string? ViewerLogin => _services?.Source.Login;
 
     private void Schedule()
     {
@@ -325,32 +334,52 @@ internal sealed class TrayApp : ApplicationContext
 
     private void Notify(Snapshot snapshot)
     {
-        foreach (var run in snapshot.Runs)
+        var result = NotificationPolicy.Evaluate(_notified, snapshot, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
+        _notified = result.Memory;
+        if (NotificationPolicy.Message(result.Notifications) is { } message)
         {
-            var known = _seen.TryGetValue(run.Id, out var before);
-            _seen[run.Id] = run.State;
-            if (_firstLoad || (known && before == run.State))
-            {
-                continue;
-            }
+            Balloon(message.Title, message.Text, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info, message.Url);
+        }
+    }
 
-            if (run.State == RunState.Failure && _config.NotifyOnFailure)
+    private ToolStripMenuItem BuildNotificationsMenu()
+    {
+        _notificationsItem.DropDownItems.Add("Pause for 1 &hour", null, (_, _) => PauseNotifications(DateTimeOffset.Now.AddHours(1)));
+        _notificationsItem.DropDownItems.Add("Pause until &tomorrow", null, (_, _) => PauseNotifications(NotificationPolicy.NextMorning(DateTimeOffset.Now, TimeZoneInfo.Local)));
+        _resumeItem.Click += (_, _) => PauseNotifications(null);
+        _notificationsItem.DropDownItems.Add(_resumeItem);
+        SyncNotificationsItem();
+        return _notificationsItem;
+    }
+
+    /// <summary>Pauses run notifications until the given time, or resumes them (null). Saved, so it survives a restart.</summary>
+    private void PauseNotifications(DateTimeOffset? until)
+    {
+        _config.NotificationsPausedUntil = until;
+
+        // Demo mode never writes the settings file; a broken file is kept for the user to fix.
+        if (!_options.Demo && _config.LoadError is null)
+        {
+            try
             {
-                Balloon($"{run.Repo} failed", $"{run.Workflow} on {run.Branch} ({run.Actor})", ToolTipIcon.Error, run.Url);
+                _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
+                _config.Save();
             }
-            else if (run.State == RunState.Success && _config.NotifyOnSuccess)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                Balloon($"{run.Repo} passed", $"{run.Workflow} on {run.Branch}", ToolTipIcon.Info, run.Url);
+                Balloon("RunnerTray", "The pause could not be saved. It ends when RunnerTray closes.", ToolTipIcon.Warning, null);
             }
         }
 
-        // Keep memory small: forget runs that are no longer listed.
-        foreach (var id in _seen.Keys.Except(snapshot.Runs.Select(r => r.Id)).ToList())
-        {
-            _seen.Remove(id);
-        }
+        Log.Info(until is null ? "Notifications resumed." : $"Notifications paused until {until.Value.ToLocalTime():g}.");
+        SyncNotificationsItem();
+    }
 
-        _firstLoad = false;
+    private void SyncNotificationsItem()
+    {
+        var paused = NotificationPolicy.PauseText(_config, DateTimeOffset.Now, TimeZoneInfo.Local);
+        _notificationsItem.Text = paused is null ? "&Notifications" : $"&Notifications ({paused})";
+        _resumeItem.Enabled = paused is not null;
     }
 
     private void Balloon(string title, string text, ToolTipIcon icon, string? url)
@@ -468,8 +497,7 @@ internal sealed class TrayApp : ApplicationContext
         _services.Api.ClearCache();
         _services.Source.ResetIdentity();
         SnapshotStore.Delete();
-        _seen.Clear();
-        _firstLoad = true;
+        _notified = NotificationMemory.Empty;
         UpdateSignInItem();
         RefreshNow();
     }
@@ -496,7 +524,7 @@ internal sealed class TrayApp : ApplicationContext
                 _ => "Not signed in. Use Sign in with GitHub from the menu.",
             };
         var startup = CurrentStartup;
-        using var form = new SettingsForm(_config, account, startup, _updater.Installed);
+        using var form = new SettingsForm(_config, account, startup, _updater.Installed, ViewerLogin);
         if (form.ShowDialog() != DialogResult.OK)
         {
             return;
@@ -538,8 +566,7 @@ internal sealed class TrayApp : ApplicationContext
         ApplyHotkey();
         _services?.Source.UpdateConfig(config);
         _services?.Api.ClearCache();
-        _seen.Clear();
-        _firstLoad = true;
+        _notified = NotificationMemory.Empty;
         RefreshNow();
         _ = RefreshLocalAsync();
     }
@@ -719,6 +746,8 @@ internal sealed class TrayApp : ApplicationContext
         });
         menu.Items.Add("S&ettings…", null, (_, _) => OpenSettings());
         menu.Items.Add("&Diagnostics…", null, (_, _) => OpenDiagnostics());
+        menu.Items.Add(BuildNotificationsMenu());
+        menu.Opening += (_, _) => SyncNotificationsItem(); // a pause ends on its own
         _startupItem.Click += (_, _) => SetStartup(!_startupItem.Checked);
         menu.Items.Add(_startupItem);
         menu.Opening += (_, _) => SyncStartupItem(); // the user may have changed it in Task Manager

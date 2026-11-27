@@ -14,6 +14,9 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _lookback = new() { Minimum = 1, Maximum = 90 };
     private readonly NumericUpDown _runCount = new() { Minimum = 5, Maximum = 50 };
     private readonly CheckBox _hidePassing = new() { Text = "&Hide passing runs", AutoSize = true };
+    private readonly TextBox _branches = new();
+    private readonly CheckBox _onlyMine = new() { Text = "Only &my runs", AutoSize = true };
+    private readonly TextBox _pinned = new();
     private readonly NumericUpDown _refresh = new() { Minimum = 30, Maximum = 900, Increment = 30 };
     private readonly CheckBox _runners = new() { Text = "Show the organization's &self-hosted runners", AutoSize = true };
     private readonly TextBox _runnerFilter = new();
@@ -21,12 +24,16 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _dockerDir = new();
     private readonly CheckBox _notifyFail = new() { Text = "Notify when a run &fails", AutoSize = true };
     private readonly CheckBox _notifyPass = new() { Text = "Notify when a run &passes", AutoSize = true };
+    private readonly CheckBox _notifyStart = new() { Text = "Notify when a run s&tarts", AutoSize = true };
+    private readonly CheckBox _notifyFixed = new() { Text = "Notify when a failing workflow is fi&xed", AutoSize = true };
+    private readonly CheckBox _notifyStill = new() { Text = "Notify when a workflow fails &again", AutoSize = true };
+    private readonly TextBox _muted = new();
     private readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
     private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
 
-    public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable)
+    public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable, string? viewerLogin = null)
     {
         _config = config.Clone();
 
@@ -86,6 +93,16 @@ internal sealed class SettingsForm : Form
         Row("&Look back (days):", _lookback);
         Row("Runs &shown:", _runCount);
         Check(_hidePassing);
+        Row("&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
+        Check(_onlyMine);
+        var mineHint = string.IsNullOrEmpty(viewerLogin)
+            ? "RunnerTray does not know your GitHub login yet, so all runs are shown."
+            : $"Runs started by {viewerLogin}.";
+        _onlyMine.AccessibleDescription = mineHint;
+        var mineNote = new Label { Text = mineHint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
+        grid.Controls.Add(mineNote);
+        grid.SetColumnSpan(mineNote, 2);
+        Row("Pi&nned repositories:", _pinned, "Comma-separated names. Their runs come first.");
         Row("Refresh when &idle (seconds):", _refresh, "Running jobs always refresh every 15 seconds.");
 
         Heading("Runners");
@@ -97,6 +114,12 @@ internal sealed class SettingsForm : Form
         Heading("Notifications, shortcut and start");
         Check(_notifyFail);
         Check(_notifyPass);
+        Check(_notifyFixed);
+        Check(_notifyStill);
+        Check(_notifyStart);
+        _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
+        _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
+        Row("Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
         Row("Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
         Check(_startup);
         if (startup == StartupState.DisabledInWindows)
@@ -136,6 +159,9 @@ internal sealed class SettingsForm : Form
         _lookback.Value = _config.LookbackDays;
         _runCount.Value = _config.RunCount;
         _hidePassing.Checked = _config.HidePassingRuns;
+        _branches.Text = string.Join(", ", _config.BranchFilter);
+        _onlyMine.Checked = _config.OnlyMyRuns;
+        _pinned.Text = string.Join(", ", _config.PinnedRepos);
         _hotkey.Items.AddRange(new object[] { HotkeyOff, GlobalHotkey.Default, "Ctrl+Alt+R", "Ctrl+Alt+Shift+R" });
         var hotkey = string.IsNullOrEmpty(_config.Hotkey) ? HotkeyOff : _config.Hotkey;
         if (!_hotkey.Items.Contains(hotkey)) _hotkey.Items.Add(hotkey); // a shortcut written in the settings file
@@ -147,6 +173,11 @@ internal sealed class SettingsForm : Form
         _dockerDir.Text = _config.DockerWorkDir;
         _notifyFail.Checked = _config.NotifyOnFailure;
         _notifyPass.Checked = _config.NotifyOnSuccess;
+        _notifyStart.Checked = _config.NotifyOnStart;
+        _notifyFixed.Checked = _config.NotifyOnFixed;
+        _notifyStill.Checked = _config.NotifyStillFailing;
+        _notifyStill.Enabled = _config.NotifyOnFailure;
+        _muted.Text = string.Join(", ", _config.MutedWorkflows);
         _startup.Checked = startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
         _channel.Items.AddRange(new object[] { "Stable", "Beta (pre-releases)" });
@@ -165,6 +196,9 @@ internal sealed class SettingsForm : Form
             _config.LookbackDays = (int)_lookback.Value;
             _config.RunCount = (int)_runCount.Value;
             _config.HidePassingRuns = _hidePassing.Checked;
+            _config.BranchFilter = SplitList(_branches.Text);
+            _config.OnlyMyRuns = _onlyMine.Checked;
+            _config.PinnedRepos = SplitList(_pinned.Text);
             _config.Hotkey = _hotkey.SelectedItem is string picked && picked != HotkeyOff ? picked : "";
             _config.RefreshSeconds = (int)_refresh.Value;
             _config.ShowSelfHostedRunners = _runners.Checked;
@@ -173,10 +207,17 @@ internal sealed class SettingsForm : Form
             _config.DockerWorkDir = _dockerDir.Text;
             _config.NotifyOnFailure = _notifyFail.Checked;
             _config.NotifyOnSuccess = _notifyPass.Checked;
+            _config.NotifyOnStart = _notifyStart.Checked;
+            _config.NotifyOnFixed = _notifyFixed.Checked;
+            _config.NotifyStillFailing = _notifyStill.Checked;
+            _config.MutedWorkflows = _muted.Text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
             _config.AutoUpdate = _autoUpdate.Checked;
             _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
             _config.Normalize();
             return _config;
         }
     }
+
+    private static List<string> SplitList(string text) =>
+        text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 }
