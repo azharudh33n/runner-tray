@@ -1,5 +1,10 @@
-# Push a tag like v1.0.0. This workflow tests, builds the installer and portable zip (Velopack),
-# and publishes them as a GitHub release. Installed copies update themselves from these releases.
+# Push a tag like v1.0.0. This workflow tests, builds the installer and portable zip (Velopack)
+# for x64 and ARM64, and publishes them as a GitHub release. Installed copies update themselves
+# from these releases. A tag with a suffix, like v1.2.0-beta.1, becomes a GitHub pre-release:
+# only copies on the beta update channel install it.
+#
+# Velopack channels keep the two builds apart: x64 uses the default channel "win" (the same file
+# names as 1.0, so current users keep updating), ARM64 uses "win-arm64".
 name: Release
 
 on:
@@ -36,8 +41,9 @@ jobs:
         shell: pwsh
         run: |
           $v = '${{ inputs.version || github.ref_name }}'.Split('/')[-1].TrimStart('v')
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like v1.2.3" }
+          if ($v -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?$') { throw "Tag must look like v1.2.3 or v1.2.3-beta.1" }
           "VERSION=$v" >> $env:GITHUB_ENV
+          "PRERELEASE=$(if ($v.Contains('-')) { 'true' } else { 'false' })" >> $env:GITHUB_ENV
 
       - name: Build and test
         shell: pwsh
@@ -46,10 +52,16 @@ jobs:
           dotnet test tests/RunnerTray.Tests -c Release --no-build
           dotnet test tests/RunnerTray.UiTests -c Release --no-build
 
-      - name: Publish app for the installer
-        run: dotnet publish src/RunnerTray -c Release -r win-x64 --self-contained true -p:Version=${{ env.VERSION }} -o out/app
+      - name: Publish app for the installers (x64 and ARM64)
+        shell: pwsh
+        run: |
+          foreach ($b in @(@{ Rid = 'win-x64'; Dir = 'out/app' }, @{ Rid = 'win-arm64'; Dir = 'out/app-arm64' })) {
+            dotnet publish src/RunnerTray -c Release -r $b.Rid --self-contained true -p:Version=$env:VERSION -o $b.Dir
+            if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed for $($b.Rid)" }
+          }
 
-      - name: Self-test of the published app
+      # The runner is x64, so only the x64 build can run here.
+      - name: Self-test of the published app (x64)
         shell: pwsh
         run: |
           $p = Start-Process out/app/RunnerTray.exe -ArgumentList '--selftest' -Wait -PassThru
@@ -59,18 +71,28 @@ jobs:
         shell: pwsh
         run: |
           dotnet tool install -g vpk --version 1.2.161
-          # Previous release, so vpk can build a small delta update. Not available for the first release.
-          if (-not '${{ github.ref }}'.StartsWith('refs/tags/')) { New-Item -ItemType Directory -Force releases | Out-Null } else {
-          vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} -o releases
-          if ($LASTEXITCODE -ne 0) { Write-Host "No earlier Velopack release; building a full package only." ; $global:LASTEXITCODE = 0 } }
           $notes = "release-notes.md"
           $section = (Get-Content CHANGELOG.md -Raw) -split "(?m)^## " | Where-Object { $_ -match "^\[?$env:VERSION\]?" } | Select-Object -First 1
           if ($section) { "## " + $section | Set-Content $notes } else { "RunnerTray $env:VERSION" | Set-Content $notes }
-          vpk pack --packId RunnerTray --packVersion $env:VERSION --packDir out/app --mainExe RunnerTray.exe `
-            --packTitle RunnerTray --packAuthors "RunnerTray contributors" --icon assets/app.ico --splashImage assets/splash.png `
-            --releaseNotes $notes -o releases
+          New-Item -ItemType Directory -Force releases | Out-Null
+          # A pre-release builds its delta from the newest release of any kind; a stable release from the newest stable one.
+          $pre = @(); if ($env:PRERELEASE -eq 'true') { $pre = @('--pre') }
+          # x64 keeps the default channel "win" and its 1.0 file names (RunnerTray-win-Setup.exe and so on).
+          # ARM64 gets its own channel, so its files (RunnerTray-win-arm64-Setup.exe ...) and updates never mix with x64.
+          foreach ($b in @(@{ Channel = 'win'; Rid = 'win-x64'; Dir = 'out/app' }, @{ Channel = 'win-arm64'; Rid = 'win-arm64'; Dir = 'out/app-arm64' })) {
+            # Previous release of this channel, so vpk can build a small delta update. Not available for the first one.
+            if ('${{ github.ref }}'.StartsWith('refs/tags/')) {
+              vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --channel $b.Channel @pre -o releases
+              if ($LASTEXITCODE -ne 0) { Write-Host "No earlier $($b.Channel) release; building a full package only."; $global:LASTEXITCODE = 0 }
+            }
+            vpk pack --packId RunnerTray --packVersion $env:VERSION --packDir $b.Dir --mainExe RunnerTray.exe `
+              --channel $b.Channel --runtime $b.Rid `
+              --packTitle RunnerTray --packAuthors "RunnerTray contributors" --icon assets/app.ico --splashImage assets/splash.png `
+              --releaseNotes $notes -o releases
+            if ($LASTEXITCODE -ne 0) { throw "vpk pack failed for $($b.Channel)" }
+          }
 
-      - name: Install, update and uninstall test (real installer)
+      - name: Install, update and uninstall test (real x64 installer)
         shell: pwsh
         run: |
           # An older package of the same build, to test updating from it.
@@ -109,7 +131,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          $pre = @(); if ($env:PRERELEASE -eq 'true') { $pre = @('--pre') }
+          # x64 creates a draft release; ARM64 joins it (--merge) and publishes it, so nobody sees half a release.
           vpk upload github --repoUrl https://github.com/${{ github.repository }} --token $env:GH_TOKEN `
-            -o releases --publish --releaseName "RunnerTray $env:VERSION" --tag ${{ github.ref_name }}
+            -o releases --channel win @pre --releaseName "RunnerTray $env:VERSION" --tag ${{ github.ref_name }}
+          if ($LASTEXITCODE -ne 0) { throw "Upload of the x64 files failed" }
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token $env:GH_TOKEN `
+            -o releases --channel win-arm64 @pre --merge --publish --releaseName "RunnerTray $env:VERSION" --tag ${{ github.ref_name }}
+          if ($LASTEXITCODE -ne 0) { throw "Upload of the ARM64 files failed; the release is still a draft" }
           gh release upload ${{ github.ref_name }} releases/SHA256SUMS.txt --clobber
           gh release edit ${{ github.ref_name }} --notes-file release-notes.md

@@ -138,7 +138,7 @@ internal sealed class SettingsForm : Form
             _autoUpdate.Text += " (release version only)";
         }
 
-        Row("Upda&te channel:", _channel, "Beta also installs pre-releases. A change applies at the next update check.");
+        Row("&Get updates from:", _channel, "Update channel. Beta also installs pre-releases. A change applies at the next update check.");
         _channel.Enabled = updatesAvailable;
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
@@ -180,7 +180,7 @@ internal sealed class SettingsForm : Form
         _muted.Text = string.Join(", ", _config.MutedWorkflows);
         _startup.Checked = startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
-        _channel.Items.AddRange(new object[] { "Stable", "Beta (pre-releases)" });
+        _channel.Items.AddRange(new object[] { "Stable releases", "Beta: stable and pre-releases" });
         _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
     }
 
