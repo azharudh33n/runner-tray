@@ -41,6 +41,68 @@ public class UpdateChannelTests
         Assert.Equal("https://github.com/azharudh33n/runner-tray/releases/tag/v1.1.0", Releases.PageUrl("1.1.0"));
 }
 
+public class UpdateStateTests
+{
+    [Fact]
+    public void Switching_from_beta_to_stable_forgets_the_downloaded_beta()
+    {
+        var state = new UpdateState();
+        state.SwitchChannel("beta");
+        state.Found("1.2.0-beta.1");
+        state.Downloaded("1.2.0-beta.1");
+        Assert.True(state.ReadyToRestart);
+
+        Assert.True(state.SwitchChannel("stable"));
+
+        Assert.Null(state.PendingVersion);
+        Assert.Null(state.DownloadedVersion);
+        Assert.False(state.ReadyToRestart);
+        Assert.Equal("stable", state.Channel);
+    }
+
+    [Fact]
+    public void Same_channel_keeps_the_pending_update()
+    {
+        var state = new UpdateState();
+        state.Found("1.1.1");
+        state.Downloaded("1.1.1");
+
+        Assert.False(state.SwitchChannel("stable"));
+        Assert.False(state.SwitchChannel(" Stable "));
+        Assert.True(state.ReadyToRestart);
+        Assert.Equal("1.1.1", state.PendingVersion);
+    }
+
+    [Fact]
+    public void A_check_with_nothing_to_install_clears_the_pending_update()
+    {
+        var state = new UpdateState();
+        state.Found("1.1.1");
+        state.Found(null);
+        Assert.Null(state.PendingVersion);
+        Assert.False(state.ReadyToRestart);
+    }
+
+    [Fact]
+    public void A_newer_release_after_a_download_is_not_ready_yet()
+    {
+        var state = new UpdateState();
+        state.Found("1.1.1");
+        state.Downloaded("1.1.1");
+        state.Found("1.1.2");
+        Assert.False(state.ReadyToRestart);
+    }
+
+    [Theory]
+    [InlineData("1.2.0-beta.1", "stable", true)]
+    [InlineData("1.2.0-beta.1", "beta", false)]
+    [InlineData("1.1.1", "stable", false)]
+    [InlineData("1.1.1", "beta", false)]
+    [InlineData(null, "stable", false)]
+    public void Only_a_prerelease_download_goes_when_switching_to_stable(string? downloaded, string channel, bool expected) =>
+        Assert.Equal(expected, UpdateState.ShouldDiscardDownload(downloaded, channel));
+}
+
 public class ReleaseVersionTests
 {
     [Theory]
@@ -94,6 +156,16 @@ public class ReleaseVersionTests
     [InlineData(" 1.0.0 ", "1.0.0")]
     public void Clean_drops_v_and_build_metadata(string text, string expected) =>
         Assert.Equal(expected, ReleaseVersion.Clean(text));
+
+    [Theory]
+    [InlineData("1.2.0-beta.1", true)]
+    [InlineData("v1.2.0-rc1+abc", true)]
+    [InlineData("1.2.0", false)]
+    [InlineData("1.2.0+abc", false)]
+    [InlineData("nonsense", false)]
+    [InlineData(null, false)]
+    public void Prerelease_has_a_suffix(string? text, bool expected) =>
+        Assert.Equal(expected, ReleaseVersion.IsPrerelease(text));
 }
 
 public sealed class WhatsNewTests : IDisposable
