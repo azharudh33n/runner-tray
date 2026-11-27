@@ -27,7 +27,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _configDebounce = new() { Interval = 700 };
     private readonly ToolStripMenuItem _signInItem = new();
     private readonly ToolStripMenuItem _updateItem = new() { Visible = false };
-    private readonly ToolStripMenuItem _startupItem = new("Start with &Windows");
+    private readonly ToolStripMenuItem _startupItem = new("Start with &Windows") { CheckOnClick = true }; // CheckOnClick: screen readers hear "checked" or "not checked"
     private readonly HotkeyWindow _hotkey = new();
 
     private AppConfig _config;
@@ -749,7 +749,8 @@ internal sealed class TrayApp : ApplicationContext
 
     private ContextMenuStrip BuildMenu()
     {
-        var menu = new ContextMenuStrip { ShowImageMargin = false };
+        // Check marks are drawn in the check margin: without it, Start with Windows looks the same on and off.
+        var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
         menu.Items.Add("&Open", null, (_, _) => OpenPopup());
         menu.Items.Add("&Refresh now", null, (_, _) => RefreshNow());
         menu.Items.Add(new ToolStripSeparator());
@@ -771,8 +772,17 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("&Diagnostics…", null, (_, _) => OpenDiagnostics());
         menu.Items.Add(BuildNotificationsMenu());
         menu.Opening += (_, _) => SyncNotificationsItem(); // a pause ends on its own
-        _startupItem.Click += (_, _) => SetStartup(!_startupItem.Checked);
+        _startupItem.Click += (_, _) => SetStartup(_startupItem.Checked); // CheckOnClick already flipped it; SetStartup then shows the real state
         menu.Items.Add(_startupItem);
+
+        // A toggle keeps the menu open, so the user sees the check mark change.
+        var keepOpen = false;
+        menu.ItemClicked += (_, e) => keepOpen = e.ClickedItem == _startupItem;
+        menu.Closing += (_, e) =>
+        {
+            if (keepOpen && e.CloseReason == ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true;
+            keepOpen = false;
+        };
         menu.Opening += (_, _) => SyncStartupItem(); // the user may have changed it in Task Manager
         SyncStartupItem();
         _updateItem.Click += async (_, _) => await _updater.ApplyAndRestartAsync();

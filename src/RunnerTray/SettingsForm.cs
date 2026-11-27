@@ -124,16 +124,26 @@ internal sealed class SettingsForm : Form
 
         var runners = Page("Runners");
         Check(runners, _runners);
-        Row(runners, "Runner name &contains:", _runnerFilter);
+        Row(runners, "Runner name &contains:", _runnerFilter, "Show only runners whose name has this text. Empty: all.");
         Row(runners, "&Docker label on this PC:", _dockerLabel, "For example ci-job=build-box. Empty: off.");
-        Row(runners, "Runner work &folder:", _dockerDir);
+        Row(runners, "Runner work &folder:", _dockerDir, "Work folder inside those containers. Used with the Docker label.");
+        void SyncRunnerFields()
+        {
+            _runnerFilter.Enabled = _runners.Checked;
+            _dockerDir.Enabled = _dockerLabel.Text.Trim().Length > 0;
+        }
+
+        _runners.CheckedChanged += (_, _) => SyncRunnerFields();
+        _dockerLabel.TextChanged += (_, _) => SyncRunnerFields();
+        Shown += (_, _) => SyncRunnerFields();
 
         var notifications = Page("Notifications");
-        Check(notifications, _notifyFail);
-        Check(notifications, _notifyPass);
-        Check(notifications, _notifyFixed);
-        Check(notifications, _notifyStill);
+        // In the order a run goes through: starts, fails, fails again, is fixed, passes.
         Check(notifications, _notifyStart);
+        Check(notifications, _notifyFail);
+        Check(notifications, _notifyStill);
+        Check(notifications, _notifyFixed);
+        Check(notifications, _notifyPass);
         _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
         _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
         Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");

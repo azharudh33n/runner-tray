@@ -13,7 +13,7 @@ internal sealed class DiagnosticsForm : Form
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.5f * Theme.TextScale);
-        ClientSize = new Size(Theme.Scaled(640), Theme.Scaled(480));
+        ClientSize = new Size(Theme.Scaled(820), Theme.Scaled(480));
         MinimumSize = new Size(400, 300);
         Icon = AppIcon.Value;
 

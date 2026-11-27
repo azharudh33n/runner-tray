@@ -108,11 +108,25 @@ internal sealed class PopupForm : Form
         _refresh.FlatAppearance.MouseOverBackColor = Theme.Hover;
         _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
 
+        var settings = new Button
+        {
+            Text = "⚙", AutoSize = false, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Fg, BackColor = Theme.Surface,
+            Font = Theme.Small, Cursor = Cursors.Hand, AccessibleName = "Settings", Padding = Padding.Empty,
+            Size = new Size(Theme.Scaled(30), _refresh.PreferredSize.Height), Margin = new Padding(0, 3, 6, 3),
+        };
+        settings.FlatAppearance.BorderColor = Theme.Border;
+        settings.FlatAppearance.MouseOverBackColor = Theme.Hover;
+        settings.Click += (_, _) => BannerActionRequested?.Invoke(this, BannerAction.Settings);
+        new ToolTip().SetToolTip(settings, "Settings");
+        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg };
+        buttons.Controls.Add(settings);
+        buttons.Controls.Add(_refresh);
+
         _status = new Label { AutoSize = true, UseMnemonic = false, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(1, 2, 0, 4) };
         _summary = new SummaryControl { Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top, Margin = new Padding(0, 2, 0, 0) };
 
         header.Controls.Add(titleRow, 0, 0);
-        header.Controls.Add(_refresh, 1, 0);
+        header.Controls.Add(buttons, 1, 0);
         header.Controls.Add(_status, 0, 1);
         header.SetColumnSpan(_status, 2);
         header.Controls.Add(_summary, 0, 2);

@@ -163,8 +163,9 @@ list with the CLI, run `gh auth refresh -h github.com -s admin:org`.
 | Click a run | Open the run on GitHub |
 | Click a busy runner on this machine | Open the repository's Actions page |
 | **Refresh** in the panel, or F5 | Refresh now |
+| **⚙** in the panel | Open Settings |
 | Esc, or click elsewhere | Close the panel |
-| Right-click the tray icon | Menu: refresh, sign in or out, open in GitHub, settings, diagnostics, start with Windows, update, exit |
+| Right-click the tray icon | Menu: refresh, sign in or out, open in GitHub, settings, diagnostics, notifications, start with Windows (a check mark shows when it is on), update, exit |
 
 When something is wrong, a message at the top of the panel says what and offers the fix:
 

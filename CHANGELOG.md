@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The tray menu shows a check mark when **Start with Windows** is on, and stays open after you select it, so you see the change. Screen readers say "checked" or "not checked". (Before, on and off looked the same.)
+- A **Settings** button (⚙) in the panel header. In Settings, runner fields that do not apply are turned off, and notification options are in the order a run goes through them.
 - **Better notifications:** RunnerTray tells you when a workflow is fixed or is still failing, and optionally when a run starts. Several events in one refresh come as one notification; click it to open the latest run.
 - **Mute** repositories or workflows in Settings, and **pause** notifications for 1 hour or until tomorrow from the tray menu. RunnerTray stays quiet while a full-screen app or presentation runs; Windows Do Not Disturb also applies.
 - **Hide passing runs** setting: the Recent runs list leaves out runs that passed and keeps every other run, including ones waiting for approval. The summary still counts every run. (#11)
