@@ -8,6 +8,8 @@
 - Start with Windows shows the truth when you turn RunnerTray off in Task Manager's Startup tab: the menu says "turned off in Task Manager", and selecting it turns it back on. Uninstalling also removes the Task Manager mark. If the setting cannot be saved, RunnerTray tells you.
 - Demo mode no longer changes the real Start with Windows setting.
 - Each run's **commit message or pull request title** appears in its tooltip and is read by screen readers. No extra GitHub requests. (#13)
+- **Branches** and **Only my runs** settings: watch only the runs that matter to you. The list, the tray icon and notifications follow them, and the panel says when runs are filtered.
+- **Pinned repositories** setting: runs of these repositories come first in the list.
 
 ## 0.9.9 (beta)
 
