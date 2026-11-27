@@ -166,10 +166,49 @@ public class NotificationPolicyTests
     }
 
     [Fact]
-    public void An_older_run_does_not_hide_a_newer_result()
+    public void An_older_run_is_told_as_plain_failed_and_does_not_hide_a_newer_result()
     {
-        var shown = Step(S(R(5, RunState.Success, 10)), S(R(5, RunState.Success, 10), R(1, RunState.Failure, 0)));
-        Assert.Empty(shown);
+        // Push A at 10:00 and B at 10:01. B passes first, then A fails.
+        var config = Config();
+        var memory = NotificationPolicy.Evaluate(NotificationMemory.Empty, S(R(1, RunState.Running, 0), R(2, RunState.Running, 1)), config, T, false).Memory;
+        memory = NotificationPolicy.Evaluate(memory, S(R(1, RunState.Running, 0), R(2, RunState.Success, 1)), config, T, false).Memory;
+        var late = NotificationPolicy.Evaluate(memory, S(R(1, RunState.Failure, 0), R(2, RunState.Success, 1)), config, T, false);
+        var failed = Assert.Single(late.Notifications);
+        Assert.Equal(NotificationKind.Failed, failed.Kind);
+        Assert.Equal(1, failed.Run.Id);
+
+        // The newer pass stays the result: the next failure is "failed", not "still failing".
+        var next = NotificationPolicy.Evaluate(late.Memory, S(R(1, RunState.Failure, 0), R(2, RunState.Success, 1), R(3, RunState.Failure, 5)), config, T, false);
+        Assert.Equal(NotificationKind.Failed, Assert.Single(next.Notifications).Kind);
+    }
+
+    [Fact]
+    public void An_older_run_that_passes_is_plain_passed_not_fixed()
+    {
+        var first = S(R(1, RunState.Running, 0), R(2, RunState.Failure, 1));
+        var second = S(R(1, RunState.Success, 0), R(2, RunState.Failure, 1));
+        Assert.Empty(Step(first, second));
+        Assert.Equal(NotificationKind.Passed, Assert.Single(Step(first, second, Config(c => c.NotifyOnSuccess = true))).Kind);
+    }
+
+    [Fact]
+    public void Rerun_of_an_old_failed_run_that_fails_again_is_told()
+    {
+        var first = S(R(1, RunState.Failure, 0), R(5, RunState.Success, 10));
+        var memory = NotificationPolicy.Evaluate(NotificationMemory.Empty, first, Config(), T, false).Memory;
+        memory = NotificationPolicy.Evaluate(memory, S(R(1, RunState.Running, 0), R(5, RunState.Success, 10)), Config(), T, false).Memory;
+        var shown = NotificationPolicy.Evaluate(memory, first, Config(), T, false).Notifications;
+        Assert.Equal(NotificationKind.Failed, Assert.Single(shown).Kind);
+    }
+
+    [Fact]
+    public void An_older_failure_respects_mute_and_pause()
+    {
+        var first = S(R(1, RunState.Running, 0), R(2, RunState.Success, 1));
+        var second = S(R(1, RunState.Failure, 0), R(2, RunState.Success, 1));
+        Assert.Empty(Step(first, second, Config(c => c.MutedWorkflows = new() { "api/CI" })));
+        Assert.Empty(Step(first, second, Config(c => c.NotificationsPausedUntil = T.AddHours(1))));
+        Assert.Empty(Step(first, second, quiet: true));
     }
 
     [Theory]
@@ -232,12 +271,12 @@ public class NotificationPolicyTests
 
     [Theory]
     [InlineData(5, false)] // QUNS_ACCEPTS_NOTIFICATIONS
-    [InlineData(1, true)] // QUNS_NOT_PRESENT
+    [InlineData(1, false)] // QUNS_NOT_PRESENT: locked or screen saver; Windows queues the balloon
     [InlineData(2, true)] // QUNS_BUSY (full screen)
     [InlineData(3, true)] // QUNS_RUNNING_D3D_FULL_SCREEN
     [InlineData(4, true)] // QUNS_PRESENTATION_MODE
-    [InlineData(6, true)] // QUNS_QUIET_TIME
-    [InlineData(7, true)] // QUNS_APP
+    [InlineData(6, false)] // QUNS_QUIET_TIME: first hour after a new install; Windows decides
+    [InlineData(7, false)] // QUNS_APP: Windows decides
     [InlineData(null, false)] // the query failed
     public void Windows_state_decides_quiet(int? state, bool quiet) =>
         Assert.Equal(quiet, NotificationPolicy.WindowsIsQuiet(state));

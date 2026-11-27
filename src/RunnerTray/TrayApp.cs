@@ -69,8 +69,9 @@ internal sealed class TrayApp : ApplicationContext
             if (SnapshotStore.Load() is { } saved)
             {
                 _services.Source.Seed(saved);
-                _last = saved;
-                _popup.ShowSnapshot(saved);
+                _last = RunFilter.Apply(saved, _config, null); // the login is known after the first refresh
+                _popup.FilterNote = RunFilter.Note(_config, null);
+                _popup.ShowSnapshot(_last);
             }
 
             _configWatcher = WatchConfig();
@@ -117,9 +118,11 @@ internal sealed class TrayApp : ApplicationContext
         switch (options.TestUi)
         {
             case "settings": Post(OpenSettings); break;
+            case "settings-then-panel": Post(() => { OpenSettings(); OpenPopup(); }); break;
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
+            case "menu": Post(ShowMenuForTest); break;
             case not null: Post(OpenPopup); break;
         }
     }
@@ -189,9 +192,9 @@ internal sealed class TrayApp : ApplicationContext
             var fetched = await _source.FetchAsync(CancellationToken.None);
 
             // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
-            // Stale snapshots carry the last unfiltered data, so they are filtered too.
+            // The source keeps every run it read, unfiltered; stale snapshots carry that data, so they are filtered too.
             var snapshot = RunFilter.Apply(fetched, _config, ViewerLogin);
-            _popup.FilterNote = RunFilter.Note(fetched, snapshot, _config, ViewerLogin);
+            _popup.FilterNote = RunFilter.Note(_config, ViewerLogin);
             _failuresInRow = snapshot.Failure is FailureKind.Offline or FailureKind.ServerError or FailureKind.Unexpected
                 ? _failuresInRow + 1
                 : 0;
@@ -206,7 +209,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
 
                 Notify(snapshot);
-                SnapshotStore.Save(snapshot);
+                SnapshotStore.Save(fetched); // unfiltered, so a wider filter after a restart still has runs to show
             }
 
             _last = snapshot;
@@ -510,8 +513,8 @@ internal sealed class TrayApp : ApplicationContext
 
     private void UpdateSignInItem()
     {
-        var signedIn = _services?.SignedIn.IsSignedIn == true;
-        _signInItem.Text = signedIn ? "Sign &out" : "&Sign in with GitHub…";
+        var signedIn = _services?.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
+        _signInItem.Text = signedIn ? "Sign ou&t" : "&Sign in with GitHub…";
         _signInItem.Enabled = _services is not null;
     }
 
@@ -544,9 +547,7 @@ internal sealed class TrayApp : ApplicationContext
 
         if (_options.Demo)
         {
-            _config = updated;
-            _popup.HidePassingRuns = updated.HidePassingRuns;
-            ApplyHotkey();
+            ApplyConfig(updated); // nothing is saved; refreshes at once with new notification memory, so old runs do not notify
             return;
         }
 
@@ -790,6 +791,14 @@ internal sealed class TrayApp : ApplicationContext
         });
         menu.Items.Add("E&xit", null, (_, _) => ExitThread());
         return menu;
+    }
+
+    /// <summary>UI tests: show the tray menu near the top-left corner and keep it open.</summary>
+    private void ShowMenuForTest()
+    {
+        var menu = _icon.ContextMenuStrip!;
+        menu.AutoClose = false;
+        menu.Show(Screen.PrimaryScreen?.WorkingArea.Location ?? Point.Empty);
     }
 
     // ---------- Start with Windows ----------

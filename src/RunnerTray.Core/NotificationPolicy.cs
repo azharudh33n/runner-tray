@@ -47,7 +47,7 @@ public static class NotificationPolicy
     /// <param name="snapshot">A successful refresh.</param>
     /// <param name="config">Which events to show, the mute list and the pause.</param>
     /// <param name="now">Current time.</param>
-    /// <param name="windowsQuiet">True when Windows asks apps not to notify (do not disturb, full screen).</param>
+    /// <param name="windowsQuiet">True while a full-screen app or a presentation runs.</param>
     public static NotificationResult Evaluate(
         NotificationMemory previous, Snapshot snapshot, AppConfig config, DateTimeOffset now, bool windowsQuiet)
     {
@@ -66,13 +66,15 @@ public static class NotificationPolicy
             if (run.State is RunState.Success or RunState.Failure)
             {
                 results.TryGetValue(key, out var last);
-                if (last is not null && run.Created < last.Created)
+                var older = last is not null && run.Created < last.Created;
+                if (!older)
                 {
-                    continue; // an older run than the result already known
+                    results[key] = new WorkflowResult(run.State, run.Created);
                 }
 
-                results[key] = new WorkflowResult(run.State, run.Created);
-                if (previous.Loaded && changed && Kind(run.State, last?.State, config) is { } kind)
+                // An older run (for example a re-run, or a slow push that finishes last) is told as a
+                // plain failed or passed: it cannot fix the workflow or keep it failing.
+                if (previous.Loaded && changed && Kind(run.State, older ? null : last?.State, config) is { } kind)
                 {
                     events.Add(new RunNotification(kind, run));
                 }
@@ -149,11 +151,13 @@ public static class NotificationPolicy
     }
 
     /// <summary>
-    /// Windows' user notification state (SHQueryUserNotificationState) means "do not notify" for every
-    /// value except QUNS_ACCEPTS_NOTIFICATIONS (5). A failed query (null) does not block notifications.
+    /// True when Windows' user notification state (SHQueryUserNotificationState) says a full-screen app
+    /// or a presentation runs: QUNS_BUSY (2), QUNS_RUNNING_D3D_FULL_SCREEN (3) or
+    /// QUNS_PRESENTATION_MODE (4). Do Not Disturb and Focus are left to Windows: it keeps the balloon in
+    /// the notification centre. A failed query (null) does not block notifications.
     /// </summary>
     public static bool WindowsIsQuiet(int? userNotificationState) =>
-        userNotificationState is { } state && state != 5;
+        userNotificationState is 2 or 3 or 4;
 
     /// <summary>The next 08:00 in the given time zone, for "Pause until tomorrow".</summary>
     public static DateTimeOffset NextMorning(DateTimeOffset now, TimeZoneInfo zone)

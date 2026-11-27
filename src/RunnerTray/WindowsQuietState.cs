@@ -2,10 +2,10 @@ using System.Runtime.InteropServices;
 
 namespace RunnerTray;
 
-/// <summary>Asks Windows if apps may notify now (do not disturb, Focus, full-screen apps, presentations).</summary>
+/// <summary>Asks Windows if a full-screen app or a presentation runs. Windows handles Do Not Disturb itself.</summary>
 internal static class WindowsQuietState
 {
-    /// <summary>True when Windows asks apps not to show notifications now.</summary>
+    /// <summary>True while a full-screen app or a presentation runs.</summary>
     public static bool IsQuiet()
     {
         try

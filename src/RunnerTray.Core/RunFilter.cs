@@ -8,14 +8,17 @@ public static class RunFilter
 {
     /// <summary>
     /// The snapshot with only the runs that match the branch filter and, when on and the login is known,
-    /// the user's own runs. Runs of pinned repositories come first; the order is kept otherwise.
+    /// the user's own runs. Of those, the newest RunCount runs are kept, so the filters never work on a
+    /// list that is already cut. Runs of pinned repositories come first; the order is kept otherwise.
     /// </summary>
     public static Snapshot Apply(Snapshot snapshot, AppConfig config, string? viewerLogin)
     {
         var mine = OnlyMine(config, viewerLogin);
-        IEnumerable<RunInfo> runs = snapshot.Runs.Where(r =>
-            MatchesBranch(r.Branch, config.BranchFilter)
-            && (!mine || string.Equals(r.Actor, viewerLogin, StringComparison.OrdinalIgnoreCase)));
+        IEnumerable<RunInfo> runs = snapshot.Runs
+            .Where(r => MatchesBranch(r.Branch, config.BranchFilter)
+                        && (!mine || string.Equals(r.Actor, viewerLogin, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(r => r.Created)
+            .Take(config.RunCount);
 
         if (config.PinnedRepos.Count > 0)
         {
@@ -26,16 +29,12 @@ public static class RunFilter
     }
 
     /// <summary>
-    /// The line the panel shows when the filters hid runs, for example "Filtered: branch main, my runs".
-    /// Null when no run was hidden.
+    /// The line the panel shows while a scope filter is on, for example "Filtered: branch main, my runs".
+    /// Null when no filter is on. GitHub may filter before RunnerTray sees the runs, so it is shown even
+    /// when no listed run was hidden.
     /// </summary>
-    public static string? Note(Snapshot fetched, Snapshot filtered, AppConfig config, string? viewerLogin)
+    public static string? Note(AppConfig config, string? viewerLogin)
     {
-        if (filtered.Runs.Count >= fetched.Runs.Count)
-        {
-            return null;
-        }
-
         var parts = new List<string>();
         if (config.BranchFilter.Count > 0)
         {
@@ -49,6 +48,10 @@ public static class RunFilter
 
         return parts.Count == 0 ? null : $"Filtered: {string.Join(", ", parts)}";
     }
+
+    /// <summary>The branch name when the filter is one name without a wildcard, so GitHub can filter by it; else null.</summary>
+    public static string? ExactBranch(IReadOnlyList<string> patterns) =>
+        patterns.Count == 1 && !patterns[0].Contains('*', StringComparison.Ordinal) ? patterns[0] : null;
 
     /// <summary>True when the branch matches one of the patterns, or there are no patterns.</summary>
     public static bool MatchesBranch(string branch, IReadOnlyList<string> patterns) =>

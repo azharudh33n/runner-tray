@@ -53,7 +53,8 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
 - **Notifications** when a run fails, is fixed, or is still failing (optional: when a run starts or
   passes). Several events in one refresh come as one notification. Click it to open the run. Mute
   a repository or workflow in **Settings**. Right-click the icon, then **Notifications** to pause
-  for 1 hour or until tomorrow. RunnerTray stays quiet during Do Not Disturb and full-screen apps.
+  for 1 hour or until tomorrow. RunnerTray stays quiet while a full-screen app or presentation
+  runs; Windows Do Not Disturb also applies.
 
   ![Notification for a failed run](docs/notification.png)
 
@@ -191,7 +192,7 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Runs shown | 15 | Number of runs in the panel. |
 | Hide passing runs | off | Leave passing runs out of the list. The summary line still counts them. |
 | Branches | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. |
-| Only my runs | off | Only runs you started. Applies to the list, the tray icon and notifications. |
+| Only my runs | off | Only runs you started. Applies to the list, the tray icon and notifications. With this setting or one exact branch name, GitHub filters the runs, so the list stays full. |
 | Pinned repositories | none | Runs of these repositories come first in the list. Nothing is hidden. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
 | Self-hosted runners | on | Show the organization's runners (organization admins only). |

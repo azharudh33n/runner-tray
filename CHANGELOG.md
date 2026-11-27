@@ -3,14 +3,14 @@
 ## Unreleased
 
 - **Better notifications:** RunnerTray tells you when a workflow is fixed or is still failing, and optionally when a run starts. Several events in one refresh come as one notification; click it to open the latest run.
-- **Mute** repositories or workflows in Settings, and **pause** notifications for 1 hour or until tomorrow from the tray menu. RunnerTray stays quiet during Windows Do Not Disturb, presentations and full-screen apps.
+- **Mute** repositories or workflows in Settings, and **pause** notifications for 1 hour or until tomorrow from the tray menu. RunnerTray stays quiet while a full-screen app or presentation runs; Windows Do Not Disturb also applies.
 - **Hide passing runs** setting: the Recent runs list leaves out runs that passed and keeps every other run, including ones waiting for approval. The summary still counts every run. (#11)
 - **Shortcut key** to open or close the panel from anywhere, Ctrl+Alt+Shift+R by default (Windows 11 uses Win+Shift+R for screen recording). Change it or turn it off in Settings. If another app already uses it, RunnerTray says so once and keeps running. (#12)
 - **Start with Windows** is on after a new install (portable: off, as before). Updates keep your choice.
 - Start with Windows shows the truth when you turn RunnerTray off in Task Manager's Startup tab: the menu says "turned off in Task Manager", and selecting it turns it back on. Uninstalling also removes the Task Manager mark. If the setting cannot be saved, RunnerTray tells you.
 - Demo mode no longer changes the real Start with Windows setting.
 - Each run's **commit message or pull request title** appears in its tooltip and is read by screen readers. No extra GitHub requests. (#13)
-- **Branches** and **Only my runs** settings: watch only the runs that matter to you. The list, the tray icon and notifications follow them, and the panel says when runs are filtered.
+- **Branches** and **Only my runs** settings: watch only the runs that matter to you. The list, the tray icon and notifications follow them, and the panel says when runs are filtered. Older matching runs fill the list when the newest runs do not match. When you choose Only my runs or one exact branch, GitHub filters the runs, with no extra requests.
 - **Pinned repositories** setting: runs of these repositories come first in the list.
 - Running runs show the **estimated time left**, from the usual duration of recent successful runs. A run that takes longer than usual says so.
 - **Who broke it:** for a failing workflow, the tooltip and the summary line name the author and commit of the first failing run after the last success.
