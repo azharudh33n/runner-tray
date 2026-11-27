@@ -104,6 +104,7 @@ public sealed class UiTests : IDisposable
         var row = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .First(e => e.Name.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
         Assert.Contains("Broken by m-santos", row.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+Enter to open the run on GitHub", row.HelpText, StringComparison.Ordinal);
 
         // Expand with Enter. When another window holds the focus (UI tests run side by side),
         // use the default action instead, as a screen reader would.
