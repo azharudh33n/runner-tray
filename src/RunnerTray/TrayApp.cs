@@ -567,6 +567,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void ApplyConfig(AppConfig config)
     {
+        var channelChanged = config.UpdateChannel != _config.UpdateChannel;
         _config = config;
         _popup.ConfigError = config.LoadError;
         _popup.HidePassingRuns = config.HidePassingRuns;
@@ -576,6 +577,7 @@ internal sealed class TrayApp : ApplicationContext
         _notified = NotificationMemory.Empty;
         RefreshNow();
         _ = RefreshLocalAsync();
+        if (channelChanged) _ = CheckUpdatesAsync(); // forgets the old channel's update, then checks the new one
     }
 
     /// <summary>Registers the shortcut from the settings. When Windows refuses it, says so once for that shortcut.</summary>
@@ -703,16 +705,30 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task CheckUpdatesAsync()
     {
-        if (!_updater.Installed || !await _updater.CheckAsync(download: _config.AutoUpdate, _config.UpdateChannel))
+        if (!_updater.Installed)
         {
             return;
         }
 
+        // A new channel forgets the update found on the old one at once, before the check finishes.
+        if (_updater.SwitchChannel(_config.UpdateChannel)) SyncUpdateItem();
+        var found = await _updater.CheckAsync(download: _config.AutoUpdate, _config.UpdateChannel);
+        SyncUpdateItem();
+        if (!found)
+        {
+            return;
+        }
+
+        Balloon("RunnerTray update", $"Version {_updater.PendingVersion} is ready. Choose it in the RunnerTray menu.", ToolTipIcon.Info, null);
+    }
+
+    /// <summary>Shows the update menu item only while an update is waiting.</summary>
+    private void SyncUpdateItem()
+    {
+        _updateItem.Visible = _updater.PendingVersion is not null;
         _updateItem.Text = _updater.ReadyToRestart
             ? $"Restart to update to {_updater.PendingVersion}"
             : $"Update to {_updater.PendingVersion}…";
-        _updateItem.Visible = true;
-        Balloon("RunnerTray update", $"Version {_updater.PendingVersion} is ready. Choose it in the RunnerTray menu.", ToolTipIcon.Info, null);
     }
 
     /// <summary>On the first start of a new version, one balloon that opens its release page. Never on a first install.</summary>

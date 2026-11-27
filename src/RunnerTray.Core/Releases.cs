@@ -25,6 +25,49 @@ public static class UpdateChannels
 }
 
 /// <summary>
+/// What the updater knows: its channel, the version waiting to be installed and the version already downloaded.
+/// Changing the channel forgets both, so an update found on the old channel is never offered on the new one.
+/// </summary>
+public sealed class UpdateState
+{
+    public string Channel { get; private set; } = UpdateChannels.Stable;
+
+    /// <summary>Version waiting to be installed, or null.</summary>
+    public string? PendingVersion { get; private set; }
+
+    public string? DownloadedVersion { get; private set; }
+
+    public bool ReadyToRestart => PendingVersion is not null && DownloadedVersion == PendingVersion;
+
+    /// <summary>Uses <paramref name="channel"/> from now on. True when it changed; the pending and downloaded versions are then forgotten.</summary>
+    public bool SwitchChannel(string? channel)
+    {
+        var normalized = UpdateChannels.Normalize(channel);
+        if (normalized == Channel)
+        {
+            return false;
+        }
+
+        Channel = normalized;
+        PendingVersion = null;
+        DownloadedVersion = null;
+        return true;
+    }
+
+    /// <summary>Result of a check: the newer version, or null when there is nothing to install.</summary>
+    public void Found(string? version) => PendingVersion = version;
+
+    public void Downloaded(string? version) => DownloadedVersion = version;
+
+    /// <summary>
+    /// True when a downloaded package must be deleted after a switch to <paramref name="channel"/>: a pre-release
+    /// on the stable channel. Velopack would otherwise install it at the next start.
+    /// </summary>
+    public static bool ShouldDiscardDownload(string? downloadedVersion, string? channel) =>
+        !UpdateChannels.AllowsPrerelease(channel) && ReleaseVersion.IsPrerelease(downloadedVersion);
+}
+
+/// <summary>
 /// Release versions like 1.2.3 or 1.2.3-beta.1 (semantic versioning; build metadata after + is ignored).
 /// </summary>
 public static class ReleaseVersion
@@ -32,6 +75,9 @@ public static class ReleaseVersion
     /// <summary>True when <paramref name="candidate"/> is a later version than <paramref name="than"/>. False if either cannot be read.</summary>
     public static bool IsNewer(string candidate, string than) =>
         TryParse(candidate, out var a) && TryParse(than, out var b) && Compare(a, b) > 0;
+
+    /// <summary>True for a readable pre-release version such as 1.2.0-beta.1.</summary>
+    public static bool IsPrerelease(string? text) => TryParse(text, out var v) && v.Pre.Length > 0;
 
     /// <summary>The version without a leading v and without build metadata, or null when it cannot be read.</summary>
     public static string? Clean(string? text) => TryParse(text, out var v) ? v.Text : null;
