@@ -24,6 +24,7 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
+    private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
 
     public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable)
     {
@@ -114,6 +115,9 @@ internal sealed class SettingsForm : Form
             _autoUpdate.Text += " (release version only)";
         }
 
+        Row("Upda&te channel:", _channel, "Beta also installs pre-releases. A change applies at the next update check.");
+        _channel.Enabled = updatesAvailable;
+
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
         var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -145,6 +149,8 @@ internal sealed class SettingsForm : Form
         _notifyPass.Checked = _config.NotifyOnSuccess;
         _startup.Checked = startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
+        _channel.Items.AddRange(new object[] { "Stable", "Beta (pre-releases)" });
+        _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
     }
 
     public bool StartWithWindows => _startup.Checked;
@@ -168,6 +174,7 @@ internal sealed class SettingsForm : Form
             _config.NotifyOnFailure = _notifyFail.Checked;
             _config.NotifyOnSuccess = _notifyPass.Checked;
             _config.AutoUpdate = _autoUpdate.Checked;
+            _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
             _config.Normalize();
             return _config;
         }

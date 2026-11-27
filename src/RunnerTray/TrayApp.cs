@@ -110,6 +110,7 @@ internal sealed class TrayApp : ApplicationContext
         RefreshNow();
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
+        if (!options.Demo) _ = ShowWhatsNewAsync();
 
         switch (options.TestUi)
         {
@@ -668,7 +669,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task CheckUpdatesAsync()
     {
-        if (!_updater.Installed || !await _updater.CheckAsync(download: _config.AutoUpdate))
+        if (!_updater.Installed || !await _updater.CheckAsync(download: _config.AutoUpdate, _config.UpdateChannel))
         {
             return;
         }
@@ -678,6 +679,20 @@ internal sealed class TrayApp : ApplicationContext
             : $"Update to {_updater.PendingVersion}…";
         _updateItem.Visible = true;
         Balloon("RunnerTray update", $"Version {_updater.PendingVersion} is ready. Choose it in the RunnerTray menu.", ToolTipIcon.Info, null);
+    }
+
+    /// <summary>On the first start of a new version, one balloon that opens its release page. Never on a first install.</summary>
+    private async Task ShowWhatsNewAsync()
+    {
+        // Earlier versions kept no version record; saved data means this is an update, not a first install.
+        var version = WhatsNewNotice.Check(AppVersion.Text, ranBefore: File.Exists(SnapshotStore.DefaultPath));
+        if (version is null)
+        {
+            return;
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(5)); // the tray is often still starting after an update restart
+        Balloon("RunnerTray", $"Updated to {version}. See what's new.", ToolTipIcon.Info, Releases.PageUrl(version));
     }
 
     // ---------- menu ----------
