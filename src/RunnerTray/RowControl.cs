@@ -294,13 +294,13 @@ internal sealed class RunDetails : FlowLayoutPanel
                 controls.Add(Line($"{JobLogic.Words(job)}   ·   {job.Name}", Theme.Fg));
                 if (job.State != RunState.Failure) continue;
                 if (job.FailedStep.Length > 0) controls.Add(Line($"Failed step: {job.FailedStep}", Theme.Muted, indent: true));
-                if (job.Url.Length > 0) controls.Add(Link("Open logs", $"Open logs of {job.Name}", job.Url, indent: true));
+                if (job.Url.Length > 0) controls.Add(Link($"Open logs for {job.Name}", job.Url, indent: true));
             }
 
             if (more > 0) controls.Add(Line($"{more} more jobs on GitHub", Theme.Muted));
         }
 
-        controls.Add(Link("Open run on GitHub", $"Open run on GitHub: {_run.Repo} {_run.Workflow}", _run.Url));
+        controls.Add(Link("Open run on GitHub", _run.Url));
         Replace(controls);
         return result.Error ?? JobLogic.Summary(result.Jobs);
     }
@@ -326,14 +326,14 @@ internal sealed class RunDetails : FlowLayoutPanel
         Margin = new Padding(indent ? Theme.Scaled(14) : 0, 2, 0, 2),
     };
 
-    private LinkLabel Link(string text, string name, string url, bool indent = false)
+    private LinkLabel Link(string text, string url, bool indent = false)
     {
         var color = Theme.HighContrast ? SystemColors.HotTrack : Theme.Blue;
         var link = new LinkLabel
         {
             Text = text, AutoSize = true, Font = Theme.Small, UseMnemonic = false, TabStop = true,
             LinkColor = color, ActiveLinkColor = color, VisitedLinkColor = color, LinkBehavior = LinkBehavior.AlwaysUnderline,
-            Margin = new Padding(indent ? Theme.Scaled(14) : 0, 2, 0, 4), AccessibleName = name,
+            Margin = new Padding(indent ? Theme.Scaled(14) : 0, 2, 0, 4),
         };
         link.LinkClicked += (_, _) => Proc.Open(url);
         link.GotFocus += (_, _) => (Parent as ScrollableControl)?.ScrollControlIntoView(link);

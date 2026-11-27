@@ -62,7 +62,7 @@ public sealed class UiTests : IDisposable
     {
         var panel = Start("panel", "RunnerTray");
 
-        var rows = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Hyperlink).Or(cf.ByControlType(ControlType.Text)));
+        var rows = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Hyperlink).Or(cf.ByControlType(ControlType.Text)).Or(cf.ByControlType(ControlType.Button)));
         var names = rows.Select(r => r.Name).Where(n => n.Contains(". ", StringComparison.Ordinal)).ToList();
         foreach (var n in names) _output.WriteLine(n);
 
@@ -89,6 +89,52 @@ public sealed class UiTests : IDisposable
         _output.WriteLine($"{first.Name} -> {second.Name}");
         Assert.False(string.IsNullOrEmpty(second.Name));
         Assert.NotEqual(first.Name, second.Name);
+    }
+
+    [Fact]
+    public void Failed_run_says_who_broke_it_and_expands_to_its_jobs()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var summary = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(e => e.Name)
+            .FirstOrDefault(n => n.StartsWith("Summary:", StringComparison.Ordinal));
+        _output.WriteLine(summary);
+        Assert.Contains("1 failing, broken by m-santos", summary, StringComparison.Ordinal);
+
+        var row = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+            .First(e => e.Name.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
+        Assert.Contains("Broken by m-santos", row.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
+
+        // Expand with Enter. When another window holds the focus (UI tests run side by side),
+        // use the default action instead, as a screen reader would.
+        panel.Focus();
+        row.Focus();
+        Thread.Sleep(300);
+        if (_automation.FocusedElement().Name == row.Name)
+        {
+            Keyboard.Press(VirtualKeyShort.RETURN);
+        }
+        else
+        {
+            _output.WriteLine("Focus taken by another window; using the default action.");
+            row.Patterns.LegacyIAccessible.Pattern.DoDefaultAction();
+        }
+
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        AutomationElement? logs = null;
+        while (logs is null && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+            logs = panel.FindFirstDescendant(cf => cf.ByName("Open logs for Unit tests").And(cf.ByControlType(ControlType.Hyperlink)));
+        }
+
+        Assert.NotNull(logs);
+        Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("Failed step: Run Gradle unit tests")));
+
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors).ToList();
+        foreach (var e in errors) _output.WriteLine($"{e.Rule.ID}: {e.Element.Properties?.GetValueOrDefault("Name")}");
+        Assert.Empty(errors);
     }
 
     [Fact]
