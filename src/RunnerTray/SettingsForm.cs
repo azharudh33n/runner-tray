@@ -7,6 +7,7 @@ namespace RunnerTray;
 internal sealed class SettingsForm : Form
 {
     private const string HotkeyOff = "Off";
+    private const string QuietNote = "RunnerTray stays quiet while a full-screen app or presentation runs. Windows Do Not Disturb also applies.";
 
     private readonly AppConfig _config;
     private readonly TextBox _owner = new();
@@ -120,6 +121,9 @@ internal sealed class SettingsForm : Form
         _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
         _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
         Row("Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
+        var quiet = new Label { Text = QuietNote, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 6) };
+        grid.Controls.Add(quiet);
+        grid.SetColumnSpan(quiet, 2);
         Row("Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
         Check(_startup);
         if (startup == StartupState.DisabledInWindows)

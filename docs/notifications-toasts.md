@@ -58,8 +58,8 @@ notification center. A balloon has no buttons. A click on it gives one event wit
 
 - **TFM change:** only `src/RunnerTray` changes to `net8.0-windows10.0.17763.0`. Core and the
   tests can stay on `net8.0-windows`. The minimum Windows version stays Windows 10 1809 or later.
-- **Focus and Do Not Disturb:** Windows applies them to toasts. RunnerTray can keep its own check
-  (`SHQueryUserNotificationState`) and `NotificationPolicy`.
+- **Focus and Do Not Disturb:** Windows applies them to toasts and balloons. RunnerTray only checks
+  for full-screen apps and presentations (`SHQueryUserNotificationState`) and can keep that check.
 - **Settings:** toasts appear in Windows Settings > Notifications under the display name, so users
   can turn them off per app.
 - **Fallback:** keep the balloon when toasts fail (Group Policy can turn toasts off).

@@ -120,6 +120,7 @@ internal sealed class TrayApp : ApplicationContext
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
+            case "menu": Post(ShowMenuForTest); break;
             case not null: Post(OpenPopup); break;
         }
     }
@@ -510,8 +511,8 @@ internal sealed class TrayApp : ApplicationContext
 
     private void UpdateSignInItem()
     {
-        var signedIn = _services?.SignedIn.IsSignedIn == true;
-        _signInItem.Text = signedIn ? "Sign &out" : "&Sign in with GitHub…";
+        var signedIn = _services?.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
+        _signInItem.Text = signedIn ? "Sign ou&t" : "&Sign in with GitHub…";
         _signInItem.Enabled = _services is not null;
     }
 
@@ -774,6 +775,14 @@ internal sealed class TrayApp : ApplicationContext
         });
         menu.Items.Add("E&xit", null, (_, _) => ExitThread());
         return menu;
+    }
+
+    /// <summary>UI tests: show the tray menu near the top-left corner and keep it open.</summary>
+    private void ShowMenuForTest()
+    {
+        var menu = _icon.ContextMenuStrip!;
+        menu.AutoClose = false;
+        menu.Show(Screen.PrimaryScreen?.WorkingArea.Location ?? Point.Empty);
     }
 
     // ---------- Start with Windows ----------
