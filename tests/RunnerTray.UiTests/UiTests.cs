@@ -137,13 +137,29 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
+    private static readonly string[] SettingsTabs = { "Watch", "Runners", "Notifications", "General" };
+
+    /// <summary>Selects a Settings tab; only the controls of the selected tab are on screen.</summary>
+    private static void SelectTab(Window settings, string name)
+    {
+        var tab = settings.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.TabItem)));
+        Assert.NotNull(tab);
+        tab.AsTabItem().Select();
+        Thread.Sleep(300);
+    }
+
+    private static AutomationElement? Find(Window settings, string name, ControlType type) =>
+        settings.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(type)));
+
     [Fact]
     public void Settings_offers_hide_passing_runs_and_a_shortcut()
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Hide passing runs").And(cf.ByControlType(ControlType.CheckBox))));
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Shortcut key").And(cf.ByControlType(ControlType.ComboBox))));
+        SelectTab(settings, "Watch");
+        Assert.NotNull(Find(settings, "Hide passing runs", ControlType.CheckBox));
+        SelectTab(settings, "General");
+        Assert.NotNull(Find(settings, "Shortcut key", ControlType.ComboBox));
     }
 
     [Fact]
@@ -151,9 +167,10 @@ public sealed class UiTests : IDisposable
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Branches").And(cf.ByControlType(ControlType.Edit))));
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Only my runs").And(cf.ByControlType(ControlType.CheckBox))));
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Pinned repositories").And(cf.ByControlType(ControlType.Edit))));
+        SelectTab(settings, "Watch");
+        Assert.NotNull(Find(settings, "Branches", ControlType.Edit));
+        Assert.NotNull(Find(settings, "Only my runs", ControlType.CheckBox));
+        Assert.NotNull(Find(settings, "Pinned repositories", ControlType.Edit));
     }
 
     [Fact]
@@ -161,12 +178,25 @@ public sealed class UiTests : IDisposable
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        foreach (var name in new[] { "Notify when a run starts", "Notify when a failing workflow is fixed", "Notify when a workflow fails again" })
+        SelectTab(settings, "Notifications");
+        foreach (var name in new[] { "Notify when a run fails", "Notify when a run starts", "Notify when a failing workflow is fixed", "Notify when a workflow fails again" })
         {
-            Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(ControlType.CheckBox))));
+            Assert.NotNull(Find(settings, name, ControlType.CheckBox));
         }
 
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Mute workflows").And(cf.ByControlType(ControlType.Edit))));
+        Assert.NotNull(Find(settings, "Mute workflows", ControlType.Edit));
+    }
+
+    [Fact]
+    public void Settings_offers_runner_options()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "Runners");
+        Assert.NotNull(Find(settings, "Show the organization's self-hosted runners", ControlType.CheckBox));
+        Assert.NotNull(Find(settings, "Runner name contains", ControlType.Edit));
+        Assert.NotNull(Find(settings, "Docker label on this PC", ControlType.Edit));
+        Assert.NotNull(Find(settings, "Runner work folder", ControlType.Edit));
     }
 
     [Fact]
@@ -175,14 +205,80 @@ public sealed class UiTests : IDisposable
         var settings = Start("settings", "Settings - RunnerTray");
 
         // Demo mode is not an installed copy, so the channel is shown but cannot be changed.
-        var channel = settings.FindFirstDescendant(cf => cf.ByName("Get updates from").And(cf.ByControlType(ControlType.ComboBox)));
+        SelectTab(settings, "General");
+        var channel = Find(settings, "Get updates from", ControlType.ComboBox);
         Assert.NotNull(channel);
         Assert.False(channel.IsEnabled);
     }
 
+    [Fact]
+    public void Settings_tabs_keep_save_and_cancel_and_move_with_ctrl_tab()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        var tabs = settings.FindFirstDescendant(cf => cf.ByControlType(ControlType.Tab))?.AsTab();
+        Assert.NotNull(tabs);
+        Assert.Equal(SettingsTabs, tabs.TabItems.Select(t => t.Name).ToArray());
+        foreach (var name in SettingsTabs)
+        {
+            SelectTab(settings, name);
+            Assert.NotNull(Find(settings, "Save", ControlType.Button));
+            Assert.NotNull(Find(settings, "Cancel", ControlType.Button));
+        }
+
+        // Ctrl+Tab and Ctrl+Page Down move to the next tab. Skip the keys when another window holds the focus.
+        SelectTab(settings, "Watch");
+        var owner = Find(settings, "Owner", ControlType.Edit)!;
+        settings.Focus();
+        owner.Focus();
+        Thread.Sleep(300);
+        if (_automation.FocusedElement().Name != "Owner")
+        {
+            _output.WriteLine("Focus taken by another window; keyboard part skipped.");
+            return;
+        }
+
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.TAB);
+        Assert.Equal("Runners", WaitForTab(tabs, "Runners"));
+        Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.NEXT);
+        Assert.Equal("Notifications", WaitForTab(tabs, "Notifications"));
+    }
+
+    private static string? WaitForTab(Tab tabs, string expected)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(3);
+        string? selected;
+        do
+        {
+            Thread.Sleep(200);
+            selected = tabs.SelectedTabItem?.Name;
+        }
+        while (selected != expected && DateTime.UtcNow < deadline);
+        return selected;
+    }
+
+    [Fact]
+    public void Settings_tabs_have_no_accessibility_errors()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = new List<string>();
+        foreach (var name in SettingsTabs)
+        {
+            SelectTab(settings, name);
+            foreach (var e in scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors))
+            {
+                errors.Add($"{name}: {e.Rule.ID}: {e.Rule.Description} | element: {e.Element.Properties?.GetValueOrDefault("Name")} ({e.Element.Properties?.GetValueOrDefault("ControlType")})");
+            }
+        }
+
+        foreach (var e in errors) _output.WriteLine(e);
+        Assert.Empty(errors);
+    }
+
     [Theory]
     [InlineData("panel", "RunnerTray")]
-    [InlineData("settings", "Settings - RunnerTray")]
     [InlineData("signin", "Sign in with GitHub")]
     [InlineData("diagnostics", "Diagnostics - RunnerTray")]
     [InlineData("uninstall", "Uninstall RunnerTray")]

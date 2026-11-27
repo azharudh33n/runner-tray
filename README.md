@@ -179,7 +179,8 @@ When something is wrong, a message at the top of the panel says what and offers 
 
 <img src="docs/settings.png" alt="Settings window" width="420">
 
-Right-click the icon, then **Settings**. Changes apply at once. The settings are saved in
+Right-click the icon, then **Settings**. The settings are on four tabs: **Watch**, **Runners**,
+**Notifications** and **General** (Ctrl+Tab moves between them). Changes apply at once. The settings are saved in
 `%APPDATA%\RunnerTray\config.json`; if you edit that file by hand, RunnerTray reloads it.
 
 | Setting | Default | Meaning |

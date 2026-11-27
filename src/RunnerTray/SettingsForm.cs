@@ -2,7 +2,8 @@ namespace RunnerTray;
 
 /// <summary>
 /// Settings window. Standard controls with system colours: keyboard, Narrator and high contrast work as in
-/// any Windows dialog. Every field has a visible label that is also its accessible name.
+/// any Windows dialog. Every field has a visible label that is also its accessible name. Four tabs keep the
+/// window short enough for a 768-pixel-high screen; Save and Cancel stay below every tab.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
@@ -18,11 +19,11 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _onlyMine = new() { Text = "Only &my runs", AutoSize = true };
     private readonly TextBox _pinned = new();
     private readonly NumericUpDown _refresh = new() { Minimum = 30, Maximum = 900, Increment = 30 };
-    private readonly CheckBox _runners = new() { Text = "Show the organization's &self-hosted runners", AutoSize = true };
+    private readonly CheckBox _runners = new() { Text = "Show the organi&zation's self-hosted runners", AutoSize = true };
     private readonly TextBox _runnerFilter = new();
     private readonly TextBox _dockerLabel = new();
     private readonly TextBox _dockerDir = new();
-    private readonly CheckBox _notifyFail = new() { Text = "Notify when a run &fails", AutoSize = true };
+    private readonly CheckBox _notifyFail = new() { Text = "Notif&y when a run fails", AutoSize = true };
     private readonly CheckBox _notifyPass = new() { Text = "Notify when a run &passes", AutoSize = true };
     private readonly CheckBox _notifyStart = new() { Text = "Notify when a run s&tarts", AutoSize = true };
     private readonly CheckBox _notifyFixed = new() { Text = "Notify when a failing workflow is fi&xed", AutoSize = true };
@@ -49,18 +50,29 @@ internal sealed class SettingsForm : Form
         Padding = new Padding(16);
         Icon = AppIcon.Value;
 
-        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(300)));
+        // Ctrl+Tab and Ctrl+Page Down move between the tabs, as in any Windows dialog.
+        var tabs = new FittingTabControl { AutoSize = true, Dock = DockStyle.Fill };
+        var bold = new Font(Font, FontStyle.Bold);
 
-        void Heading(string text)
+        TableLayoutPanel Page(string title)
         {
-            var l = new Label { Text = text, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, 14, 0, 4), AccessibleRole = AccessibleRole.StaticText };
+            var page = new TabPage(title) { Padding = new Padding(12, 4, 12, 12), UseVisualStyleBackColor = true };
+            var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Top };
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(300)));
+            page.Controls.Add(grid);
+            tabs.TabPages.Add(page);
+            return grid;
+        }
+
+        void Heading(TableLayoutPanel grid, string text)
+        {
+            var l = new Label { Text = text, AutoSize = true, Font = bold, Margin = new Padding(0, 10, 0, 4), AccessibleRole = AccessibleRole.StaticText };
             grid.Controls.Add(l);
             grid.SetColumnSpan(l, 2);
         }
 
-        void Row(string label, Control field, string? hint = null)
+        static void Row(TableLayoutPanel grid, string label, Control field, string? hint = null)
         {
             var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) };
             field.AccessibleName = label.Replace("&", "", StringComparison.Ordinal).TrimEnd(':');
@@ -75,84 +87,89 @@ internal sealed class SettingsForm : Form
             }
         }
 
-        void Check(CheckBox box)
+        static void Check(TableLayoutPanel grid, CheckBox box)
         {
             box.Margin = new Padding(0, 4, 0, 4);
             grid.Controls.Add(box);
             grid.SetColumnSpan(box, 2);
         }
 
-        Heading("Account");
-        var who = new Label { Text = account, AutoSize = true, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 4) };
-        grid.Controls.Add(who);
-        grid.SetColumnSpan(who, 2);
-
-        Heading("What to watch");
-        Row("&Owner:", _owner, "User or organization. Empty: your own account.");
-        Row("&Repositories:", _repos, "Comma-separated names. Empty: all with recent pushes.");
-        Row("&Look back (days):", _lookback);
-        Row("Runs &shown:", _runCount);
-        Check(_hidePassing);
-        Row("&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
-        Check(_onlyMine);
-        var mineHint = string.IsNullOrEmpty(viewerLogin)
-            ? "RunnerTray does not know your GitHub login yet, so all runs are shown."
-            : $"Runs started by {viewerLogin}.";
-        _onlyMine.AccessibleDescription = mineHint;
-        var mineNote = new Label { Text = mineHint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
-        grid.Controls.Add(mineNote);
-        grid.SetColumnSpan(mineNote, 2);
-        Row("Pi&nned repositories:", _pinned, "Comma-separated names. Their runs come first.");
-        Row("Refresh when &idle (seconds):", _refresh, "Running jobs always refresh every 15 seconds.");
-
-        Heading("Runners");
-        Check(_runners);
-        Row("Runner name &contains:", _runnerFilter);
-        Row("&Docker label on this PC:", _dockerLabel, "For example ci-job=build-box. Empty: off.");
-        Row("Runner work &folder:", _dockerDir);
-
-        Heading("Notifications, shortcut and start");
-        Check(_notifyFail);
-        Check(_notifyPass);
-        Check(_notifyFixed);
-        Check(_notifyStill);
-        Check(_notifyStart);
-        _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
-        _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
-        Row("Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
-        Row("Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
-        Check(_startup);
-        if (startup == StartupState.DisabledInWindows)
+        // A grey note under a check box, also read by screen readers as the box's description.
+        static void Note(TableLayoutPanel grid, CheckBox box, string text)
         {
-            const string hint = "Turned off in Task Manager. Select it to turn it back on.";
-            _startup.AccessibleDescription = hint;
-            var note = new Label { Text = hint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
+            box.AccessibleDescription = text;
+            var note = new Label { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
             grid.Controls.Add(note);
             grid.SetColumnSpan(note, 2);
         }
 
-        Check(_autoUpdate);
+        var watch = Page("Watch");
+        Heading(watch, "Account");
+        var who = new Label { Text = account, AutoSize = true, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 4) };
+        watch.Controls.Add(who);
+        watch.SetColumnSpan(who, 2);
+        Row(watch, "&Owner:", _owner, "User or organization. Empty: your own account.");
+        Row(watch, "&Repositories:", _repos, "Comma-separated names. Empty: all with recent pushes.");
+        Row(watch, "&Look back (days):", _lookback);
+        Row(watch, "Runs &shown:", _runCount);
+        Check(watch, _hidePassing);
+        Row(watch, "&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
+        Check(watch, _onlyMine);
+        Note(watch, _onlyMine, string.IsNullOrEmpty(viewerLogin)
+            ? "RunnerTray does not know your GitHub login yet, so all runs are shown."
+            : $"Runs started by {viewerLogin}.");
+        Row(watch, "Pi&nned repositories:", _pinned, "Comma-separated names. Their runs come first.");
+        Row(watch, "Refresh when &idle (seconds):", _refresh, "Running jobs always refresh every 15 seconds.");
+
+        var runners = Page("Runners");
+        Check(runners, _runners);
+        Row(runners, "Runner name &contains:", _runnerFilter);
+        Row(runners, "&Docker label on this PC:", _dockerLabel, "For example ci-job=build-box. Empty: off.");
+        Row(runners, "Runner work &folder:", _dockerDir);
+
+        var notifications = Page("Notifications");
+        Check(notifications, _notifyFail);
+        Check(notifications, _notifyPass);
+        Check(notifications, _notifyFixed);
+        Check(notifications, _notifyStill);
+        Check(notifications, _notifyStart);
+        _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
+        _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
+        Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
+
+        var general = Page("General");
+        Row(general, "Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
+        Check(general, _startup);
+        if (startup == StartupState.DisabledInWindows)
+        {
+            Note(general, _startup, "Turned off in Task Manager. Select it to turn it back on.");
+        }
+
+        Heading(general, "Updates");
+        Check(general, _autoUpdate);
         _autoUpdate.Enabled = updatesAvailable;
         if (!updatesAvailable)
         {
             _autoUpdate.Text += " (release version only)";
         }
 
-        Row("&Get updates from:", _channel, "Update channel. Beta also installs pre-releases. A change applies at the next update check.");
+        Row(general, "&Get updates from:", _channel, "Update channel. Beta also installs pre-releases. A change applies at the next update check.");
         _channel.Enabled = updatesAvailable;
 
-        var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
+        var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
         var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         var file = new LinkLabel { Text = "Open settings file", AutoSize = true, Margin = new Padding(0, 8, 24, 0) };
         file.LinkClicked += (_, _) => Proc.Open(AppConfig.FilePath);
         buttons.Controls.AddRange(new Control[] { cancel, save, file });
-        grid.Controls.Add(buttons);
-        grid.SetColumnSpan(buttons, 2);
         AcceptButton = save;
         CancelButton = cancel;
 
-        Controls.Add(grid);
+        var root = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
+        root.Controls.Add(tabs);
+        root.Controls.Add(buttons);
+        Controls.Add(root);
+        ActiveControl = _owner;
 
         _owner.Text = _config.Owner;
         _repos.Text = string.Join(", ", _config.Repos);
@@ -220,4 +237,21 @@ internal sealed class SettingsForm : Form
 
     private static List<string> SplitList(string text) =>
         text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    /// <summary>A tab control as big as its largest page, so the window sizes itself like the other dialogs.</summary>
+    private sealed class FittingTabControl : TabControl
+    {
+        public override Size GetPreferredSize(Size proposedSize)
+        {
+            var content = Size.Empty;
+            foreach (TabPage page in TabPages)
+            {
+                var size = page.Controls.Count == 0 ? Size.Empty : page.Controls[0].GetPreferredSize(Size.Empty) + page.Padding.Size;
+                content = new Size(Math.Max(content.Width, size.Width), Math.Max(content.Height, size.Height));
+            }
+
+            // Tab headers and borders: the difference between the control and its page area.
+            return content + (Size - DisplayRectangle.Size);
+        }
+    }
 }
