@@ -182,6 +182,9 @@ Right-click the icon, then **Settings**. Changes apply at once. The settings are
 | Look back (days) | 2 | How far back to look for active repositories. |
 | Runs shown | 15 | Number of runs in the panel. |
 | Hide passing runs | off | Leave passing runs out of the list. The summary line still counts them. |
+| Branches | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. |
+| Only my runs | off | Only runs you started. Applies to the list, the tray icon and notifications. |
+| Pinned repositories | none | Runs of these repositories come first in the list. Nothing is hidden. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
 | Self-hosted runners | on | Show the organization's runners (organization admins only). |
 | Runner name contains | all | Only show runners whose name contains this text. |

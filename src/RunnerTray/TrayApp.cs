@@ -184,7 +184,12 @@ internal sealed class TrayApp : ApplicationContext
         _pollTimer.Stop();
         try
         {
-            var snapshot = await _source.FetchAsync(CancellationToken.None);
+            var fetched = await _source.FetchAsync(CancellationToken.None);
+
+            // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
+            // Stale snapshots carry the last unfiltered data, so they are filtered too.
+            var snapshot = RunFilter.Apply(fetched, _config, ViewerLogin);
+            _popup.FilterNote = RunFilter.Note(fetched, snapshot, _config, ViewerLogin);
             _failuresInRow = snapshot.Failure is FailureKind.Offline or FailureKind.ServerError or FailureKind.Unexpected
                 ? _failuresInRow + 1
                 : 0;
@@ -225,6 +230,9 @@ internal sealed class TrayApp : ApplicationContext
             }
         }
     }
+
+    /// <summary>The signed-in user's login for "Only my runs". Null in demo mode and until the first refresh.</summary>
+    private string? ViewerLogin => _services?.Source.Login;
 
     private void Schedule()
     {
@@ -515,7 +523,7 @@ internal sealed class TrayApp : ApplicationContext
                 _ => "Not signed in. Use Sign in with GitHub from the menu.",
             };
         var startup = CurrentStartup;
-        using var form = new SettingsForm(_config, account, startup, _updater.Installed);
+        using var form = new SettingsForm(_config, account, startup, _updater.Installed, ViewerLogin);
         if (form.ShowDialog() != DialogResult.OK)
         {
             return;

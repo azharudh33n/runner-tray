@@ -101,6 +101,16 @@ public sealed class UiTests : IDisposable
     }
 
     [Fact]
+    public void Settings_offers_branch_my_runs_and_pinned_filters()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Branches").And(cf.ByControlType(ControlType.Edit))));
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Only my runs").And(cf.ByControlType(ControlType.CheckBox))));
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Pinned repositories").And(cf.ByControlType(ControlType.Edit))));
+    }
+
+    [Fact]
     public void Settings_offers_notification_events_and_a_mute_list()
     {
         var settings = Start("settings", "Settings - RunnerTray");
