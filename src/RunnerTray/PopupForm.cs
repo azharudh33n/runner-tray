@@ -19,8 +19,18 @@ internal sealed class PopupForm : Form
     private Snapshot? _snapshot;
     private IReadOnlyList<LocalJob> _local = Array.Empty<LocalJob>();
     private bool _hidePassing;
+    private long? _expandedRun;
+    private JobsResult? _expandedJobs;
+    private RunDetails? _details;
+    private int _jobsLoad;
 
     public event EventHandler? RefreshRequested;
+
+    /// <summary>
+    /// Reads the jobs of a run when the user expands its row; never during a refresh.
+    /// Null: run details are not available (screenshots, self-test).
+    /// </summary>
+    public Func<RunInfo, CancellationToken, Task<JobsResult>>? JobsLoader { get; set; }
 
     /// <summary>The user chose the action in the banner (sign in, install, retry, ...).</summary>
     public event EventHandler<BannerAction>? BannerActionRequested;
@@ -246,8 +256,14 @@ internal sealed class PopupForm : Form
     {
         var s = _snapshot;
         var hadFocus = _list.ContainsFocus;
+
+        // Keep keyboard focus on the same run (or its details) after a refresh.
+        var focusRun = _details?.ContainsFocus == true
+            ? _expandedRun
+            : _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.Focused)?.Tag as long?;
         _list.SuspendLayout();
         _tips.RemoveAll();
+        _details = null;
         while (_list.Controls.Count > 0)
         {
             var c = _list.Controls[0];
@@ -263,13 +279,17 @@ internal sealed class PopupForm : Form
 
             var running = s.Runs.Count(r => r.State == RunState.Running);
             var queued = s.Runs.Count(r => r.State == RunState.Queued);
-            var failing = Failing(s.Runs).Count;
+            var failingRuns = Failing(s.Runs);
+            var failing = failingRuns.Count;
+            var culprits = RunInsights.Culprits(failingRuns.Select(r => s.Insights.BrokenBy(r)).OfType<RunBreak>());
             var parts = new List<SummaryPart>
             {
                 running > 0 ? new($"{running} running", Theme.Blue, Glyph.Play) : new("nothing running", Theme.Gray, Glyph.Dash),
             };
             if (queued > 0) parts.Add(new($"{queued} queued", Theme.Yellow, Glyph.Clock));
-            parts.Add(failing > 0 ? new($"{failing} failing", Theme.Red, Glyph.Cross) : new("no failures", Theme.Green, Glyph.Check));
+            parts.Add(failing > 0
+                ? new(culprits is null ? $"{failing} failing" : $"{failing} failing, {culprits}", Theme.Red, Glyph.Cross)
+                : new("no failures", Theme.Green, Glyph.Check));
             if (s.Runners.Count > 0)
             {
                 var online = s.Runners.Count(r => r.Online);
@@ -348,22 +368,40 @@ internal sealed class PopupForm : Form
                 AddRow(new RowControl { Compact = true, Title = "All recent runs passed", Subtitle = "passing runs are hidden" });
             }
 
+            var insights = s.Insights;
             foreach (var r in shown)
             {
                 var run = r;
-                AddRow(new RowControl
+                var start = run.Started ?? run.Created;
+                var running = run.State == RunState.Running;
+                var brokenBy = run.State == RunState.Failure ? insights.BrokenBy(run)?.Describe() : null;
+                var row = new RowControl
                 {
                     Dot = Theme.For(run.State),
                     Glyph = Badge.For(run.State),
-                    Live = run.State == RunState.Running,
+                    Live = running,
                     StateWords = Theme.Words(run.State),
                     Title = $"{run.Repo}  ·  {run.Workflow}",
                     Subtitle = $"{run.Branch}   ·   {EventName(run.Event)}   ·   {run.Actor}",
-                    Description = run.Message,
-                    RightText = () => run.State == RunState.Running ? Theme.Elapsed(run.Created) : Theme.Age(run.Updated),
-                    RightWords = () => run.State == RunState.Running ? Theme.ElapsedWords(run.Created) : Theme.Age(run.Updated),
+                    Description = string.Join("\n", new[] { run.Message, brokenBy }.Where(t => !string.IsNullOrEmpty(t))),
+                    RightText = () => running ? Theme.Elapsed(start) : Theme.Age(run.Updated),
+                    RightDetail = () => running ? insights.Estimate(run, DateTimeOffset.Now)?.Text ?? "" : "",
+                    RightWords = () => running
+                        ? Theme.ElapsedWords(start) + (insights.Estimate(run, DateTimeOffset.Now) is { } e ? $", {e.Words}" : "")
+                        : Theme.Age(run.Updated),
                     Url = run.Url,
-                });
+                    Expandable = true,
+                    Expanded = run.Id == _expandedRun,
+                    Tag = run.Id,
+                };
+                row.ToggleRequested += (_, _) => ToggleDetails(row, run);
+                AddRow(row);
+                if (row.Expanded) AddDetails(run);
+            }
+
+            if (_expandedRun is { } open && !shown.Any(r => r.Id == open))
+            {
+                ForgetDetails(); // The run left the list.
             }
 
             // 3. Self-hosted runners.
@@ -390,7 +428,105 @@ internal sealed class PopupForm : Form
 
         FitRows();
         _list.ResumeLayout();
-        if (hadFocus && Visible) FocusFirst();
+        if (hadFocus && Visible)
+        {
+            var same = _list.Controls.OfType<RowControl>().FirstOrDefault(r => focusRun is not null && Equals(r.Tag, focusRun));
+            if (same is not null) same.Focus();
+            else FocusFirst();
+        }
+    }
+
+    // ---------- run details ----------
+
+    /// <summary>Show or hide the jobs under a run. One run is open at a time.</summary>
+    private void ToggleDetails(RowControl row, RunInfo run)
+    {
+        if (_expandedRun == run.Id)
+        {
+            CloseDetails();
+            Announce(row, "Jobs hidden.");
+            return;
+        }
+
+        CloseDetails();
+        _expandedRun = run.Id;
+        row.Expanded = true;
+        var details = AddDetails(run);
+        _list.Controls.SetChildIndex(details, _list.Controls.GetChildIndex(row) + 1);
+        FitRows();
+        Announce(row, "Loading jobs.");
+        _ = LoadJobsAsync(run);
+    }
+
+    /// <summary>Adds the details panel for the open run, with the jobs already read or a loading line.</summary>
+    private RunDetails AddDetails(RunInfo run)
+    {
+        _details = new RunDetails(run);
+        _list.Controls.Add(_details);
+        if (_expandedJobs is { } jobs) _details.ShowJobs(jobs);
+        else _details.ShowLoading();
+        return _details;
+    }
+
+    private void CloseDetails()
+    {
+        foreach (var r in _list.Controls.OfType<RowControl>().Where(r => r.Expanded)) r.Expanded = false;
+        if (_details is { } d)
+        {
+            _list.Controls.Remove(d);
+            d.Dispose();
+        }
+
+        ForgetDetails();
+    }
+
+    private void ForgetDetails()
+    {
+        _details = null;
+        _expandedRun = null;
+        _expandedJobs = null;
+        _jobsLoad++; // A read still running is ignored when it ends.
+    }
+
+    private async Task LoadJobsAsync(RunInfo run)
+    {
+        var load = ++_jobsLoad;
+        JobsResult result;
+        try
+        {
+            result = JobsLoader is null
+                ? JobsResult.Failed("Run details are not available here.")
+                : await JobsLoader(run, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            // The loader never throws by contract; if it does, the panel must keep working.
+            Log.Error("Reading jobs failed", ex);
+            result = JobsResult.Failed("Something went wrong while reading the jobs. Details are in the log.");
+        }
+
+        if (IsDisposed || load != _jobsLoad || _expandedRun != run.Id)
+        {
+            return;
+        }
+
+        _expandedJobs = result;
+        if (_details is { } details)
+        {
+            var spoken = details.ShowJobs(result);
+            FitRows();
+            var row = _list.Controls.OfType<RowControl>().FirstOrDefault(r => Equals(r.Tag, run.Id));
+            if (row is not null) Announce(row, spoken);
+        }
+    }
+
+    /// <summary>Screen readers say what changed (WCAG 4.1.3 Status messages).</summary>
+    private static void Announce(Control control, string text)
+    {
+        if (!control.IsHandleCreated) return;
+        control.AccessibilityObject.RaiseAutomationNotification(
+            System.Windows.Forms.Automation.AutomationNotificationKind.Other,
+            System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, text);
     }
 
     /// <summary>One banner at a time, most important first, each with a way out.</summary>
@@ -479,7 +615,11 @@ internal sealed class PopupForm : Form
     {
         _list.Size = new Size(_viewport.ClientSize.Width + SystemInformation.VerticalScrollBarWidth, _viewport.ClientSize.Height);
         var w = _viewport.ClientSize.Width - _list.Padding.Horizontal;
-        foreach (Control c in _list.Controls) c.Width = w;
+        foreach (Control c in _list.Controls)
+        {
+            if (c is RunDetails details) details.FitWidth(w);
+            else c.Width = w;
+        }
     }
 
     private static string EventName(string e) => e switch

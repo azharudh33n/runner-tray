@@ -34,7 +34,23 @@ public sealed class DemoSource : IDataSource
             new("mac-mini-01", false, false, new[] { "xcode-16" }),
         };
 
-        return Task.FromResult(new Snapshot("northwind-labs", true, runs, runners, null, _now));
+        // Older runs that are not listed but teach the estimates and "who broke it".
+        var history = new List<RunInfo>
+        {
+            // storefront-web CI usually takes 7 minutes: run 1 has about 4 minutes left.
+            Done(101, "storefront-web", "CI", "main", "priya-k", RunState.Success, 95, 7, "Fix tax rounding on gift cards"),
+            Done(102, "storefront-web", "CI", "main", "jlee", RunState.Success, 160, 6, "Lazy-load product images"),
+            Done(103, "storefront-web", "CI", "main", "priya-k", RunState.Success, 230, 8, "Upgrade to Node 22"),
+            Done(104, "payments-api", "Integration tests", "feat/refund-webhooks", "m-santos", RunState.Success, 60, 12, "Add refund webhook schema"),
+            Done(105, "payments-api", "Integration tests", "feat/refund-webhooks", "m-santos", RunState.Success, 300, 11, "Start refund webhooks"),
+
+            // Android release passed, then m-santos's change broke it; run 4 still fails.
+            Done(106, "atlas-mobile", "Android release", "release/3.2", "a-okafor", RunState.Success, 240, 15, "Prepare 3.2 release notes"),
+            Done(107, "atlas-mobile", "Android release", "release/3.2", "m-santos", RunState.Failure, 150, 9, "Bump Android Gradle plugin to 8.8"),
+        };
+
+        var insights = RunInsights.Empty.Learn(runs.Concat(history));
+        return Task.FromResult(new Snapshot("northwind-labs", true, runs, runners, null, _now) { Insights = insights });
     }
 
     public Task<IReadOnlyList<LocalJob>> FetchLocalAsync(CancellationToken ct)
@@ -47,6 +63,43 @@ public sealed class DemoSource : IDataSource
             new("build-04", null, null, null),
         };
         return Task.FromResult(jobs);
+    }
+
+    public Task<JobsResult> FetchJobsAsync(RunInfo run, CancellationToken ct)
+    {
+        JobInfo Job(int n, string name, RunState state, string failedStep = "", bool skipped = false) =>
+            new(run.Id * 100 + n, name, state, skipped, failedStep, $"{run.Url}/job/{run.Id * 100 + n}");
+
+        var jobs = run.State switch
+        {
+            RunState.Failure => new[]
+            {
+                Job(1, "Lint", RunState.Success),
+                Job(2, "Build APK", RunState.Success),
+                Job(3, "Unit tests", RunState.Failure, "Run Gradle unit tests"),
+                Job(4, "Sign and upload", RunState.Other, skipped: true),
+            },
+            RunState.Running => new[]
+            {
+                Job(1, "Build", RunState.Success),
+                Job(2, "Test (Node 22)", RunState.Running),
+                Job(3, "Deploy preview", RunState.Queued),
+            },
+            RunState.Queued => new[] { Job(1, "Build image", RunState.Queued) },
+            RunState.Cancelled => new[] { Job(1, "Analyze (javascript)", RunState.Cancelled) },
+            _ => new[] { Job(1, "Build", RunState.Success), Job(2, "Test", RunState.Success) },
+        };
+        return Task.FromResult(new JobsResult(jobs, null));
+    }
+
+    private RunInfo Done(long id, string repo, string wf, string branch, string actor, RunState state, int minutesAgo, int minutes, string message)
+    {
+        var created = _now.AddMinutes(-minutesAgo);
+        return new RunInfo(id, repo, wf, branch, "push", actor, state, created, created.AddMinutes(minutes),
+            $"https://github.com/northwind-labs/{repo}/actions/runs/{id}")
+        {
+            Message = message,
+        };
     }
 
     private RunInfo Run(long id, string repo, string wf, string branch, string ev, string actor, RunState state, int minutesAgo, string message)

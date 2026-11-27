@@ -16,6 +16,18 @@ public sealed record RunInfo(
 {
     /// <summary>The pull request title or commit message headline GitHub shows for the run. Empty if unknown.</summary>
     public string Message { get; init; } = "";
+
+    /// <summary>When the latest attempt of the run started. Null if unknown; then <see cref="Created"/> is used.</summary>
+    public DateTimeOffset? Started { get; init; }
+}
+
+/// <summary>One job of a workflow run. <paramref name="FailedStep"/> is the name of the first failed step, or empty.</summary>
+public sealed record JobInfo(long Id, string Name, RunState State, bool Skipped, string FailedStep, string Url);
+
+/// <summary>The jobs of one run, or why they could not be read.</summary>
+public sealed record JobsResult(IReadOnlyList<JobInfo> Jobs, string? Error)
+{
+    public static JobsResult Failed(string error) => new(Array.Empty<JobInfo>(), error);
 }
 
 public sealed record RunnerInfo(string Name, bool Online, bool Busy, IReadOnlyList<string> Labels);
@@ -52,6 +64,9 @@ public sealed record Snapshot(
 
     public TokenKind TokenKind { get; init; }
 
+    /// <summary>Typical durations and who broke failing workflows, learned from the runs read so far.</summary>
+    public RunInsights Insights { get; init; } = RunInsights.Empty;
+
     /// <summary>True when the data is not from the latest refresh.</summary>
     public bool Stale => Failure != FailureKind.None;
 
@@ -66,6 +81,9 @@ public interface IDataSource
 
     /// <summary>Runner containers on this machine (optional, fast to read). Never throws.</summary>
     Task<IReadOnlyList<LocalJob>> FetchLocalAsync(CancellationToken ct);
+
+    /// <summary>The jobs of one run, read only when the user asks for them. Never throws.</summary>
+    Task<JobsResult> FetchJobsAsync(RunInfo run, CancellationToken ct);
 }
 
 /// <summary>Logic shared by the tray icon and the panel.</summary>
@@ -104,4 +122,61 @@ public static class RunLogic
         line = line.Trim();
         return line.Length <= max ? line.ToString() : string.Concat(line[..(max - 1)].TrimEnd(), "…");
     }
+}
+
+/// <summary>Logic for the jobs shown under an expanded run.</summary>
+public static class JobLogic
+{
+    /// <summary>The state of a job in words, so it never depends on colour alone.</summary>
+    public static string Words(JobInfo job) => job.Skipped ? "Skipped" : job.State switch
+    {
+        RunState.Success => "Passed",
+        RunState.Failure => "Failed",
+        RunState.Running => "Running",
+        RunState.Queued => "Queued",
+        RunState.Cancelled => "Cancelled",
+        _ => "Finished",
+    };
+
+    /// <summary>
+    /// At most <paramref name="max"/> jobs in GitHub's order. When there are more, failed and running jobs
+    /// are kept first. Also returns how many jobs are left out.
+    /// </summary>
+    public static (List<JobInfo> Shown, int More) ForDisplay(IReadOnlyList<JobInfo> jobs, int max)
+    {
+        if (jobs.Count <= max)
+        {
+            return (jobs.ToList(), 0);
+        }
+
+        var shown = jobs
+            .Select((job, index) => (job, index))
+            .OrderBy(x => x.job.State switch { RunState.Failure => 0, RunState.Running => 1, _ => 2 })
+            .ThenBy(x => x.index)
+            .Take(max)
+            .OrderBy(x => x.index)
+            .Select(x => x.job)
+            .ToList();
+        return (shown, jobs.Count - max);
+    }
+
+    /// <summary>One sentence or two for screen readers, for example "3 jobs: 2 passed, 1 failed. Tests failed at step Run tests."</summary>
+    public static string Summary(IReadOnlyList<JobInfo> jobs)
+    {
+        if (jobs.Count == 0)
+        {
+            return "No jobs yet.";
+        }
+
+        var counts = jobs.GroupBy(Words).Select(g => $"{g.Count()} {Lower(g.Key)}");
+        var text = $"{jobs.Count} job{(jobs.Count == 1 ? "" : "s")}: {string.Join(", ", counts)}.";
+        foreach (var failed in jobs.Where(j => j.State == RunState.Failure))
+        {
+            text += failed.FailedStep.Length > 0 ? $" {failed.Name} failed at step {failed.FailedStep}." : $" {failed.Name} failed.";
+        }
+
+        return text;
+    }
+
+    private static string Lower(string word) => string.Concat(char.ToLowerInvariant(word[0]).ToString(), word[1..]);
 }

@@ -4,12 +4,13 @@ namespace RunnerTray;
 
 /// <summary>
 /// One line in the popup: status badge, title, subtitle, and a right-aligned value.
-/// Accessible: focusable with Tab, opens with Enter or Space, visible focus ring, and a
+/// Accessible: focusable with Tab, opens (or expands) with Enter or Space, visible focus ring, and a
 /// screen-reader name that includes the status in words (WCAG 2.1.1, 2.4.7, 4.1.2, 1.4.1).
 /// </summary>
 internal sealed class RowControl : Control
 {
     private bool _hover;
+    private bool _expanded;
 
     public Color Dot { get; init; } = Theme.Gray;
     public Glyph Glyph { get; init; } = Glyph.None;
@@ -22,8 +23,36 @@ internal sealed class RowControl : Control
     public string Description { get; init; } = "";
     public Func<string> RightText { get; init; } = () => "";
     public Func<string>? RightWords { get; init; }
+
+    /// <summary>Second right-aligned line under <see cref="RightText"/>, for example "about 4 min left". Empty: none.</summary>
+    public Func<string> RightDetail { get; init; } = () => "";
     public string? Url { get; init; }
     public bool Compact { get; init; }
+
+    /// <summary>Click, Enter or Space show or hide details under the row instead of opening <see cref="Url"/>.</summary>
+    public bool Expandable { get; init; }
+
+    /// <summary>The details under the row are shown. Drawn as a chevron and told to screen readers.</summary>
+    public bool Expanded
+    {
+        get => _expanded;
+        set
+        {
+            if (_expanded == value) return;
+            _expanded = value;
+            AccessibleDefaultActionDescription = ActionWords;
+            Invalidate();
+        }
+    }
+
+    /// <summary>The user asked to show or hide the details of an expandable row.</summary>
+    public event EventHandler? ToggleRequested;
+
+    private bool Interactive => Url is not null || Expandable;
+
+    private string? ActionWords => Expandable ? (Expanded ? "Hide jobs" : "Show jobs") : Url is null ? null : "Open on GitHub";
+
+    private AccessibleRole RowRole => Expandable ? AccessibleRole.PushButton : Url is null ? AccessibleRole.StaticText : AccessibleRole.Link;
 
     public RowControl()
     {
@@ -46,17 +75,17 @@ internal sealed class RowControl : Control
     protected override void OnCreateControl()
     {
         base.OnCreateControl();
-        TabStop = Url is not null;
-        Cursor = Url is null ? Cursors.Default : Cursors.Hand;
+        TabStop = Interactive;
+        Cursor = Interactive ? Cursors.Hand : Cursors.Default;
         AccessibleName = SpokenText;
         AccessibleDescription = string.IsNullOrEmpty(Description) ? null : Description;
-        AccessibleRole = Url is null ? AccessibleRole.StaticText : AccessibleRole.Link;
-        AccessibleDefaultActionDescription = Url is null ? null : "Open on GitHub";
+        AccessibleRole = RowRole;
+        AccessibleDefaultActionDescription = ActionWords;
     }
 
     protected override AccessibleObject CreateAccessibilityInstance() => new RowAccessible(this);
 
-    protected override void OnMouseEnter(EventArgs e) { _hover = Url is not null; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseEnter(EventArgs e) { _hover = Interactive; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { _hover = false; Invalidate(); base.OnMouseLeave(e); }
     protected override void OnGotFocus(EventArgs e)
     {
@@ -87,7 +116,8 @@ internal sealed class RowControl : Control
 
     public void Activate()
     {
-        if (Url is not null) Proc.Open(Url);
+        if (Expandable) ToggleRequested?.Invoke(this, EventArgs.Empty);
+        else if (Url is not null) Proc.Open(Url);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -126,10 +156,27 @@ internal sealed class RowControl : Control
 
         var fg = _hover && Theme.HighContrast ? SystemColors.HighlightText : Theme.Fg;
         var muted = _hover && Theme.HighContrast ? SystemColors.HighlightText : Theme.Muted;
+        var rightColor = Live ? (Theme.HighContrast ? fg : Theme.Blue) : muted;
+
+        // Chevron at the right edge of expandable rows: pointing right when closed, down when open.
+        var rightEdge = Width - (int)S(12);
+        if (Expandable)
+        {
+            var cx = rightEdge - S(5);
+            var arm = S(4);
+            using var pen = new Pen(muted, Math.Max(1.5f, S(1.5f)));
+            var points = Expanded
+                ? new[] { new PointF(cx - arm, cy - arm / 2), new PointF(cx, cy + arm / 2), new PointF(cx + arm, cy - arm / 2) }
+                : new[] { new PointF(cx - arm / 2, cy - arm), new PointF(cx + arm / 2, cy), new PointF(cx - arm / 2, cy + arm) };
+            g.DrawLines(pen, points);
+            rightEdge -= (int)S(18);
+        }
+
         var right = RightText();
         var rightSize = TextRenderer.MeasureText(g, right, Theme.Small);
+        var detail = Compact || string.IsNullOrEmpty(Subtitle) ? "" : RightDetail();
         var textX = (int)S(36);
-        var textW = Width - textX - rightSize.Width - (int)S(18);
+        var textW = rightEdge - textX - rightSize.Width - (int)S(6);
         const TextFormatFlags flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
         if (Compact || string.IsNullOrEmpty(Subtitle))
@@ -150,12 +197,24 @@ internal sealed class RowControl : Control
             var subH = TextRenderer.MeasureText(g, "Ag", Theme.Small).Height;
             var top = (Height - lineH - subH) / 2;
             TextRenderer.DrawText(g, Title, Theme.Strong, new Rectangle(textX, top, textW, lineH), fg, flags);
+            if (detail.Length > 0)
+            {
+                // Two lines on the right: the value next to the title, the detail next to the subtitle.
+                var detailSize = TextRenderer.MeasureText(g, detail, Theme.Small);
+                var subW = rightEdge - textX - detailSize.Width - (int)S(6);
+                TextRenderer.DrawText(g, Subtitle, Theme.Small, new Rectangle(textX, top + lineH, subW, subH), muted, flags);
+                TextRenderer.DrawText(g, right, Theme.Small, new Rectangle(rightEdge - rightSize.Width, top, rightSize.Width, lineH), rightColor,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, detail, Theme.Small, new Rectangle(rightEdge - detailSize.Width, top + lineH, detailSize.Width, subH), muted,
+                    TextFormatFlags.Right | TextFormatFlags.NoPrefix);
+                return;
+            }
+
             TextRenderer.DrawText(g, Subtitle, Theme.Small, new Rectangle(textX, top + lineH, textW, subH), muted, flags);
         }
 
         TextRenderer.DrawText(g, right, Theme.Small,
-            new Rectangle(Width - rightSize.Width - (int)S(12), 0, rightSize.Width, Height),
-            Live ? (Theme.HighContrast ? fg : Theme.Blue) : muted,
+            new Rectangle(rightEdge - rightSize.Width, 0, rightSize.Width, Height), rightColor,
             TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);
     }
 
@@ -167,8 +226,117 @@ internal sealed class RowControl : Control
 
         public override string? Name => _row.SpokenText;
         public override string? Description => string.IsNullOrEmpty(_row.Description) ? null : _row.Description;
-        public override AccessibleRole Role => _row.Url is null ? AccessibleRole.StaticText : AccessibleRole.Link;
-        public override string? DefaultAction => _row.Url is null ? null : "Open on GitHub";
+        public override AccessibleRole Role => _row.RowRole;
+        public override string? DefaultAction => _row.ActionWords;
         public override void DoDefaultAction() => _row.Activate();
+
+        public override AccessibleStates State => _row.Expandable
+            ? base.State | (_row.Expanded ? AccessibleStates.Expanded : AccessibleStates.Collapsed)
+            : base.State;
+    }
+}
+
+/// <summary>
+/// The jobs of one run, shown under its row when the user expands it. Made of standard labels and
+/// links, so the keyboard and screen readers work without extra code.
+/// </summary>
+internal sealed class RunDetails : FlowLayoutPanel
+{
+    private const int MaxJobs = 10;
+    private readonly RunInfo _run;
+
+    public RunDetails(RunInfo run)
+    {
+        _run = run;
+        FlowDirection = FlowDirection.TopDown;
+        WrapContents = false;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        BackColor = Theme.Bg;
+        Margin = new Padding(0, 0, 0, 6);
+        Padding = new Padding(Theme.Scaled(36), 0, Theme.Scaled(8), Theme.Scaled(4));
+        AccessibleRole = AccessibleRole.Grouping;
+        AccessibleName = $"Jobs of {run.Repo} {run.Workflow}";
+    }
+
+    public long RunId => _run.Id;
+
+    /// <summary>Use the full width of the list; long text wraps.</summary>
+    public void FitWidth(int width)
+    {
+        MinimumSize = new Size(width, 0);
+        MaximumSize = new Size(width, 0);
+        foreach (Control c in Controls)
+        {
+            if (c is Label label) label.MaximumSize = new Size(Math.Max(60, width - Padding.Horizontal - label.Margin.Horizontal), 0);
+        }
+    }
+
+    public void ShowLoading() => Replace(new Control[] { Line("Loading jobs…", Theme.Muted) });
+
+    /// <summary>Shows the jobs or the error. Returns a short text for screen readers to announce.</summary>
+    public string ShowJobs(JobsResult result)
+    {
+        var controls = new List<Control>();
+        if (result.Error is not null)
+        {
+            controls.Add(Line(result.Error, Theme.Fg));
+        }
+        else if (result.Jobs.Count == 0)
+        {
+            controls.Add(Line("No jobs yet.", Theme.Muted));
+        }
+        else
+        {
+            var (shown, more) = JobLogic.ForDisplay(result.Jobs, MaxJobs);
+            foreach (var job in shown)
+            {
+                controls.Add(Line($"{JobLogic.Words(job)}   ·   {job.Name}", Theme.Fg));
+                if (job.State != RunState.Failure) continue;
+                if (job.FailedStep.Length > 0) controls.Add(Line($"Failed step: {job.FailedStep}", Theme.Muted, indent: true));
+                if (job.Url.Length > 0) controls.Add(Link("Open logs", $"Open logs of {job.Name}", job.Url, indent: true));
+            }
+
+            if (more > 0) controls.Add(Line($"{more} more jobs on GitHub", Theme.Muted));
+        }
+
+        controls.Add(Link("Open run on GitHub", $"Open run on GitHub: {_run.Repo} {_run.Workflow}", _run.Url));
+        Replace(controls);
+        return result.Error ?? JobLogic.Summary(result.Jobs);
+    }
+
+    private void Replace(IReadOnlyList<Control> controls)
+    {
+        SuspendLayout();
+        while (Controls.Count > 0)
+        {
+            var c = Controls[0];
+            Controls.RemoveAt(0);
+            c.Dispose();
+        }
+
+        Controls.AddRange(controls.ToArray());
+        if (MaximumSize.Width > 0) FitWidth(MaximumSize.Width);
+        ResumeLayout();
+    }
+
+    private static Label Line(string text, Color color, bool indent = false) => new()
+    {
+        Text = text, AutoSize = true, Font = Theme.Small, ForeColor = color, UseMnemonic = false,
+        Margin = new Padding(indent ? Theme.Scaled(14) : 0, 2, 0, 2),
+    };
+
+    private LinkLabel Link(string text, string name, string url, bool indent = false)
+    {
+        var color = Theme.HighContrast ? SystemColors.HotTrack : Theme.Blue;
+        var link = new LinkLabel
+        {
+            Text = text, AutoSize = true, Font = Theme.Small, UseMnemonic = false, TabStop = true,
+            LinkColor = color, ActiveLinkColor = color, VisitedLinkColor = color, LinkBehavior = LinkBehavior.AlwaysUnderline,
+            Margin = new Padding(indent ? Theme.Scaled(14) : 0, 2, 0, 4), AccessibleName = name,
+        };
+        link.LinkClicked += (_, _) => Proc.Open(url);
+        link.GotFocus += (_, _) => (Parent as ScrollableControl)?.ScrollControlIntoView(link);
+        return link;
     }
 }
