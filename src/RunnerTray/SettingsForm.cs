@@ -24,6 +24,10 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _dockerDir = new();
     private readonly CheckBox _notifyFail = new() { Text = "Notify when a run &fails", AutoSize = true };
     private readonly CheckBox _notifyPass = new() { Text = "Notify when a run &passes", AutoSize = true };
+    private readonly CheckBox _notifyStart = new() { Text = "Notify when a run s&tarts", AutoSize = true };
+    private readonly CheckBox _notifyFixed = new() { Text = "Notify when a failing workflow is fi&xed", AutoSize = true };
+    private readonly CheckBox _notifyStill = new() { Text = "Notify when a workflow fails &again", AutoSize = true };
+    private readonly TextBox _muted = new();
     private readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
@@ -109,6 +113,12 @@ internal sealed class SettingsForm : Form
         Heading("Notifications, shortcut and start");
         Check(_notifyFail);
         Check(_notifyPass);
+        Check(_notifyFixed);
+        Check(_notifyStill);
+        Check(_notifyStart);
+        _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
+        _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
+        Row("Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
         Row("Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
         Check(_startup);
         if (startup == StartupState.DisabledInWindows)
@@ -159,6 +169,11 @@ internal sealed class SettingsForm : Form
         _dockerDir.Text = _config.DockerWorkDir;
         _notifyFail.Checked = _config.NotifyOnFailure;
         _notifyPass.Checked = _config.NotifyOnSuccess;
+        _notifyStart.Checked = _config.NotifyOnStart;
+        _notifyFixed.Checked = _config.NotifyOnFixed;
+        _notifyStill.Checked = _config.NotifyStillFailing;
+        _notifyStill.Enabled = _config.NotifyOnFailure;
+        _muted.Text = string.Join(", ", _config.MutedWorkflows);
         _startup.Checked = startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
     }
@@ -186,6 +201,10 @@ internal sealed class SettingsForm : Form
             _config.DockerWorkDir = _dockerDir.Text;
             _config.NotifyOnFailure = _notifyFail.Checked;
             _config.NotifyOnSuccess = _notifyPass.Checked;
+            _config.NotifyOnStart = _notifyStart.Checked;
+            _config.NotifyOnFixed = _notifyFixed.Checked;
+            _config.NotifyStillFailing = _notifyStill.Checked;
+            _config.MutedWorkflows = _muted.Text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
             _config.AutoUpdate = _autoUpdate.Checked;
             _config.Normalize();
             return _config;
