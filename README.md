@@ -97,19 +97,25 @@ Every build runs [Axe.Windows](https://github.com/microsoft/axe-windows) on the 
 ## Install
 
 1. Download `RunnerTray-win-Setup.exe` from the [latest release](../../releases/latest).
+   On an ARM64 PC (for example Snapdragon), download `RunnerTray-win-arm64-Setup.exe` instead.
 2. Run it. RunnerTray installs for your Windows user only (no administrator rights),
    adds itself to the Start menu, and starts. The icon appears in the tray. Windows can
    hide new tray icons behind the `^` arrow; drag the icon onto the taskbar to keep it
    in view.
 3. Click the icon, then **Sign in with GitHub** (see below).
 
-RunnerTray updates itself from GitHub Releases. Turn this off in **Settings**.
+RunnerTray updates itself from GitHub Releases. Turn this off in **Settings**. To try new versions
+early, set **Get updates from** to **Beta** in **Settings**: RunnerTray then also installs pre-releases.
+After an update, a notification links to what is new.
 **Uninstall:** right-click the tray icon, then **Uninstall RunnerTray…**, or use **Settings > Apps >
 Installed apps**. Both remove the app, your saved sign-in, Start with Windows, the cache and logs.
 From the tray menu you can also remove your settings; Settings > Apps keeps them for a reinstall.
 
-**Portable:** `RunnerTray-win-Portable.zip`. Extract it anywhere and run `RunnerTray.exe`. It updates
+**Portable:** `RunnerTray-win-Portable.zip` (ARM64: `RunnerTray-win-arm64-Portable.zip`). Extract it anywhere and run `RunnerTray.exe`. It updates
 itself too. To remove it, right-click the tray icon, select **Remove RunnerTray…**, then delete the folder.
+
+**winget** (coming soon): `winget install RunnerTray.RunnerTray`. The package is not in the winget
+catalog yet; until then, use the installer above.
 
 **Windows SmartScreen:** RunnerTray is not code-signed yet, so Windows may show
 "Windows protected your PC" the first time. Select **More info**, then **Run anyway**.
@@ -195,6 +201,7 @@ Right-click the icon, then **Settings**. Changes apply at once. The settings are
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
+| Get updates from | Stable releases | Update channel. **Beta** also installs pre-releases. A change applies at the next update check. Installer and portable zip only. |
 
 ### Runner containers on this PC
 

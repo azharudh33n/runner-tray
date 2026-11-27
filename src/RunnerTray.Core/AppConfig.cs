@@ -71,6 +71,9 @@ public sealed class AppConfig
     /// <summary>Download and install new versions automatically (installed version only).</summary>
     public bool AutoUpdate { get; set; } = true;
 
+    /// <summary>Update channel: "stable", or "beta" to also get GitHub pre-releases (installed version only).</summary>
+    public string UpdateChannel { get; set; } = UpdateChannels.Stable;
+
     public static string Dir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RunnerTray");
 
@@ -155,6 +158,8 @@ public sealed class AppConfig
         {
             NotificationsPausedUntil = DateTimeOffset.Now.AddDays(7); // a hand-edited pause cannot hide notifications for ever
         }
+
+        UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
 
         // A shortcut that cannot be read is kept as written, so the app can say which text is wrong.
         Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? ""
