@@ -161,6 +161,43 @@ public static class NotificationPolicy
     public static string MutePattern(RunInfo run, string owner) =>
         owner.Length > 0 ? $"{owner}/{run.Repo}/{run.Workflow}" : $"{run.Repo}/{run.Workflow}";
 
+    /// <summary>
+    /// Keeps the workflow mutes added while the Settings window was open ("Mute workflow" on a toast), so
+    /// saving Settings does not remove them. A mute the user removed in Settings stays removed.
+    /// </summary>
+    /// <param name="atOpen">The mute list when Settings opened.</param>
+    /// <param name="current">The mute list now, in the running app.</param>
+    /// <param name="edited">The settings from the Settings window; the new mutes are added to it.</param>
+    /// <returns>How many mutes were added.</returns>
+    public static int KeepNewMutes(IEnumerable<string> atOpen, IEnumerable<string> current, AppConfig edited)
+    {
+        var before = atOpen.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return current.Where(p => !before.Contains(p)).Count(p => AddMute(edited, p));
+    }
+
+    /// <summary>
+    /// One balloon for two messages shown within a few seconds of each other, so the second does not hide
+    /// the first: the first title and click page, then the second message as a line. At most 255 characters
+    /// of text (the balloon limit).
+    /// </summary>
+    public static NotificationMessage Combine(NotificationMessage first, NotificationMessage next)
+    {
+        var text = $"{first.Text}{Environment.NewLine}{next.Title}: {next.Text}";
+        if (text.Length > BalloonTextMax)
+        {
+            text = text[..(BalloonTextMax - 1)] + "…";
+        }
+
+        return new NotificationMessage(first.Title, text, first.IsError || next.IsError, first.Url ?? next.Url)
+        {
+            Run = first.Run,
+            MutePattern = first.MutePattern,
+        };
+    }
+
+    /// <summary>Most characters Windows shows in a balloon's text.</summary>
+    public const int BalloonTextMax = 255;
+
     /// <summary>Adds a pattern to the workflow mute list. False when the list has it already (case does not matter).</summary>
     public static bool AddMute(AppConfig config, string pattern)
     {

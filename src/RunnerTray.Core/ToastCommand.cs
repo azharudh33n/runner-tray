@@ -66,7 +66,7 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
         var url = values.GetValueOrDefault("url");
         if (url is not null && !IsWebPage(url))
         {
-            url = null; // only open web pages, never a file or another program
+            url = null; // only open GitHub pages, never a file, another site or another program
         }
 
         var mute = values.GetValueOrDefault("mute");
@@ -79,8 +79,12 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
         return new ToastCommand(action.Value, url, runId, string.IsNullOrWhiteSpace(mute) ? null : mute);
     }
 
+    /// <summary>Only GitHub pages (https://github.com/...) are opened, as in <see cref="AccessCheck"/>.</summary>
     private static bool IsWebPage(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+        && uri.Scheme == Uri.UriSchemeHttps
+        && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+        && uri.IsDefaultPort;
 
     private static string Name(ToastAction action) => action switch
     {

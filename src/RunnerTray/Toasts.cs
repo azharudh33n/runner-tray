@@ -8,20 +8,22 @@ namespace RunnerTray;
 /// library, so a later move to the Windows App SDK changes one file.
 ///
 /// The first use registers RunnerTray with Windows under HKCU (see <see cref="ToastRegistration"/>), so demo
-/// mode, UI tests and the self-test never create this class. A click calls <see cref="Activated"/> on a
-/// background thread. When RunnerTray is not running, Windows starts it with "-ToastActivated" and passes the
-/// click on as soon as <see cref="TryCreate"/> runs.
+/// mode, UI tests and the self-test never create this class. A click calls the handler from
+/// <see cref="OnActivated"/> on a background thread. When RunnerTray is not running, Windows starts it with
+/// "-ToastActivated" and passes the click on as soon as <see cref="TryCreate"/> runs; a click that comes before
+/// the handler is set waits for it (<see cref="ClickInbox{T}"/>).
 /// </summary>
 internal sealed class Toasts
 {
+    private readonly ClickInbox<ToastCommand> _clicks = new();
     private bool _settingLogged;
 
     private Toasts()
     {
     }
 
-    /// <summary>A click on a toast or on one of its buttons. Raised on a background thread.</summary>
-    public event EventHandler<ToastCommand>? Activated;
+    /// <summary>Sets what a click on a toast or on one of its buttons does, and gives it the clicks that came before. Called on a background thread.</summary>
+    public void OnActivated(Action<ToastCommand> handler) => _clicks.SetHandler(handler);
 
     /// <summary>Registers for clicks. Null when toasts are not available; the caller then uses balloons.</summary>
     public static Toasts? TryCreate()
@@ -33,7 +35,7 @@ internal sealed class Toasts
             {
                 if (ToastCommand.Parse(e.Argument) is { } command)
                 {
-                    toasts.Activated?.Invoke(toasts, command);
+                    toasts._clicks.Post(command);
                 }
             };
             return toasts;

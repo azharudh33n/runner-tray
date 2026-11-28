@@ -18,6 +18,7 @@ public sealed class ToastRegistration
 {
     public const string ClassesPath = @"Software\Classes";
     public const string ActivatedArgument = "-ToastActivated";
+    public const string ProgramName = "RunnerTray.exe";
 
     private readonly RegistryKey _root;
     private readonly string _classesPath;
@@ -36,7 +37,7 @@ public sealed class ToastRegistration
         ClassesPath,
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ToastNotificationManagerCompat", "Apps"));
 
-    /// <summary>The app identities whose click handler is a program in <paramref name="appFolder"/>.</summary>
+    /// <summary>The app identities whose click handler is RunnerTray in <paramref name="appFolder"/> (see <see cref="IsOurs"/>).</summary>
     public IReadOnlyList<string> Find(string appFolder)
     {
         var found = new List<string>();
@@ -87,8 +88,10 @@ public sealed class ToastRegistration
     }
 
     /// <summary>
-    /// True when a LocalServer32 command starts a program inside <paramref name="appFolder"/> for a toast click.
-    /// Case does not matter.
+    /// True when a LocalServer32 command starts RunnerTray.exe for a toast click, from <paramref name="appFolder"/>
+    /// itself or from its "current" subfolder (the installed copy). Case does not matter.
+    /// Every app that uses the library has the same argument, so a program in a subfolder, or another
+    /// program in the same folder, is never ours (a portable copy can sit in Downloads with other apps).
     /// </summary>
     public static bool IsOurs(string? command, string appFolder)
     {
@@ -102,9 +105,25 @@ public sealed class ToastRegistration
         var exe = text.StartsWith('"') && text.IndexOf('"', 1) is var end and > 0
             ? text[1..end]
             : text.Split(' ')[0];
-        var folder = appFolder.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;
-        return exe.StartsWith(folder, StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            if (!Path.GetFileName(exe).Equals(ProgramName, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            var exeFolder = WithoutEndSlash(Path.GetDirectoryName(Path.GetFullPath(exe)) ?? "");
+            var folder = WithoutEndSlash(Path.GetFullPath(appFolder));
+            return exeFolder.Equals(folder, StringComparison.OrdinalIgnoreCase)
+                || exeFolder.Equals(Path.Combine(folder, "current"), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
+
+    private static string WithoutEndSlash(string path) => path.TrimEnd('\\', '/');
 
     /// <summary>
     /// The library's folder name for an identity: the identity itself, or a name made from its SHA-1 hash
