@@ -92,6 +92,25 @@ public sealed class DemoSource : IDataSource
         return Task.FromResult(new JobsResult(jobs, null));
     }
 
+    /// <summary>Three made-up pull requests: one with a failing check, one with checks running, one that waits for a review.</summary>
+    public PullRequestResult PullRequests()
+    {
+        PullRequestInfo Pr(string repo, int number, string title, string author, bool review, ChecksState checks, int minutesAgo, string failing = "") =>
+            new($"northwind-labs/{repo}", number, title, $"https://github.com/northwind-labs/{repo}/pull/{number}", author, false, review, checks,
+                failing, failing.Length == 0 ? "" : $"https://github.com/northwind-labs/{repo}/runs/{number}0001", _now.AddMinutes(-minutesAgo))
+            {
+                ChecksKnown = !review,
+            };
+
+        var list = new List<PullRequestInfo>
+        {
+            Pr("payments-api", 482, "Send refund events to merchant webhooks", "octo-dev", false, ChecksState.Failing, 6, "Integration tests (Postgres 17)"),
+            Pr("storefront-web", 1290, "Checkout v2: new address form", "octo-dev", false, ChecksState.Running, 2),
+            Pr("atlas-mobile", 377, "Cache map tiles on first launch", "jlee", true, ChecksState.None, 35),
+        };
+        return new PullRequestResult(PullRequestSource.Order(list), null);
+    }
+
     private RunInfo Done(long id, string repo, string wf, string branch, string actor, RunState state, int minutesAgo, int minutes, string message)
     {
         var created = _now.AddMinutes(-minutesAgo);

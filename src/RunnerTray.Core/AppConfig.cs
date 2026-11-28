@@ -28,6 +28,15 @@ public sealed class AppConfig
     /// <summary>Repositories whose runs come first in the list. Nothing is hidden.</summary>
     public List<string> PinnedRepos { get; set; } = new();
 
+    /// <summary>Show "My pull requests" in the panel: the checks of my pull requests and the ones that wait for my review.</summary>
+    public bool ShowPullRequests { get; set; } = true;
+
+    /// <summary>Notify when my pull request's checks fail or turn green, and when someone asks for my review.</summary>
+    public bool NotifyPullRequests { get; set; } = true;
+
+    /// <summary>The "My pull requests" section of the panel is closed.</summary>
+    public bool PullRequestsCollapsed { get; set; }
+
     /// <summary>Global shortcut that opens or closes the panel, for example "Ctrl+Alt+Shift+R". Empty: off.</summary>
     public string Hotkey { get; set; } = GlobalHotkey.Default;
 

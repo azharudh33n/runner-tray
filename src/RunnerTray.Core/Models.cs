@@ -213,3 +213,55 @@ public static class JobLogic
 
     private static string Lower(string word) => string.Concat(char.ToLowerInvariant(word[0]).ToString(), word[1..]);
 }
+
+// ---------- pull requests ----------
+
+/// <summary>The combined state of the checks on a pull request's head commit.</summary>
+public enum ChecksState { None, Passing, Failing, Running }
+
+/// <summary>One open pull request of the signed-in user, or one that waits for their review.</summary>
+/// <param name="Repo">Full name, for example "acme/web".</param>
+/// <param name="Number">The pull request number.</param>
+/// <param name="Title">The title, shortened to one line.</param>
+/// <param name="Url">The pull request page.</param>
+/// <param name="Author">The author's login.</param>
+/// <param name="IsDraft">True for a draft pull request.</param>
+/// <param name="ReviewRequestedFromMe">True when the signed-in user is asked to review it.</param>
+/// <param name="Checks">The checks state of the head commit. None for pull requests of other people.</param>
+/// <param name="FailingCheck">Name of the first failing check, or empty.</param>
+/// <param name="FailingCheckUrl">Page of the first failing check, or empty.</param>
+/// <param name="Updated">When the pull request last changed.</param>
+public sealed record PullRequestInfo(
+    string Repo,
+    int Number,
+    string Title,
+    string Url,
+    string Author,
+    bool IsDraft,
+    bool ReviewRequestedFromMe,
+    ChecksState Checks,
+    string FailingCheck,
+    string FailingCheckUrl,
+    DateTimeOffset Updated)
+{
+    /// <summary>True when the checks were read. False until then: <see cref="Checks"/> is None but not known.</summary>
+    public bool ChecksKnown { get; init; }
+
+    /// <summary>The same pull request in another read: repository and number.</summary>
+    public (string Repo, int Number) Key => (Repo.ToLowerInvariant(), Number);
+}
+
+/// <summary>The pull requests read in one refresh, or why they could not be read.</summary>
+public sealed record PullRequestResult(IReadOnlyList<PullRequestInfo> PullRequests, string? Error)
+{
+    /// <summary>
+    /// Set once, when GitHub answered that RunnerTray has no permission to read pull requests or checks.
+    /// Polling then stops until the settings change.
+    /// </summary>
+    public AccessProblem? PermissionProblem { get; init; }
+
+    /// <summary>Requests sent to GitHub in this refresh (also the ones answered from cache with 304).</summary>
+    public int Requests { get; init; }
+
+    public static readonly PullRequestResult Empty = new(Array.Empty<PullRequestInfo>(), null);
+}
