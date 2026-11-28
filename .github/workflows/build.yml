@@ -31,7 +31,7 @@ jobs:
       - name: Self-test of the app
         shell: pwsh
         run: |
-          $p = Start-Process src/RunnerTray/bin/Release/net8.0-windows/RunnerTray.exe -ArgumentList '--selftest' -Wait -PassThru
+          $p = Start-Process src/RunnerTray/bin/Release/net8.0-windows10.0.17763.0/RunnerTray.exe -ArgumentList '--selftest' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
 
       - name: Coverage summary

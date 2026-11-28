@@ -12,6 +12,9 @@ public interface ISecretStore
     void Write(string key, string value);
 
     void Delete(string key);
+
+    /// <summary>Every key in the store, so sign-ins of removed accounts can be found and removed.</summary>
+    IReadOnlyList<string> Keys();
 }
 
 /// <summary>For tests.</summary>
@@ -24,6 +27,8 @@ public sealed class MemorySecretStore : ISecretStore
     public void Write(string key, string value) => _values[key] = value;
 
     public void Delete(string key) => _values.Remove(key);
+
+    public IReadOnlyList<string> Keys() => _values.Keys.ToList();
 }
 
 /// <summary>
@@ -74,7 +79,7 @@ public sealed class CredentialManagerStore : ISecretStore
             };
             if (!CredWriteW(ref cred, 0))
             {
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not save the sign-in to Windows Credential Manager.");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), Strings.SecretSaveFailed);
             }
         }
         finally
@@ -92,7 +97,38 @@ public sealed class CredentialManagerStore : ISecretStore
         }
     }
 
-    private static string Target(string key) => "RunnerTray:" + key;
+    public IReadOnlyList<string> Keys()
+    {
+        if (!CredEnumerateW(Prefix + "*", 0, out var count, out var list))
+        {
+            var error = Marshal.GetLastWin32Error();
+            if (error != ErrorNotFound) Log.Warn($"Credential Manager list failed: {new Win32Exception(error).Message}");
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            var keys = new List<string>(count);
+            for (var i = 0; i < count; i++)
+            {
+                var cred = Marshal.PtrToStructure<Credential>(Marshal.ReadIntPtr(list, i * IntPtr.Size));
+                if (cred.Type == CredTypeGeneric && cred.TargetName.StartsWith(Prefix, StringComparison.Ordinal))
+                {
+                    keys.Add(cred.TargetName[Prefix.Length..]);
+                }
+            }
+
+            return keys;
+        }
+        finally
+        {
+            CredFree(list);
+        }
+    }
+
+    private const string Prefix = "RunnerTray:";
+
+    private static string Target(string key) => Prefix + key;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct Credential
@@ -122,6 +158,10 @@ public sealed class CredentialManagerStore : ISecretStore
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern bool CredDeleteW(string target, int type, int flags);
+
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern bool CredEnumerateW(string filter, int flags, out int count, out IntPtr credentials);
 
     [DllImport("advapi32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

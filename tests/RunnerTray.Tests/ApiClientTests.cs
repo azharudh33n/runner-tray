@@ -103,6 +103,65 @@ public class ApiClientTests
     }
 
     [Fact]
+    public async Task Search_rate_limit_pauses_only_search_requests()
+    {
+        var clock = new FakeClock();
+        var reset = clock.Now.AddMinutes(1).ToUnixTimeSeconds();
+        var handler = new FakeHandler((req, n) => req.RequestUri!.AbsolutePath.StartsWith("/search/", StringComparison.Ordinal)
+            ? FakeHandler.Status(HttpStatusCode.Forbidden, "API rate limit exceeded", new()
+            {
+                ["x-ratelimit-remaining"] = "0", ["x-ratelimit-limit"] = "30", ["x-ratelimit-reset"] = reset.ToString(), ["x-ratelimit-resource"] = "search",
+            })
+            : FakeHandler.Json("{}", headers: new() { ["x-ratelimit-remaining"] = "4321", ["x-ratelimit-limit"] = "5000", ["x-ratelimit-resource"] = "core" }));
+        using var api = Client(handler, clock: clock);
+
+        var ex = await Assert.ThrowsAsync<GitHubException>(() => api.GetAsync("search/issues?q=is:pr", default));
+        Assert.Equal(FailureKind.RateLimited, ex.Kind);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(reset).AddSeconds(1), api.SearchPausedUntil);
+        Assert.Null(api.PausedUntil); // the run refresh goes on
+
+        await api.GetAsync("repos/acme/web/actions/runs", default);
+        Assert.Equal(2, handler.Requests.Count);
+
+        var again = await Assert.ThrowsAsync<GitHubException>(() => api.GetAsync("search/issues?q=is:pr", default));
+        Assert.Equal(FailureKind.RateLimited, again.Kind);
+        Assert.Equal(2, handler.Requests.Count); // no search request while search is paused
+    }
+
+    [Fact]
+    public async Task Core_rate_limit_does_not_pause_search()
+    {
+        var clock = new FakeClock();
+        var handler = new FakeHandler((req, n) => req.RequestUri!.AbsolutePath.StartsWith("/search/", StringComparison.Ordinal)
+            ? FakeHandler.Json("{}", headers: new() { ["x-ratelimit-remaining"] = "29", ["x-ratelimit-limit"] = "30" })
+            : FakeHandler.Status((HttpStatusCode)429, "slow down", new() { ["retry-after"] = "600" }));
+        using var api = Client(handler, clock: clock);
+
+        await Assert.ThrowsAsync<GitHubException>(() => api.GetAsync("repos/acme/web", default));
+        Assert.NotNull(api.PausedUntil);
+        Assert.Null(api.SearchPausedUntil);
+        await api.GetAsync("search/issues?q=is:pr", default); // no header: the path says search
+        Assert.Equal(29, api.SearchRateRemaining);
+    }
+
+    [Fact]
+    public async Task Search_and_core_rate_numbers_are_kept_apart()
+    {
+        var handler = new FakeHandler((req, n) => req.RequestUri!.AbsolutePath.StartsWith("/search/", StringComparison.Ordinal)
+            ? FakeHandler.Json("{}", headers: new() { ["x-ratelimit-remaining"] = "28", ["x-ratelimit-limit"] = "30", ["x-ratelimit-resource"] = "search" })
+            : FakeHandler.Json("{}", headers: new() { ["x-ratelimit-remaining"] = "4321", ["x-ratelimit-limit"] = "5000", ["x-ratelimit-resource"] = "core" }));
+        using var api = Client(handler);
+
+        await api.GetAsync("repos/acme/web", default);
+        await api.GetAsync("search/issues?q=is:pr", default);
+
+        Assert.Equal(4321, api.RateRemaining); // Diagnostics shows the core limit, not "28 of 30"
+        Assert.Equal(5000, api.RateLimit);
+        Assert.Equal(28, api.SearchRateRemaining);
+        Assert.Equal(30, api.SearchRateLimit);
+    }
+
+    [Fact]
     public async Task Short_retry_after_is_waited_then_retried()
     {
         var clock = new FakeClock();

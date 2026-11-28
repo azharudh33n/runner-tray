@@ -1,0 +1,1413 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="HotkeyOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="QuietNote" xml:space="preserve">
+    <value>RunnerTray stays quiet while a full-screen app or presentation runs. Windows Do Not Disturb also applies.</value>
+  </data>
+  <data name="SettingsAddAccount" xml:space="preserve">
+    <value>&amp;Add…</value>
+  </data>
+  <data name="SettingsEditAccount" xml:space="preserve">
+    <value>&amp;Edit…</value>
+  </data>
+  <data name="SettingsRemoveAccount" xml:space="preserve">
+    <value>Re&amp;move</value>
+  </data>
+  <data name="SettingsMoveUp" xml:space="preserve">
+    <value>Move &amp;up</value>
+  </data>
+  <data name="SettingsMoveDown" xml:space="preserve">
+    <value>Move do&amp;wn</value>
+  </data>
+  <data name="SettingsHidePassing" xml:space="preserve">
+    <value>&amp;Hide passing runs</value>
+  </data>
+  <data name="SettingsShowPrs" xml:space="preserve">
+    <value>Show my pull re&amp;quests</value>
+  </data>
+  <data name="SettingsNotifyPrs" xml:space="preserve">
+    <value>Noti&amp;fy about them</value>
+  </data>
+  <data name="SettingsShowRunners" xml:space="preserve">
+    <value>Show the organi&amp;zation's self-hosted runners</value>
+  </data>
+  <data name="SettingsAlertOffline" xml:space="preserve">
+    <value>Alert when a runner is &amp;offline for more than</value>
+  </data>
+  <data name="SettingsAlertWaiting" xml:space="preserve">
+    <value>Alert when a job &amp;waits for a runner more than</value>
+  </data>
+  <data name="SettingsAlertContainer" xml:space="preserve">
+    <value>Alert when a runner container on this PC &amp;stops</value>
+  </data>
+  <data name="SettingsNotifyFail" xml:space="preserve">
+    <value>Notif&amp;y when a run fails</value>
+  </data>
+  <data name="SettingsNotifyPass" xml:space="preserve">
+    <value>Notify when a run &amp;passes</value>
+  </data>
+  <data name="SettingsNotifyStart" xml:space="preserve">
+    <value>Notify when a run s&amp;tarts</value>
+  </data>
+  <data name="SettingsNotifyFixed" xml:space="preserve">
+    <value>Notify when a failing workflow is fi&amp;xed</value>
+  </data>
+  <data name="SettingsNotifyStill" xml:space="preserve">
+    <value>Notify when a workflow fails &amp;again</value>
+  </data>
+  <data name="SettingsMuteBots" xml:space="preserve">
+    <value>Mute &amp;bots</value>
+  </data>
+  <data name="SettingsPlaySound" xml:space="preserve">
+    <value>Play a &amp;sound</value>
+  </data>
+  <data name="EventPush" xml:space="preserve">
+    <value>P&amp;ush</value>
+  </data>
+  <data name="EventPullRequest" xml:space="preserve">
+    <value>Pu&amp;ll request</value>
+  </data>
+  <data name="EventSchedule" xml:space="preserve">
+    <value>Sc&amp;hedule</value>
+  </data>
+  <data name="EventManual" xml:space="preserve">
+    <value>Ma&amp;nual</value>
+  </data>
+  <data name="EventOther" xml:space="preserve">
+    <value>Othe&amp;r</value>
+  </data>
+  <data name="SettingsCompactRows" xml:space="preserve">
+    <value>&amp;Compact rows (one line per run)</value>
+  </data>
+  <data name="SettingsStartup" xml:space="preserve">
+    <value>Start with &amp;Windows</value>
+  </data>
+  <data name="SettingsAutoUpdate" xml:space="preserve">
+    <value>Install &amp;updates automatically</value>
+  </data>
+  <data name="SettingsExportDocker" xml:space="preserve">
+    <value>Include &amp;Docker settings when exporting</value>
+  </data>
+  <data name="SettingsShareFeed" xml:space="preserve">
+    <value>Share status as a CCTray &amp;feed on this PC</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Settings - RunnerTray</value>
+  </data>
+  <data name="TabWatch" xml:space="preserve">
+    <value>Watch</value>
+  </data>
+  <data name="TabRunners" xml:space="preserve">
+    <value>Runners</value>
+  </data>
+  <data name="TabNotifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="TabGeneral" xml:space="preserve">
+    <value>General</value>
+  </data>
+  <data name="HeadingAccounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="AccountsDescription" xml:space="preserve">
+    <value>Up to {0} accounts, on github.com or a GitHub Enterprise Server. Each has its own section in the panel. Enter edits the selected account.</value>
+  </data>
+  <data name="AddAccountDescription" xml:space="preserve">
+    <value>Adds an account on github.com or on a GitHub Enterprise Server.</value>
+  </data>
+  <data name="HeadingRuns" xml:space="preserve">
+    <value>Runs</value>
+  </data>
+  <data name="LabelLookBack" xml:space="preserve">
+    <value>&amp;Look back (days):</value>
+  </data>
+  <data name="LabelRunsShown" xml:space="preserve">
+    <value>Runs &amp;shown:</value>
+  </data>
+  <data name="ShowPrsDescription" xml:space="preserve">
+    <value>Your open pull requests with their checks, and the ones that wait for your review, below Recent runs of each account.</value>
+  </data>
+  <data name="NotifyPrsName" xml:space="preserve">
+    <value>Notify about my pull requests</value>
+  </data>
+  <data name="NotifyPrsDescription" xml:space="preserve">
+    <value>When checks fail or turn green, and when someone asks for your review. Needs: show my pull requests.</value>
+  </data>
+  <data name="LabelRefresh" xml:space="preserve">
+    <value>Refresh when &amp;idle (seconds):</value>
+  </data>
+  <data name="HintRefresh" xml:space="preserve">
+    <value>Running jobs always refresh every 15 seconds.</value>
+  </data>
+  <data name="LabelRunnerFilter" xml:space="preserve">
+    <value>Runner name &amp;contains:</value>
+  </data>
+  <data name="HintRunnerFilter" xml:space="preserve">
+    <value>Show only runners whose name has this text. Empty: all.</value>
+  </data>
+  <data name="LabelDockerLabel" xml:space="preserve">
+    <value>&amp;Docker label on this PC:</value>
+  </data>
+  <data name="HintDockerLabel" xml:space="preserve">
+    <value>For example ci-job=build-box. Empty: off.</value>
+  </data>
+  <data name="LabelDockerDir" xml:space="preserve">
+    <value>Runner work &amp;folder:</value>
+  </data>
+  <data name="HintDockerDir" xml:space="preserve">
+    <value>Work folder inside those containers. Used with the Docker label.</value>
+  </data>
+  <data name="HeadingHealth" xml:space="preserve">
+    <value>Runner health alerts</value>
+  </data>
+  <data name="MinutesWord" xml:space="preserve">
+    <value>minutes</value>
+  </data>
+  <data name="MinutesOfflineName" xml:space="preserve">
+    <value>Minutes offline before an alert</value>
+  </data>
+  <data name="MinutesWaitingName" xml:space="preserve">
+    <value>Minutes waiting before an alert</value>
+  </data>
+  <data name="AlertContainerDescription" xml:space="preserve">
+    <value>Needs the Docker label. Only when the job did not finish on GitHub; ephemeral runners that exit after each job stay quiet.</value>
+  </data>
+  <data name="NotifyStillDescription" xml:space="preserve">
+    <value>Needs: notify when a run fails.</value>
+  </data>
+  <data name="EventDescription" xml:space="preserve">
+    <value>Notify for runs started by this event.</value>
+  </data>
+  <data name="LabelRunEvents" xml:space="preserve">
+    <value>Run events:</value>
+  </data>
+  <data name="EventManualDescription" xml:space="preserve">
+    <value>Notify for runs started by hand (workflow_dispatch).</value>
+  </data>
+  <data name="EventOtherDescription" xml:space="preserve">
+    <value>Notify for runs started by any other event, for example release.</value>
+  </data>
+  <data name="RulesButton" xml:space="preserve">
+    <value>Rules per &amp;workflow…</value>
+  </data>
+  <data name="RulesButtonDescription" xml:space="preserve">
+    <value>Every result, failures only or off for one workflow or repository.</value>
+  </data>
+  <data name="HeadingMute" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="LabelMuteWorkflows" xml:space="preserve">
+    <value>Mut&amp;e workflows:</value>
+  </data>
+  <data name="HintMuteWorkflows" xml:space="preserve">
+    <value>Comma-separated: repo, owner/repo or repo/Workflow name. Put a name with a comma in quotes: "web/Build, test".</value>
+  </data>
+  <data name="LabelMutePeople" xml:space="preserve">
+    <value>Mute pe&amp;ople:</value>
+  </data>
+  <data name="HintMutePeople" xml:space="preserve">
+    <value>Comma-separated GitHub logins. Their runs still show in the panel.</value>
+  </data>
+  <data name="MuteBotsNote" xml:space="preserve">
+    <value>Accounts whose login ends in [bot], for example dependabot[bot].</value>
+  </data>
+  <data name="LabelHotkey" xml:space="preserve">
+    <value>Shortcut &amp;key:</value>
+  </data>
+  <data name="HintHotkey" xml:space="preserve">
+    <value>Opens or closes the panel from anywhere.</value>
+  </data>
+  <data name="GroupAppearance" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="LabelTheme" xml:space="preserve">
+    <value>&amp;Theme:</value>
+  </data>
+  <data name="LabelGroupBy" xml:space="preserve">
+    <value>Group runs &amp;by:</value>
+  </data>
+  <data name="LabelLanguage" xml:space="preserve">
+    <value>&amp;Language:</value>
+  </data>
+  <data name="HintLanguage" xml:space="preserve">
+    <value>Applies after a restart.</value>
+  </data>
+  <data name="LanguageSystem" xml:space="preserve">
+    <value>System ({0})</value>
+  </data>
+  <data name="StartupDisabledNote" xml:space="preserve">
+    <value>Turned off in Task Manager. Select it to turn it back on.</value>
+  </data>
+  <data name="HeadingUpdates" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="ReleaseVersionOnly" xml:space="preserve">
+    <value>(release version only)</value>
+  </data>
+  <data name="LabelChannel" xml:space="preserve">
+    <value>&amp;Get updates from:</value>
+  </data>
+  <data name="HintChannel" xml:space="preserve">
+    <value>Update channel. Beta also installs pre-releases. A change applies at the next update check.</value>
+  </data>
+  <data name="HeadingShare" xml:space="preserve">
+    <value>Share settings</value>
+  </data>
+  <data name="ExportButton" xml:space="preserve">
+    <value>&amp;Export settings…</value>
+  </data>
+  <data name="ImportButton" xml:space="preserve">
+    <value>&amp;Import settings…</value>
+  </data>
+  <data name="ExportDescription" xml:space="preserve">
+    <value>Saves the watch list, filters and notification rules to a file for your team. Never your sign-in.</value>
+  </data>
+  <data name="ImportDescription" xml:space="preserve">
+    <value>Reads settings from a file. RunnerTray shows what changes before it imports them.</value>
+  </data>
+  <data name="ExportNote" xml:space="preserve">
+    <value>The watch list, filters and notification rules. Your sign-in is never in the file.</value>
+  </data>
+  <data name="LabelTeamMonitor" xml:space="preserve">
+    <value>Team screen &amp;monitor:</value>
+  </data>
+  <data name="TeamMonitorDescription" xml:space="preserve">
+    <value>The display the team screen fills. Open it from the tray menu or with --team-screen.</value>
+  </data>
+  <data name="ShareFeedDescription" xml:space="preserve">
+    <value>Other build monitors on this PC, for example CCMenu or Nevergreen, can read the status. Other PCs cannot.</value>
+  </data>
+  <data name="LabelPort" xml:space="preserve">
+    <value>P&amp;ort:</value>
+  </data>
+  <data name="PortName" xml:space="preserve">
+    <value>Port</value>
+  </data>
+  <data name="PortDescription" xml:space="preserve">
+    <value>The feed listens on 127.0.0.1 only, at this port.</value>
+  </data>
+  <data name="FeedUrlDescription" xml:space="preserve">
+    <value>Copies the feed address. Paste it into your build monitor.</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>Open settings file</value>
+  </data>
+  <data name="ThemeSystem" xml:space="preserve">
+    <value>System (follow Windows)</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>Dark</value>
+  </data>
+  <data name="GroupNone" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="GroupRepository" xml:space="preserve">
+    <value>Repository</value>
+  </data>
+  <data name="GroupStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="ChannelStable" xml:space="preserve">
+    <value>Stable releases</value>
+  </data>
+  <data name="ChannelBeta" xml:space="preserve">
+    <value>Beta: stable and pre-releases</value>
+  </data>
+  <data name="MainDisplay" xml:space="preserve">
+    <value>Main display</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>{0} (not connected)</value>
+  </data>
+  <data name="CopyFeedAddress" xml:space="preserve">
+    <value>Copy feed address {0}</value>
+  </data>
+  <data name="ExportTitle" xml:space="preserve">
+    <value>Export settings</value>
+  </data>
+  <data name="ImportTitle" xml:space="preserve">
+    <value>Import settings</value>
+  </data>
+  <data name="SettingsFileFilter" xml:space="preserve">
+    <value>RunnerTray settings (*.json)|*.json</value>
+  </data>
+  <data name="SettingsFileFilterAll" xml:space="preserve">
+    <value>RunnerTray settings (*.json)|*.json|All files (*.*)|*.*</value>
+  </data>
+  <data name="ExportDone" xml:space="preserve">
+    <value>Settings exported to {0}. Share the file with your team; they choose Import settings.</value>
+  </data>
+  <data name="ExportDialogTitle" xml:space="preserve">
+    <value>Export settings - RunnerTray</value>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>The settings could not be exported: {0}</value>
+  </data>
+  <data name="ImportDialogTitle" xml:space="preserve">
+    <value>Import settings - RunnerTray</value>
+  </data>
+  <data name="FileUnreadable" xml:space="preserve">
+    <value>The file could not be read: {0}</value>
+  </data>
+  <data name="ImportSame" xml:space="preserve">
+    <value>This file has the same settings as you have now. Nothing changes.</value>
+  </data>
+  <data name="ImportAndMore" xml:space="preserve">
+    <value>• and {0} more</value>
+  </data>
+  <data name="ImportConfirm" xml:space="preserve">
+    <value>Import these settings? They apply at once.</value>
+  </data>
+  <data name="NoRules" xml:space="preserve">
+    <value>No rules</value>
+  </data>
+  <data name="RulesOne" xml:space="preserve">
+    <value>{0} rule</value>
+  </data>
+  <data name="RulesOther" xml:space="preserve">
+    <value>{0} rules</value>
+  </data>
+  <data name="RemoveAccountConfirm" xml:space="preserve">
+    <value>Remove {0}? Its sign-in on this PC is removed when you save.</value>
+  </data>
+  <data name="RemoveAccountTitle" xml:space="preserve">
+    <value>Remove account - RunnerTray</value>
+  </data>
+  <data name="MenuNotifications" xml:space="preserve">
+    <value>&amp;Notifications</value>
+  </data>
+  <data name="MenuNotificationsPaused" xml:space="preserve">
+    <value>&amp;Notifications ({0})</value>
+  </data>
+  <data name="MenuResume" xml:space="preserve">
+    <value>&amp;Resume</value>
+  </data>
+  <data name="MenuOpenInGitHub" xml:space="preserve">
+    <value>Open in &amp;GitHub</value>
+  </data>
+  <data name="TrayDemo" xml:space="preserve">
+    <value>RunnerTray (demo)</value>
+  </data>
+  <data name="TrayLoading" xml:space="preserve">
+    <value>RunnerTray: loading…</value>
+  </data>
+  <data name="ProblemRefreshFailed" xml:space="preserve">
+    <value>Refresh failed</value>
+  </data>
+  <data name="ProblemUnexpected" xml:space="preserve">
+    <value>Unexpected error</value>
+  </data>
+  <data name="ProblemDetailsInLog" xml:space="preserve">
+    <value>{0}. Details were saved in the log.</value>
+  </data>
+  <data name="WorkflowMutedTitle" xml:space="preserve">
+    <value>Workflow muted</value>
+  </data>
+  <data name="WorkflowMutedSaved" xml:space="preserve">
+    <value>{0} does not notify any more. Change this in Settings, Notifications.</value>
+  </data>
+  <data name="WorkflowMutedNotSaved" xml:space="preserve">
+    <value>{0} does not notify until RunnerTray closes. The settings could not be saved.</value>
+  </data>
+  <data name="MenuPauseHour" xml:space="preserve">
+    <value>Pause for 1 &amp;hour</value>
+  </data>
+  <data name="MenuPauseTomorrow" xml:space="preserve">
+    <value>Pause until &amp;tomorrow</value>
+  </data>
+  <data name="PauseNotSaved" xml:space="preserve">
+    <value>The pause could not be saved. It ends when RunnerTray closes.</value>
+  </data>
+  <data name="TipThisPcBusy" xml:space="preserve">
+    <value>this PC {0}/{1} busy</value>
+  </data>
+  <data name="SignInDemo" xml:space="preserve">
+    <value>Sign-in is not available in demo mode.</value>
+  </data>
+  <data name="SignedInTo" xml:space="preserve">
+    <value>Signed in to {0}.</value>
+  </data>
+  <data name="SignedInToNamed" xml:space="preserve">
+    <value>Signed in to {0} ({1}).</value>
+  </data>
+  <data name="SignOutTokenConfirm" xml:space="preserve">
+    <value>Remove the saved token for {0}{1} from RunnerTray?
+
+To stop the token working, also delete it on {0} (Settings &gt; Developer settings). Open that page now?</value>
+  </data>
+  <data name="SignOutConfirm" xml:space="preserve">
+    <value>Sign out of {0}{1} in RunnerTray?
+
+To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; Applications). Open that page now?</value>
+  </data>
+  <data name="SignOutTitle" xml:space="preserve">
+    <value>Sign out - RunnerTray</value>
+  </data>
+  <data name="MenuSignOut" xml:space="preserve">
+    <value>Sign ou&amp;t</value>
+  </data>
+  <data name="MenuSignIn" xml:space="preserve">
+    <value>&amp;Sign in with GitHub…</value>
+  </data>
+  <data name="MenuAccounts" xml:space="preserve">
+    <value>Acco&amp;unts</value>
+  </data>
+  <data name="MenuAccountSignOut" xml:space="preserve">
+    <value>{0}: sign out</value>
+  </data>
+  <data name="MenuAccountSignIn" xml:space="preserve">
+    <value>{0}: sign in…</value>
+  </data>
+  <data name="AccountStateDemo" xml:space="preserve">
+    <value>Demo mode: no account.</value>
+  </data>
+  <data name="AccountStateNew" xml:space="preserve">
+    <value>New account: after you save, sign in from the panel or the tray menu.</value>
+  </data>
+  <data name="AccountStateSignedInAs" xml:space="preserve">
+    <value>Signed in as {0} with {1}.</value>
+  </data>
+  <data name="AccountStateSignedIn" xml:space="preserve">
+    <value>Signed in with {1}.</value>
+  </data>
+  <data name="YourServersApp" xml:space="preserve">
+    <value>your server's app</value>
+  </data>
+  <data name="AccountStatePastedAs" xml:space="preserve">
+    <value>Signed in as {0} with a personal access token.</value>
+  </data>
+  <data name="AccountStatePasted" xml:space="preserve">
+    <value>Signed in with a personal access token.</value>
+  </data>
+  <data name="AccountStateEnvAs" xml:space="preserve">
+    <value>Using the GITHUB_TOKEN environment variable as {0}.</value>
+  </data>
+  <data name="AccountStateEnv" xml:space="preserve">
+    <value>Using the GITHUB_TOKEN environment variable.</value>
+  </data>
+  <data name="AccountStateCliAs" xml:space="preserve">
+    <value>Using the GitHub CLI sign-in as {0}. You can also sign in from the tray menu.</value>
+  </data>
+  <data name="AccountStateCli" xml:space="preserve">
+    <value>Using the GitHub CLI sign-in. You can also sign in from the tray menu.</value>
+  </data>
+  <data name="AccountStateNone" xml:space="preserve">
+    <value>Not signed in. Sign in from the panel or the tray menu.</value>
+  </data>
+  <data name="SettingsNotSaved" xml:space="preserve">
+    <value>The settings could not be saved: {0}</value>
+  </data>
+  <data name="HotkeyNotUnderstood" xml:space="preserve">
+    <value>RunnerTray does not understand the shortcut "{0}". Choose another one in Settings.</value>
+  </data>
+  <data name="HotkeyInUse" xml:space="preserve">
+    <value>{0} is already used by another app. Choose another shortcut in Settings.</value>
+  </data>
+  <data name="HotkeyNotAvailable" xml:space="preserve">
+    <value>Shortcut not available</value>
+  </data>
+  <data name="FeedNotAvailable" xml:space="preserve">
+    <value>CCTray feed not available</value>
+  </data>
+  <data name="UpdateTitle" xml:space="preserve">
+    <value>RunnerTray update</value>
+  </data>
+  <data name="UpdateReady" xml:space="preserve">
+    <value>Version {0} is ready. Choose it in the RunnerTray menu.</value>
+  </data>
+  <data name="MenuRestartToUpdate" xml:space="preserve">
+    <value>Restart to update to {0}</value>
+  </data>
+  <data name="MenuUpdateTo" xml:space="preserve">
+    <value>Update to {0}…</value>
+  </data>
+  <data name="UpdatedTo" xml:space="preserve">
+    <value>Updated to {0}. See what's new.</value>
+  </data>
+  <data name="RunningTitle" xml:space="preserve">
+    <value>RunnerTray is running</value>
+  </data>
+  <data name="RunningText" xml:space="preserve">
+    <value>Click the icon in the taskbar corner to see your runs. Right-click it for settings.</value>
+  </data>
+  <data name="RunningTextStartup" xml:space="preserve">
+    <value>Click the icon in the taskbar corner to see your runs. It starts when you sign in to Windows. Right-click it for settings.</value>
+  </data>
+  <data name="MaxAccounts" xml:space="preserve">
+    <value>RunnerTray watches at most {0} accounts. Remove one in Settings first.</value>
+  </data>
+  <data name="MenuOpen" xml:space="preserve">
+    <value>&amp;Open</value>
+  </data>
+  <data name="MenuRefresh" xml:space="preserve">
+    <value>&amp;Refresh now</value>
+  </data>
+  <data name="MenuSettings" xml:space="preserve">
+    <value>S&amp;ettings…</value>
+  </data>
+  <data name="MenuDiagnostics" xml:space="preserve">
+    <value>&amp;Diagnostics…</value>
+  </data>
+  <data name="MenuTeamScreen" xml:space="preserve">
+    <value>Te&amp;am screen</value>
+  </data>
+  <data name="MenuTeamScreenTip" xml:space="preserve">
+    <value>A big view of the builds for a team monitor. F11 full screen, Esc leave full screen, Alt+F4 close.</value>
+  </data>
+  <data name="MenuUninstall" xml:space="preserve">
+    <value>&amp;Uninstall RunnerTray…</value>
+  </data>
+  <data name="MenuRemove" xml:space="preserve">
+    <value>Re&amp;move RunnerTray…</value>
+  </data>
+  <data name="UninstallDemo" xml:space="preserve">
+    <value>Uninstalling is not available in demo mode.</value>
+  </data>
+  <data name="MenuExit" xml:space="preserve">
+    <value>E&amp;xit</value>
+  </data>
+  <data name="StartupNotChanged" xml:space="preserve">
+    <value>Start with Windows could not be changed. Details were saved in the log.</value>
+  </data>
+  <data name="StartupTipOn" xml:space="preserve">
+    <value>RunnerTray starts when you sign in to Windows. Select to turn it off.</value>
+  </data>
+  <data name="StartupTipDisabled" xml:space="preserve">
+    <value>Turned off in Task Manager's Startup tab. Select to turn it back on.</value>
+  </data>
+  <data name="StartupTipOff" xml:space="preserve">
+    <value>RunnerTray does not start with Windows. Select to turn it on.</value>
+  </data>
+  <data name="StartupMenuOn" xml:space="preserve">
+    <value>Start with &amp;Windows: on</value>
+  </data>
+  <data name="StartupMenuDisabled" xml:space="preserve">
+    <value>Start with &amp;Windows: off in Task Manager</value>
+  </data>
+  <data name="StartupMenuOff" xml:space="preserve">
+    <value>Start with &amp;Windows: off</value>
+  </data>
+  <data name="StartupOnTitle" xml:space="preserve">
+    <value>Start with Windows is on</value>
+  </data>
+  <data name="StartupOnText" xml:space="preserve">
+    <value>RunnerTray starts when you sign in to Windows. Turn it off in the tray menu or in Settings.</value>
+  </data>
+  <data name="StartupOffTitle" xml:space="preserve">
+    <value>Start with Windows is off</value>
+  </data>
+  <data name="StartupOffText" xml:space="preserve">
+    <value>RunnerTray does not start when you sign in. Turn it on in the tray menu or in Settings.</value>
+  </data>
+  <data name="LanguageAfterRestartTitle" xml:space="preserve">
+    <value>Language changed</value>
+  </data>
+  <data name="LanguageAfterRestartText" xml:space="preserve">
+    <value>RunnerTray uses the new language when it starts again.</value>
+  </data>
+  <data name="PanelName" xml:space="preserve">
+    <value>RunnerTray, GitHub Actions status</value>
+  </data>
+  <data name="LogoName" xml:space="preserve">
+    <value>RunnerTray logo</value>
+  </data>
+  <data name="SearchRunsTip" xml:space="preserve">
+    <value>Search runs (Ctrl+F)</value>
+  </data>
+  <data name="SettingsButton" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="RefreshTip" xml:space="preserve">
+    <value>Refresh now (F5)</value>
+  </data>
+  <data name="RefreshName" xml:space="preserve">
+    <value>Refresh now</value>
+  </data>
+  <data name="SearchRunsName" xml:space="preserve">
+    <value>Search runs</value>
+  </data>
+  <data name="SearchDescription" xml:space="preserve">
+    <value>Filters the recent runs by repository, workflow, branch, actor or commit text. Esc clears the search.</value>
+  </data>
+  <data name="SearchLabel" xml:space="preserve">
+    <value>Search:</value>
+  </data>
+  <data name="CloseSearchTip" xml:space="preserve">
+    <value>Close search (Esc)</value>
+  </data>
+  <data name="RunsListName" xml:space="preserve">
+    <value>Runs and runners</value>
+  </data>
+  <data name="SectionThisMachine" xml:space="preserve">
+    <value>THIS MACHINE   {0} of {1} busy</value>
+  </data>
+  <data name="RunningOnThisMachine" xml:space="preserve">
+    <value>Running on this machine</value>
+  </data>
+  <data name="CheckingOut" xml:space="preserve">
+    <value>(checking out)</value>
+  </data>
+  <data name="StateIdle" xml:space="preserve">
+    <value>Idle</value>
+  </data>
+  <data name="IdleCount" xml:space="preserve">
+    <value>{0} idle</value>
+  </data>
+  <data name="WaitingForJob" xml:space="preserve">
+    <value>waiting for a job</value>
+  </data>
+  <data name="SummaryRunning" xml:space="preserve">
+    <value>{0} running</value>
+  </data>
+  <data name="SummaryNothingRunning" xml:space="preserve">
+    <value>nothing running</value>
+  </data>
+  <data name="SummaryQueued" xml:space="preserve">
+    <value>{0} queued</value>
+  </data>
+  <data name="SummaryFailing" xml:space="preserve">
+    <value>{0} failing</value>
+  </data>
+  <data name="SummaryFailingBy" xml:space="preserve">
+    <value>{0} failing, {1}</value>
+  </data>
+  <data name="SummaryNoFailures" xml:space="preserve">
+    <value>no failures</value>
+  </data>
+  <data name="SummaryRunnersOnline" xml:space="preserve">
+    <value>{0}/{1} runners online</value>
+  </data>
+  <data name="StateNote" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="AccountSectionName" xml:space="preserve">
+    <value>Account {0}</value>
+  </data>
+  <data name="StateNotUsed" xml:space="preserve">
+    <value>Not used</value>
+  </data>
+  <data name="SectionRecentRuns" xml:space="preserve">
+    <value>RECENT RUNS</value>
+  </data>
+  <data name="SectionRecentRunsMatch" xml:space="preserve">
+    <value>RECENT RUNS   {0} of {1} match</value>
+  </data>
+  <data name="SectionRecentRunsHidden" xml:space="preserve">
+    <value>RECENT RUNS   {0} passing hidden</value>
+  </data>
+  <data name="NoRunsYet" xml:space="preserve">
+    <value>No runs yet</value>
+  </data>
+  <data name="InWatchedRepos" xml:space="preserve">
+    <value>in the watched repositories</value>
+  </data>
+  <data name="ThatMatchFilters" xml:space="preserve">
+    <value>that match the filters</value>
+  </data>
+  <data name="NoRunsMatchQuery" xml:space="preserve">
+    <value>No runs match "{0}"</value>
+  </data>
+  <data name="EscClears" xml:space="preserve">
+    <value>Esc clears the search</value>
+  </data>
+  <data name="AllPassed" xml:space="preserve">
+    <value>All recent runs passed</value>
+  </data>
+  <data name="PassingHidden" xml:space="preserve">
+    <value>passing runs are hidden</value>
+  </data>
+  <data name="SectionRunners" xml:space="preserve">
+    <value>SELF-HOSTED RUNNERS   {0} busy · {1} online</value>
+  </data>
+  <data name="RunnerWordOffline" xml:space="preserve">
+    <value>offline</value>
+  </data>
+  <data name="RunnerWordBusy" xml:space="preserve">
+    <value>busy</value>
+  </data>
+  <data name="RunnerWordIdle" xml:space="preserve">
+    <value>idle</value>
+  </data>
+  <data name="RunnerState" xml:space="preserve">
+    <value>Runner {0}</value>
+  </data>
+  <data name="JobsHidden" xml:space="preserve">
+    <value>Jobs hidden.</value>
+  </data>
+  <data name="LoadingJobs" xml:space="preserve">
+    <value>Loading jobs.</value>
+  </data>
+  <data name="RunDetailsNotAvailable" xml:space="preserve">
+    <value>Run details are not available here.</value>
+  </data>
+  <data name="JobsReadError" xml:space="preserve">
+    <value>Something went wrong while reading the jobs. Details are in the log.</value>
+  </data>
+  <data name="BannerSignIn" xml:space="preserve">
+    <value>Sign in to GitHub to see your runs.</value>
+  </data>
+  <data name="BannerRateLimitUntil" xml:space="preserve">
+    <value>GitHub rate limit reached. RunnerTray waits until {0:HH:mm}.</value>
+  </data>
+  <data name="BannerRateLimit" xml:space="preserve">
+    <value>GitHub rate limit reached. RunnerTray waits and tries again.</value>
+  </data>
+  <data name="BannerOfflineData" xml:space="preserve">
+    <value>Offline. Showing data from {0:HH:mm}.</value>
+  </data>
+  <data name="BannerOfflineNoData" xml:space="preserve">
+    <value>Offline. No data yet.</value>
+  </data>
+  <data name="BannerServerError" xml:space="preserve">
+    <value>GitHub is having problems. RunnerTray keeps trying.</value>
+  </data>
+  <data name="BannerInstall" xml:space="preserve">
+    <value>Install RunnerTray on {0} to see its repositories.</value>
+  </data>
+  <data name="BannerSomethingWrong" xml:space="preserve">
+    <value>Something went wrong.</value>
+  </data>
+  <data name="MyPullRequests" xml:space="preserve">
+    <value>My pull requests</value>
+  </data>
+  <data name="PullRequestsWords" xml:space="preserve">
+    <value>pull requests</value>
+  </data>
+  <data name="PrHeaderKeyHelp" xml:space="preserve">
+    <value>Press Enter to show or hide your pull requests.</value>
+  </data>
+  <data name="PrsHidden" xml:space="preserve">
+    <value>Pull requests hidden.</value>
+  </data>
+  <data name="PrsShown" xml:space="preserve">
+    <value>{0} pull requests shown.</value>
+  </data>
+  <data name="PrKeyHelpCheck" xml:space="preserve">
+    <value>Press Enter to open the pull request. Press Ctrl+Enter to open the failing check.</value>
+  </data>
+  <data name="PrKeyHelp" xml:space="preserve">
+    <value>Press Enter to open the pull request.</value>
+  </data>
+  <data name="EventNamePush" xml:space="preserve">
+    <value>push</value>
+  </data>
+  <data name="EventNamePullRequest" xml:space="preserve">
+    <value>pull request</value>
+  </data>
+  <data name="EventNameManual" xml:space="preserve">
+    <value>manual</value>
+  </data>
+  <data name="EventNameScheduled" xml:space="preserve">
+    <value>scheduled</value>
+  </data>
+  <data name="SummaryName" xml:space="preserve">
+    <value>Summary: {0}</value>
+  </data>
+  <data name="BannerSignInButton" xml:space="preserve">
+    <value>Sign in with GitHub</value>
+  </data>
+  <data name="BannerInstallButton" xml:space="preserve">
+    <value>Install</value>
+  </data>
+  <data name="BannerRetryButton" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="BannerStatusButton" xml:space="preserve">
+    <value>GitHub status</value>
+  </data>
+  <data name="BannerSettingsButton" xml:space="preserve">
+    <value>Open settings</value>
+  </data>
+  <data name="BannerDetailsButton" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="BannerAuthorizeButton" xml:space="preserve">
+    <value>Authorize</value>
+  </data>
+  <data name="BannerChooseReposButton" xml:space="preserve">
+    <value>Choose repositories</value>
+  </data>
+  <data name="BannerHowToFixButton" xml:space="preserve">
+    <value>How to fix</value>
+  </data>
+  <data name="StatePassed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="StateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="StateRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="StateQueued" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="StateCancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="StateFinished" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="AgeNow" xml:space="preserve">
+    <value>now</value>
+  </data>
+  <data name="AgeMinutes" xml:space="preserve">
+    <value>{0}m ago</value>
+  </data>
+  <data name="AgeHours" xml:space="preserve">
+    <value>{0}h ago</value>
+  </data>
+  <data name="AgeDays" xml:space="preserve">
+    <value>{0}d ago</value>
+  </data>
+  <data name="RunningForHours" xml:space="preserve">
+    <value>running for {0} hours {1} minutes</value>
+  </data>
+  <data name="RunningForMinutes" xml:space="preserve">
+    <value>running for {0} minutes {1} seconds</value>
+  </data>
+  <data name="TrayAllPassing" xml:space="preserve">
+    <value>All passing</value>
+  </data>
+  <data name="TrayJobsRunning" xml:space="preserve">
+    <value>Jobs running</value>
+  </data>
+  <data name="TrayRunFailed" xml:space="preserve">
+    <value>A run failed</value>
+  </data>
+  <data name="TrayNeedsAttention" xml:space="preserve">
+    <value>Needs attention</value>
+  </data>
+  <data name="TrayLoadingWord" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="ToggleJobs" xml:space="preserve">
+    <value>jobs</value>
+  </data>
+  <data name="HideToggle" xml:space="preserve">
+    <value>Hide {0}</value>
+  </data>
+  <data name="ShowToggle" xml:space="preserve">
+    <value>Show {0}</value>
+  </data>
+  <data name="OpenOnGitHub" xml:space="preserve">
+    <value>Open on GitHub</value>
+  </data>
+  <data name="RowKeyHelp" xml:space="preserve">
+    <value>Press Enter to show or hide the jobs. Press Ctrl+Enter to open the run on GitHub.</value>
+  </data>
+  <data name="JobsOf" xml:space="preserve">
+    <value>Jobs of {0} {1}</value>
+  </data>
+  <data name="LoadingJobsEllipsis" xml:space="preserve">
+    <value>Loading jobs…</value>
+  </data>
+  <data name="NoJobsYet" xml:space="preserve">
+    <value>No jobs yet.</value>
+  </data>
+  <data name="FailedStep" xml:space="preserve">
+    <value>Failed step: {0}</value>
+  </data>
+  <data name="OpenLogsFor" xml:space="preserve">
+    <value>Open logs for {0}</value>
+  </data>
+  <data name="MoreJobsOnGitHub" xml:space="preserve">
+    <value>{0} more jobs on GitHub</value>
+  </data>
+  <data name="OpenRunOnGitHub" xml:space="preserve">
+    <value>Open run on GitHub</value>
+  </data>
+  <data name="RunnerSummaryName" xml:space="preserve">
+    <value>Runner summary</value>
+  </data>
+  <data name="RunsWaitOne" xml:space="preserve">
+    <value>{0} run waits for a runner for more than {1} minutes</value>
+  </data>
+  <data name="RunsWaitOther" xml:space="preserve">
+    <value>{0} runs wait for a runner for more than {1} minutes</value>
+  </data>
+  <data name="RunnerSummaryFull" xml:space="preserve">
+    <value>Runner summary: {0}.</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>The update could not be installed</value>
+  </data>
+  <data name="PortInUse" xml:space="preserve">
+    <value>Port {0} is used by another app. Choose another port in Settings, General.</value>
+  </data>
+  <data name="PortUnusable" xml:space="preserve">
+    <value>Port {0} cannot be used ({1}). Choose another port in Settings, General.</value>
+  </data>
+  <data name="FeedStopped" xml:space="preserve">
+    <value>Stopped after an error on port {0}: {1}</value>
+  </data>
+  <data name="DiagnosticsTitle" xml:space="preserve">
+    <value>Diagnostics - RunnerTray</value>
+  </data>
+  <data name="DiagnosticsReportName" xml:space="preserve">
+    <value>Diagnostics report</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="CopyButton" xml:space="preserve">
+    <value>&amp;Copy</value>
+  </data>
+  <data name="RefreshButton" xml:space="preserve">
+    <value>&amp;Refresh</value>
+  </data>
+  <data name="OpenLogFolder" xml:space="preserve">
+    <value>Open &amp;log folder</value>
+  </data>
+  <data name="ReportIssue" xml:space="preserve">
+    <value>Report an &amp;issue</value>
+  </data>
+  <data name="ToastOpenRun" xml:space="preserve">
+    <value>Open run</value>
+  </data>
+  <data name="ToastOpenLogs" xml:space="preserve">
+    <value>Open logs</value>
+  </data>
+  <data name="ToastMuteWorkflow" xml:space="preserve">
+    <value>Mute workflow</value>
+  </data>
+  <data name="YourAccount" xml:space="preserve">
+    <value>Your account</value>
+  </data>
+  <data name="WelcomeTitle" xml:space="preserve">
+    <value>Welcome to RunnerTray</value>
+  </data>
+  <data name="WelcomeIntro" xml:space="preserve">
+    <value>RunnerTray shows your GitHub Actions runs and runners in the taskbar corner. Three short steps, then you see your runs.</value>
+  </data>
+  <data name="CheckingSignIn" xml:space="preserve">
+    <value>Checking your sign-in…</value>
+  </data>
+  <data name="WelcomeSignIn" xml:space="preserve">
+    <value>&amp;Sign in with GitHub…</value>
+  </data>
+  <data name="WelcomeUseCli" xml:space="preserve">
+    <value>Use the GitHub &amp;CLI sign-in</value>
+  </data>
+  <data name="WelcomeWatch" xml:space="preserve">
+    <value>&amp;Watch:</value>
+  </data>
+  <data name="WelcomeRepos" xml:space="preserve">
+    <value>&amp;Repositories (optional):</value>
+  </data>
+  <data name="ReposHint" xml:space="preserve">
+    <value>Comma-separated names. Empty: all with recent pushes.</value>
+  </data>
+  <data name="StartupDescription" xml:space="preserve">
+    <value>RunnerTray starts when you sign in to Windows.</value>
+  </data>
+  <data name="AddEnterprise" xml:space="preserve">
+    <value>Add a GitHub &amp;Enterprise Server account</value>
+  </data>
+  <data name="AddEnterpriseDescription" xml:space="preserve">
+    <value>Watch a work account on your company's GitHub server too. It gets its own section in the panel.</value>
+  </data>
+  <data name="EnterpriseAdded" xml:space="preserve">
+    <value>GitHub Enterprise Server account added. Add &amp;another</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>&amp;Done</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>S&amp;kip</value>
+  </data>
+  <data name="SkipDescription" xml:space="preserve">
+    <value>Closes this window and keeps the default settings.</value>
+  </data>
+  <data name="DoneDescription" xml:space="preserve">
+    <value>Saves your choices and opens the panel.</value>
+  </data>
+  <data name="StepSignIn" xml:space="preserve">
+    <value>1. Sign in</value>
+  </data>
+  <data name="StepWatch" xml:space="preserve">
+    <value>2. Choose what to watch</value>
+  </data>
+  <data name="StepStartup" xml:space="preserve">
+    <value>3. Start with Windows</value>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>&amp;Sign in again…</value>
+  </data>
+  <data name="WelcomeEnvToken" xml:space="preserve">
+    <value>RunnerTray uses the GITHUB_TOKEN environment variable. You can also sign in with GitHub.</value>
+  </data>
+  <data name="WelcomeCliSignedIn" xml:space="preserve">
+    <value>The GitHub CLI (gh) is signed in. Use it, or sign in with GitHub for read-only access.</value>
+  </data>
+  <data name="WelcomeNotSignedIn" xml:space="preserve">
+    <value>Not signed in yet. Sign in with GitHub: you copy a code and approve on github.com.</value>
+  </data>
+  <data name="ReadingOrganizations" xml:space="preserve">
+    <value>Reading your organizations…</value>
+  </data>
+  <data name="SignedInWatchesAccount" xml:space="preserve">
+    <value>Signed in as {0}. RunnerTray watches your account.</value>
+  </data>
+  <data name="SignedInChooseOne" xml:space="preserve">
+    <value>Signed in as {1}. Choose your account or one of your {0} organization.</value>
+  </data>
+  <data name="SignedInChooseOther" xml:space="preserve">
+    <value>Signed in as {1}. Choose your account or one of your {0} organizations.</value>
+  </data>
+  <data name="CouldNotReadOrgs" xml:space="preserve">
+    <value>Could not read your organizations. You can choose an owner later in Settings.</value>
+  </data>
+  <data name="WelcomeStartupOn" xml:space="preserve">
+    <value>S&amp;tart with Windows: on</value>
+  </data>
+  <data name="WelcomeStartupOff" xml:space="preserve">
+    <value>S&amp;tart with Windows: off</value>
+  </data>
+  <data name="SignInTitle" xml:space="preserve">
+    <value>Sign in with GitHub - RunnerTray</value>
+  </data>
+  <data name="SignInName" xml:space="preserve">
+    <value>Sign in with GitHub</value>
+  </data>
+  <data name="SignInIntro" xml:space="preserve">
+    <value>RunnerTray asks GitHub for read-only access to your Actions runs and runners. It never sees your password.</value>
+  </data>
+  <data name="SignInStep1" xml:space="preserve">
+    <value>1. Copy this code:</value>
+  </data>
+  <data name="SignInStep2" xml:space="preserve">
+    <value>2. Paste it on the GitHub page and select Authorize.</value>
+  </data>
+  <data name="CopyCodeOpen" xml:space="preserve">
+    <value>&amp;Copy code and open GitHub</value>
+  </data>
+  <data name="GettingCode" xml:space="preserve">
+    <value>Getting a code from GitHub…</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>&amp;Try again</value>
+  </data>
+  <data name="CodeName" xml:space="preserve">
+    <value>Code: {0}</value>
+  </data>
+  <data name="WaitingForApproval" xml:space="preserve">
+    <value>Waiting for you to approve on GitHub. The code works for {0} minutes.</value>
+  </data>
+  <data name="CodeCopied" xml:space="preserve">
+    <value>Code copied. Paste it on the GitHub page, then select Authorize.</value>
+  </data>
+  <data name="CodeNotCopied" xml:space="preserve">
+    <value>Could not copy the code. Type it on the GitHub page.</value>
+  </data>
+  <data name="OnlyMyRuns" xml:space="preserve">
+    <value>Only &amp;my runs</value>
+  </data>
+  <data name="AddAccountTitle" xml:space="preserve">
+    <value>Add account - RunnerTray</value>
+  </data>
+  <data name="EditAccountTitle" xml:space="preserve">
+    <value>Edit account - RunnerTray</value>
+  </data>
+  <data name="LabelName" xml:space="preserve">
+    <value>&amp;Name:</value>
+  </data>
+  <data name="HintName" xml:space="preserve">
+    <value>Shown in the panel and in notifications, for example Work. Empty: the owner.</value>
+  </data>
+  <data name="LabelServer" xml:space="preserve">
+    <value>&amp;Server:</value>
+  </data>
+  <data name="HintServerAllowed" xml:space="preserve">
+    <value>Your organization allows only these servers: {0}.</value>
+  </data>
+  <data name="HintServer" xml:space="preserve">
+    <value>github.com, or the address of your GitHub Enterprise Server, for example github.example.com.</value>
+  </data>
+  <data name="LabelOwner" xml:space="preserve">
+    <value>&amp;Owner:</value>
+  </data>
+  <data name="HintOwner" xml:space="preserve">
+    <value>User or organization. Empty: your own account.</value>
+  </data>
+  <data name="LabelRepositories" xml:space="preserve">
+    <value>&amp;Repositories:</value>
+  </data>
+  <data name="LabelBranches" xml:space="preserve">
+    <value>&amp;Branches:</value>
+  </data>
+  <data name="HintBranches" xml:space="preserve">
+    <value>Comma-separated. * matches any text, for example main, release/*. Empty: all.</value>
+  </data>
+  <data name="MineUnknown" xml:space="preserve">
+    <value>RunnerTray does not know your GitHub login yet, so all runs are shown.</value>
+  </data>
+  <data name="MineBy" xml:space="preserve">
+    <value>Runs started by {0}.</value>
+  </data>
+  <data name="LabelPinned" xml:space="preserve">
+    <value>Pinn&amp;ed repositories:</value>
+  </data>
+  <data name="HintPinned" xml:space="preserve">
+    <value>Comma-separated names. Their runs come first.</value>
+  </data>
+  <data name="LabelClientId" xml:space="preserve">
+    <value>&amp;Client ID:</value>
+  </data>
+  <data name="HintClientId" xml:space="preserve">
+    <value>GitHub Enterprise Server only, optional: the client ID of a GitHub App or OAuth app your administrator registered, for Sign in with GitHub. Without it, use the GitHub CLI or a token.</value>
+  </data>
+  <data name="OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="TypeServer" xml:space="preserve">
+    <value>Type github.com, or the address of your GitHub Enterprise Server, for example github.example.com.</value>
+  </data>
+  <data name="TokenScopes" xml:space="preserve">
+    <value>Read-only is enough. Fine-grained token: Actions (read), Metadata (read), Pull requests (read) and Checks (read) on the repositories, and the organization permission Self-hosted runners (read) to see runners. Classic token: repo, and admin:org only to see the organization's runners. RunnerTray never changes anything.</value>
+  </data>
+  <data name="EnterpriseTitle" xml:space="preserve">
+    <value>Sign in to GitHub Enterprise Server - RunnerTray</value>
+  </data>
+  <data name="EnterpriseIntro" xml:space="preserve">
+    <value>Choose how RunnerTray signs in to {0} for {1}. The RunnerTray GitHub App is on github.com only.</value>
+  </data>
+  <data name="CopyCommand" xml:space="preserve">
+    <value>&amp;Copy the command</value>
+  </data>
+  <data name="CopyCommandDescription" xml:space="preserve">
+    <value>Copies {0}. Run it in a terminal, then RunnerTray uses that sign-in.</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
+  <data name="LabelToken" xml:space="preserve">
+    <value>&amp;Token:</value>
+  </data>
+  <data name="PersonalAccessToken" xml:space="preserve">
+    <value>Personal access token</value>
+  </data>
+  <data name="CreateTokenOn" xml:space="preserve">
+    <value>Create a token on {0}</value>
+  </data>
+  <data name="SaveToken" xml:space="preserve">
+    <value>&amp;Save token</value>
+  </data>
+  <data name="SignInWithGitHubG" xml:space="preserve">
+    <value>Sign in with &amp;GitHub…</value>
+  </data>
+  <data name="AppNoteCanUse" xml:space="preserve">
+    <value>Uses the app your administrator registered on the server. You copy a code and approve on the server.</value>
+  </data>
+  <data name="AppNoteNeedsId" xml:space="preserve">
+    <value>Needs the client ID of an app your administrator registered on the server. Add it in Settings, Edit account.</value>
+  </data>
+  <data name="HeadingCli" xml:space="preserve">
+    <value>GitHub CLI</value>
+  </data>
+  <data name="CliHelp" xml:space="preserve">
+    <value>If you use the GitHub CLI, sign in to the server with: {0}. RunnerTray then uses that sign-in.</value>
+  </data>
+  <data name="HeadingAdminApp" xml:space="preserve">
+    <value>Your administrator's app</value>
+  </data>
+  <data name="PasteWholeToken" xml:space="preserve">
+    <value>Paste the whole token, without spaces.</value>
+  </data>
+  <data name="NotifyUseMySettings" xml:space="preserve">
+    <value>Use my settings</value>
+  </data>
+  <data name="NotifyEveryResult" xml:space="preserve">
+    <value>Every result</value>
+  </data>
+  <data name="NotifyFailuresOnly" xml:space="preserve">
+    <value>Failures only</value>
+  </data>
+  <data name="NotifyOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="RulesName" xml:space="preserve">
+    <value>Rules</value>
+  </data>
+  <data name="PatternName" xml:space="preserve">
+    <value>Pattern</value>
+  </data>
+  <data name="NotifyName" xml:space="preserve">
+    <value>Notify</value>
+  </data>
+  <data name="AddButton" xml:space="preserve">
+    <value>&amp;Add</value>
+  </data>
+  <data name="RemoveButton" xml:space="preserve">
+    <value>&amp;Remove</value>
+  </data>
+  <data name="MoveUpButton" xml:space="preserve">
+    <value>Move &amp;up</value>
+  </data>
+  <data name="MoveDownButton" xml:space="preserve">
+    <value>Move &amp;down</value>
+  </data>
+  <data name="RulesTitle" xml:space="preserve">
+    <value>Rules per workflow - RunnerTray</value>
+  </data>
+  <data name="RulesIntro" xml:space="preserve">
+    <value>Choose which results notify for a workflow or repository. The most specific pattern wins; for equal patterns, the first in the list. Mute people, Mute bots, Run events, pause and quiet still apply.</value>
+  </data>
+  <data name="RulesListDescription" xml:space="preserve">
+    <value>Select a rule to change it with the fields below.</value>
+  </data>
+  <data name="LabelPattern" xml:space="preserve">
+    <value>&amp;Pattern:</value>
+  </data>
+  <data name="LabelNotify" xml:space="preserve">
+    <value>&amp;Notify:</value>
+  </data>
+  <data name="PatternDescription" xml:space="preserve">
+    <value>owner/repo/Workflow name, repo/Workflow name, */Workflow name, owner/repo or repo. Case does not matter.</value>
+  </data>
+  <data name="NotifyDescription" xml:space="preserve">
+    <value>Every result: started, failed, failed again, fixed and passed. Failures only: failed, failed again and fixed.</value>
+  </data>
+  <data name="RulesHint" xml:space="preserve">
+    <value>Pattern: owner/repo/Workflow name, repo/Workflow name, */Workflow name, owner/repo or repo.
+Every result: started, failed, failed again, fixed, passed. Failures only: failed, failed again, fixed.</value>
+  </data>
+  <data name="AddRuleDescription" xml:space="preserve">
+    <value>Adds a rule and moves to its pattern.</value>
+  </data>
+  <data name="AddMutes" xml:space="preserve">
+    <value>Add &amp;muted workflows as rules ({0})</value>
+  </data>
+  <data name="AddMutesDescription" xml:space="preserve">
+    <value>Each muted workflow becomes an Off rule and the Mute workflows list is emptied. Notifications stay the same.</value>
+  </data>
+  <data name="NoRulesStatus" xml:space="preserve">
+    <value>No rules. Every workflow uses your settings on the Notifications tab.</value>
+  </data>
+  <data name="RulesStatusOne" xml:space="preserve">
+    <value>{0} rule.</value>
+  </data>
+  <data name="RulesStatusOther" xml:space="preserve">
+    <value>{0} rules.</value>
+  </data>
+  <data name="RulesAtMost" xml:space="preserve">
+    <value>At most {0} rules.</value>
+  </data>
+  <data name="MutesAddedOne" xml:space="preserve">
+    <value>{0} muted workflow is now Off rules. Select OK, then Save.</value>
+  </data>
+  <data name="MutesAddedOther" xml:space="preserve">
+    <value>{0} muted workflows are now Off rules. Select OK, then Save.</value>
+  </data>
+  <data name="TeamScreenTitle" xml:space="preserve">
+    <value>Team screen - RunnerTray</value>
+  </data>
+  <data name="TeamKeyHelp" xml:space="preserve">
+    <value>F11 full screen, Esc leave full screen, Alt+F4 close</value>
+  </data>
+  <data name="DisplayName" xml:space="preserve">
+    <value>Display {0} ({1} × {2})</value>
+  </data>
+  <data name="DisplayNameMain" xml:space="preserve">
+    <value>Display {0} ({1} × {2}, main)</value>
+  </data>
+  <data name="LoadingEllipsis" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="LoadingSpoken" xml:space="preserve">
+    <value>Loading.</value>
+  </data>
+  <data name="TeamSummaryName" xml:space="preserve">
+    <value>Team screen summary</value>
+  </data>
+  <data name="TeamSummaryFull" xml:space="preserve">
+    <value>Team screen summary: {0}</value>
+  </data>
+  <data name="TeamSignIn" xml:space="preserve">
+    <value>Sign in to GitHub from the RunnerTray menu to see the builds.</value>
+  </data>
+  <data name="TeamNoData" xml:space="preserve">
+    <value>No data yet. RunnerTray tries again soon.</value>
+  </data>
+  <data name="TeamNoRuns" xml:space="preserve">
+    <value>No runs yet. Each watched workflow shows here after its first run.</value>
+  </data>
+  <data name="TileEnterOpens" xml:space="preserve">
+    <value>Enter opens the run on GitHub.</value>
+  </data>
+  <data name="F11FullScreen" xml:space="preserve">
+    <value>F11 full screen</value>
+  </data>
+  <data name="RemovedData" xml:space="preserve">
+    <value>RunnerTray removed its sign-in, startup entry and data.</value>
+  </data>
+  <data name="RemovedDataAndSettings" xml:space="preserve">
+    <value>RunnerTray removed its sign-in, startup entry and data, and your settings.</value>
+  </data>
+  <data name="DeleteFolder" xml:space="preserve">
+    <value>To finish, delete this folder after RunnerTray closes:
+{0}</value>
+  </data>
+  <data name="RemovedTitle" xml:space="preserve">
+    <value>RunnerTray removed</value>
+  </data>
+  <data name="KeepSettings" xml:space="preserve">
+    <value>&amp;Keep my settings (for a later reinstall)</value>
+  </data>
+  <data name="UninstallTitle" xml:space="preserve">
+    <value>Uninstall RunnerTray</value>
+  </data>
+  <data name="RemoveTitle" xml:space="preserve">
+    <value>Remove RunnerTray</value>
+  </data>
+  <data name="UninstallText" xml:space="preserve">
+    <value>RunnerTray will close and be removed from this PC.</value>
+  </data>
+  <data name="RemoveText" xml:space="preserve">
+    <value>RunnerTray will close and remove its data from this PC. You then delete its folder.</value>
+  </data>
+  <data name="AlsoRemoves" xml:space="preserve">
+    <value>This also removes:
+• your RunnerTray sign-in (saved in Windows Credential Manager)
+• Start with Windows
+• the cache and logs</value>
+  </data>
+  <data name="RevokeText" xml:space="preserve">
+    <value>To also remove RunnerTray's access on GitHub, revoke it in GitHub settings.</value>
+  </data>
+  <data name="RevokeLink" xml:space="preserve">
+    <value>revoke it in GitHub settings</value>
+  </data>
+  <data name="UninstallButton" xml:space="preserve">
+    <value>&amp;Uninstall</value>
+  </data>
+  <data name="RemoveButtonUninstall" xml:space="preserve">
+    <value>&amp;Remove</value>
+  </data>
+  <data name="SignInAgainSentence" xml:space="preserve">
+    <value>Sign in again.</value>
+  </data>
+</root>

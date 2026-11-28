@@ -7,6 +7,7 @@ namespace RunnerTray;
 /// Renders images of the popup:
 ///   RunnerTray.exe --screenshot docs          README images from made-up demo data
 ///   RunnerTray.exe --screenshot out --live    popup.png from your real data (to check your settings)
+///   RunnerTray.exe --screenshot docs --lang de   only popup-de.png and settings-de.png, in that language
 /// </summary>
 internal static class Screenshots
 {
@@ -15,26 +16,36 @@ internal static class Screenshots
         Directory.CreateDirectory(folder);
         _assets = Path.GetFullPath(Path.Combine(folder, "..", "assets"));
         using var services = live ? Services.Create(AppConfig.Load()) : null;
-        IDataSource source = services is not null ? services.Source : new DemoSource();
+        IDataSource source = services?.First is { } first ? first.Source : new DemoSource();
         var snapshot = Task.Run(() => source.FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
         var local = Task.Run(() => source.FetchLocalAsync(CancellationToken.None)).GetAwaiter().GetResult();
 
-        using var popup = new PopupForm { AutoHide = false, Opacity = 0, Location = new Point(-4000, -4000) };
-        popup.Show();
-        popup.ShowSnapshot(snapshot);
-        popup.ShowLocal(local);
-        popup.PerformLayout();
-        Application.DoEvents();
+        if (!live && Lang.Setting is not ("en" or Lang.System))
+        {
+            // One language: the panel and Settings, to check a translation (docs/popup-de.png in the README).
+            RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, $"popup-{Lang.Setting}.png")).Dispose();
+            using var translated = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts(), Language = Lang.Setting }, _ => Strings.AccountStateDemo, StartupState.On, true);
+            SaveWindow(translated, Path.Combine(folder, $"settings-{Lang.Setting}.png"));
+            return;
+        }
 
-        using var panel = new Bitmap(popup.Width, popup.Height);
-        popup.DrawToBitmap(panel, new Rectangle(Point.Empty, popup.Size));
-        using var rounded = RoundCorners(panel, 10);
-        rounded.Save(Path.Combine(folder, "popup.png"), ImageFormat.Png);
-        popup.Close();
+        using var panel = RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, "popup.png"));
         if (live)
         {
             return;
         }
+
+        // The same panel in the light theme, grouped by repository.
+        RenderPopup(snapshot, local, ThemeModes.Light, Path.Combine(folder, "popup-light.png"), RunGroupings.Repository).Dispose();
+
+        // Two accounts, a personal one on github.com and a work one on a GitHub Enterprise Server: one section each.
+        var accounts = DemoSource.Accounts();
+        var work = Task.Run(() => new DemoSource(enterprise: true).FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, "popup-accounts.png"), sections: new[]
+        {
+            new PanelSection(accounts[0], snapshot, null),
+            new PanelSection(accounts[1], work, null),
+        }).Dispose();
 
         using var hero = Hero(panel);
         hero.Save(Path.Combine(folder, "hero.png"), ImageFormat.Png);
@@ -54,10 +65,32 @@ internal static class Screenshots
             SaveWindow(signIn, Path.Combine(folder, "sign-in.png"));
         }
 
-        using (var settings = new SettingsForm(new AppConfig { Owner = "northwind-labs" }, "Signed in with GitHub, watching northwind-labs.", true, true))
+        using (var settings = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts() }, _ => "Signed in with GitHub.", StartupState.On, true))
         {
             SaveWindow(settings, Path.Combine(folder, "settings.png"));
         }
+    }
+
+    /// <summary>Renders the panel with a theme, saves it with rounded corners and returns the square image.</summary>
+    private static Bitmap RenderPopup(
+        Snapshot snapshot, IReadOnlyList<LocalJob> local, string theme, string path, string groupBy = RunGroupings.None, IReadOnlyList<PanelSection>? sections = null)
+    {
+        using var popup = new PopupForm { AutoHide = false, Opacity = 0, Location = new Point(-4000, -4000) };
+        popup.ApplyAppearance(theme, groupBy, compactRows: false);
+        popup.Show();
+        if (sections is null) popup.ShowSnapshot(snapshot);
+        else popup.ShowAccounts(sections);
+        popup.ShowLocal(local);
+        popup.PerformLayout();
+        Application.DoEvents();
+
+        var panel = new Bitmap(popup.Width, popup.Height);
+        popup.DrawToBitmap(panel, new Rectangle(Point.Empty, popup.Size));
+        using var rounded = RoundCorners(panel, 10);
+        rounded.Save(path, ImageFormat.Png);
+        popup.Close();
+        Theme.Use(ThemeModes.Dark); // the other images are dark
+        return panel;
     }
 
     /// <summary>The popup above a mock Windows desktop and taskbar, with a notification.</summary>
@@ -243,4 +276,4 @@ internal static class Screenshots
         using var img = Image.FromFile(file);
         g.DrawImage(img, x, y, width, width * img.Height / img.Width);
     }
-}
+}

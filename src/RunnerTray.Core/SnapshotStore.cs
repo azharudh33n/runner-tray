@@ -8,7 +8,11 @@ namespace RunnerTray;
 /// </summary>
 public static class SnapshotStore
 {
-    private sealed record Saved(string Owner, bool OwnerIsOrg, List<RunInfo> Runs, List<RunnerInfo> Runners, DateTimeOffset DataAt);
+    private sealed record Saved(string Owner, bool OwnerIsOrg, List<RunInfo> Runs, List<RunnerInfo> Runners, DateTimeOffset DataAt)
+    {
+        /// <summary>Typical durations and who broke what. Missing in files from older versions.</summary>
+        public RunInsights? Insights { get; init; }
+    }
 
     public static string DefaultPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), DataFolder.Name, "last.json");
@@ -25,7 +29,7 @@ public static class SnapshotStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(new Saved(s.Owner, s.OwnerIsOrg, s.Runs.ToList(), s.Runners.ToList(), s.DataAt.Value)));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(new Saved(s.Owner, s.OwnerIsOrg, s.Runs.ToList(), s.Runners.ToList(), s.DataAt.Value) { Insights = s.Insights }));
             File.Move(tmp, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -47,10 +51,11 @@ public static class SnapshotStore
             var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path));
             return saved is null
                 ? null
-                : new Snapshot(saved.Owner, saved.OwnerIsOrg, saved.Runs, saved.Runners, "Showing data from your last session.", DateTimeOffset.Now)
+                : new Snapshot(saved.Owner, saved.OwnerIsOrg, saved.Runs, saved.Runners, Strings.LastSessionData, DateTimeOffset.Now)
                 {
                     DataAt = saved.DataAt,
                     Failure = FailureKind.Offline,
+                    Insights = saved.Insights ?? RunInsights.Empty,
                 };
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)

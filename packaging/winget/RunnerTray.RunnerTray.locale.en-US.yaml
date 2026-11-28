@@ -1,0 +1,31 @@
+# Template. Replace {{VERSION}}, then submit with wingetcreate (see packaging/README.md).
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+
+PackageIdentifier: RunnerTray.RunnerTray
+PackageVersion: "{{VERSION}}"
+PackageLocale: en-US
+Publisher: RunnerTray contributors
+PublisherUrl: https://github.com/azharudh33n/runner-tray
+PublisherSupportUrl: https://github.com/azharudh33n/runner-tray/issues
+PrivacyUrl: https://github.com/azharudh33n/runner-tray/blob/main/PRIVACY.md
+PackageName: RunnerTray
+PackageUrl: https://github.com/azharudh33n/runner-tray
+License: MIT
+LicenseUrl: https://github.com/azharudh33n/runner-tray/blob/main/LICENSE
+Copyright: Copyright (c) 2026 RunnerTray contributors
+ShortDescription: GitHub Actions runs and self-hosted runners in the Windows tray.
+Description: |-
+  RunnerTray shows your GitHub Actions workflow runs and self-hosted runners in the Windows
+  notification area. The icon shows if something is running or failed, a panel lists recent runs,
+  and notifications tell you when a run fails. Sign in with GitHub; read-only access.
+Moniker: runnertray
+Tags:
+  - github
+  - github-actions
+  - ci
+  - build-monitor
+  - self-hosted-runners
+  - tray
+ReleaseNotesUrl: https://github.com/azharudh33n/runner-tray/releases/tag/v{{VERSION}}
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0

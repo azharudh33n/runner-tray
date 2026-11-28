@@ -41,7 +41,7 @@ public sealed partial class LocalDockerReader
         try
         {
             var (code, output) = await _docker(
-                new[] { "ps", "--filter", $"label={config.DockerJobLabel}", "--format", "{{.Names}}" }, 8000, ct);
+                new[] { "ps", "--filter", $"label={config.DockerJobLabel}", "--format", "{{.Names}}\t{{.ID}}" }, 8000, ct);
             if (code != 0)
             {
                 if (Available) Log.Warn("Docker is not available; the This machine section is hidden.");
@@ -51,13 +51,16 @@ public sealed partial class LocalDockerReader
             }
 
             Available = true;
-            var names = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            // "name<TAB>id" per line. The ID tells a new container with the same name (ephemeral runners) from the old one.
+            var containers = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line.Split('\t', 2, StringSplitOptions.TrimEntries))
+                .Select(parts => (Name: parts[0], Id: parts.Length > 1 ? parts[1] : ""))
+                .OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            var jobs = new List<LocalJob>(names.Count);
-            foreach (var name in names)
+            var jobs = new List<LocalJob>(containers.Count);
+            foreach (var (name, id) in containers)
             {
-                jobs.Add(await ReadContainerAsync(name, config.DockerWorkDir, ct));
+                jobs.Add(await ReadContainerAsync(name, config.DockerWorkDir, ct) with { Id = id });
             }
 
             return jobs;
@@ -70,6 +73,7 @@ public sealed partial class LocalDockerReader
         {
             // Reading local containers is optional and must never break the app.
             Log.Error("Could not read local runner containers", ex);
+            Available = false; // the empty list means "unknown", not "no containers"
             _nextTry = _now() + RetryAfterFailure;
             return Array.Empty<LocalJob>();
         }

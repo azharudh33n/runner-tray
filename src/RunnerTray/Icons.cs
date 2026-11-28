@@ -2,8 +2,6 @@ using System.Drawing.Drawing2D;
 
 namespace RunnerTray;
 
-public enum TrayState { Unknown, Idle, Busy, Failing, Error }
-
 public enum Glyph { None, Check, Cross, Play, Clock, Dash, Bang, Dots }
 
 /// <summary>
@@ -102,11 +100,11 @@ internal static class Icons
 
     public static string Words(TrayState s) => s switch
     {
-        TrayState.Idle => "All passing",
-        TrayState.Busy => "Jobs running",
-        TrayState.Failing => "A run failed",
-        TrayState.Error => "Needs attention",
-        _ => "Loading",
+        TrayState.Idle => Strings.TrayAllPassing,
+        TrayState.Busy => Strings.TrayJobsRunning,
+        TrayState.Failing => Strings.TrayRunFailed,
+        TrayState.Error => Strings.TrayNeedsAttention,
+        _ => Strings.TrayLoadingWord,
     };
 
     private static string FileState(TrayState s) => s switch

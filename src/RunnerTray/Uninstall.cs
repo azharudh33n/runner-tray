@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Microsoft.Win32;
 
 namespace RunnerTray;
 
@@ -13,14 +12,12 @@ namespace RunnerTray;
 /// Portable: wherever the user extracted the zip.
 ///
 /// Outside the install folder RunnerTray creates: the sign-in in Windows Credential Manager,
-/// the Start with Windows registry value, %LOCALAPPDATA%\RunnerTray-data (cache, logs, last data)
-/// and %APPDATA%\RunnerTray (settings). <see cref="CleanUp"/> removes them.
+/// the Start with Windows registry values (<see cref="StartupEntry"/>), %LOCALAPPDATA%\RunnerTray-data (cache, logs, last data),
+/// %APPDATA%\RunnerTray (settings) and the toast notification registration (<see cref="ToastRegistration"/>).
+/// <see cref="CleanUp"/> removes them.
 /// </summary>
 internal static class Uninstall
 {
-    public const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public const string RunValue = "RunnerTray";
-
     /// <summary>Folder with Update.exe when installed with Setup.exe, otherwise null.</summary>
     public static string? InstallRoot
     {
@@ -38,50 +35,26 @@ internal static class Uninstall
 
     public static bool Installed => InstallRoot is not null;
 
+    /// <summary>The folder with RunnerTray's programs: the install folder, or the portable folder.</summary>
+    public static string AppFolder => InstallRoot ?? AppContext.BaseDirectory;
+
     /// <summary>The program Start with Windows should run: the stable launcher when installed.</summary>
     public static string LaunchPath =>
         InstallRoot is { } root && File.Exists(Path.Combine(root, "RunnerTray.exe"))
             ? Path.Combine(root, "RunnerTray.exe")
             : Environment.ProcessPath ?? Application.ExecutablePath;
 
-    public static bool StartupEnabled()
+    /// <summary>Turns Start with Windows on for this copy after Setup.exe installs it for the first time.</summary>
+    public static void EnableStartupAfterInstall()
     {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        return key?.GetValue(RunValue) is string;
-    }
-
-    public static void SetStartup(bool enabled)
-    {
-        try
+        if (StartupEntry.CurrentUser.Set(true, LaunchPath))
         {
-            if (enabled)
-            {
-                // The Run key can be missing on new or cleaned-up Windows profiles: create it.
-                using var key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
-                key.SetValue(RunValue, $"\"{LaunchPath}\"");
-            }
-            else
-            {
-                using var key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-                key?.DeleteValue(RunValue, throwOnMissingValue: false);
-            }
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-        {
-            Log.Warn($"Could not change Start with Windows: {ex.Message}");
+            Log.Info($"Installed: Start with Windows turned on ({LaunchPath}).");
         }
     }
 
-    /// <summary>If Start with Windows points somewhere else (old copy, moved folder), point it at this copy.</summary>
-    public static void RepairStartup()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-        if (key?.GetValue(RunValue) is string value && !value.Contains(LaunchPath, StringComparison.OrdinalIgnoreCase))
-        {
-            Log.Info($"Start with Windows pointed at {value}; updating it to this copy.");
-            SetStartup(true);
-        }
-    }
+    /// <summary>If Start with Windows runs another copy (old version, moved folder), point it at this copy.</summary>
+    public static void RepairStartup() => StartupEntry.CurrentUser.Repair(LaunchPath);
 
     /// <summary>
     /// Removes everything RunnerTray created outside its install folder. Never throws.
@@ -89,12 +62,9 @@ internal static class Uninstall
     /// </summary>
     public static void CleanUp(bool keepSettings)
     {
-        Try(() =>
-        {
-            using var run = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-            run?.DeleteValue(RunValue, throwOnMissingValue: false);
-        });
-        Try(() => new CredentialManagerStore().Delete("github"));
+        Try(StartupEntry.CurrentUser.Remove);
+        Try(() => AccountSecrets.DeleteAll(new CredentialManagerStore())); // every account's sign-in, also of removed accounts
+        Try(() => Toasts.Uninstall(AppFolder));
         Try(() =>
         {
             if (Directory.Exists(DataFolder.Path)) Directory.Delete(DataFolder.Path, recursive: true);
@@ -130,9 +100,9 @@ internal static class Uninstall
         {
             var folder = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
             MessageBox.Show(
-                $"RunnerTray removed its sign-in, startup entry and data{(dialog.KeepSettings ? "" : ", and your settings")}.\n\n" +
-                $"To finish, delete this folder after RunnerTray closes:\n{folder}",
-                "RunnerTray removed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                (dialog.KeepSettings ? Strings.RemovedData : Strings.RemovedDataAndSettings) + "\n\n" +
+                Lang.Format(Strings.DeleteFolder, folder),
+                Strings.RemovedTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true })?.Dispose();
         }
 
@@ -156,11 +126,11 @@ internal static class Uninstall
 /// <summary>Confirms uninstalling, with a choice to keep settings. Standard controls: keyboard and screen reader friendly.</summary>
 internal sealed class UninstallForm : Form
 {
-    private readonly CheckBox _keep = new() { Text = "&Keep my settings (for a later reinstall)", AutoSize = true, Checked = true };
+    private readonly CheckBox _keep = new() { Text = Strings.KeepSettings, AutoSize = true, Checked = true };
 
     public UninstallForm(bool installed)
     {
-        Text = installed ? "Uninstall RunnerTray" : "Remove RunnerTray";
+        Text = installed ? Strings.UninstallTitle : Strings.RemoveTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -168,7 +138,7 @@ internal sealed class UninstallForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 10f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 10f * Theme.TextScale);
         Padding = new Padding(20);
         Icon = AppIcon.Value;
 
@@ -177,17 +147,18 @@ internal sealed class UninstallForm : Form
             AutoSize = true,
             MaximumSize = new Size(Theme.Scaled(440), 0),
             Text = (installed
-                       ? "RunnerTray will close and be removed from this PC."
-                       : "RunnerTray will close and remove its data from this PC. You then delete its folder.")
-                   + "\n\nThis also removes:\n• your RunnerTray sign-in (saved in Windows Credential Manager)\n• Start with Windows\n• the cache and logs",
+                       ? Strings.UninstallText
+                       : Strings.RemoveText)
+                   + "\n\n" + Strings.AlsoRemoves,
         };
-        var revoke = new LinkLabel { AutoSize = true, Text = "To also remove RunnerTray's access on GitHub, revoke it in GitHub settings.", MaximumSize = new Size(Theme.Scaled(440), 0), Margin = new Padding(0, 10, 0, 6) };
-        revoke.LinkArea = new LinkArea(revoke.Text.IndexOf("revoke", StringComparison.Ordinal), "revoke it in GitHub settings".Length);
-        revoke.LinkClicked += (_, _) => Proc.Open("https://github.com/settings/apps/authorizations");
+        var revoke = new LinkLabel { AutoSize = true, Text = Strings.RevokeText, MaximumSize = new Size(Theme.Scaled(440), 0), Margin = new Padding(0, 10, 0, 6) };
+        var link = revoke.Text.IndexOf(Strings.RevokeLink, StringComparison.Ordinal);
+        revoke.LinkArea = link < 0 ? new LinkArea(0, revoke.Text.Length) : new LinkArea(link, Strings.RevokeLink.Length);
+        revoke.LinkClicked += (_, _) => Proc.OpenPage("https://github.com/settings/apps/authorizations");
         _keep.Margin = new Padding(0, 8, 0, 8);
 
-        var ok = new Button { Text = installed ? "&Uninstall" : "&Remove", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = installed ? Strings.UninstallButton : Strings.RemoveButtonUninstall, AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = Strings.Cancel, AutoSize = true, DialogResult = DialogResult.Cancel };
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
         buttons.Controls.AddRange(new Control[] { cancel, ok });
         AcceptButton = ok;

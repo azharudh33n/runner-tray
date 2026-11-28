@@ -5,42 +5,134 @@ namespace RunnerTray;
 
 /// <summary>
 /// Colours and fonts.
-/// Default: GitHub dark palette. Every text colour has a contrast ratio of at least 4.5:1
-/// against the background (WCAG 2.2 AA, 1.4.3); status colours are at least 3:1 (1.4.11).
-/// Windows high contrast mode: system colours are used instead (1.4.11, 1.4.8).
+/// Palettes: GitHub dark (default) and GitHub light, chosen by the Theme setting ("system" follows the Windows
+/// app mode). Both are checked in unit tests: text at least 4.5:1 (WCAG 2.2 AA, 1.4.3), badges, badge glyphs and
+/// the focus ring at least 3:1 (1.4.11); see <see cref="Palette.Checks"/>.
+/// Windows high contrast mode: system colours are used instead, whatever the setting (1.4.11, 1.4.8).
 /// Windows "Text size" (Settings > Accessibility) scales all text (1.4.4).
 /// </summary>
 internal static class Theme
 {
-    public static readonly bool HighContrast = SystemInformation.HighContrast;
+    private static Palette _palette = Palette.Dark;
+
+    /// <summary>Windows high contrast mode is on. Read again by <see cref="Use"/>.</summary>
+    public static bool HighContrast { get; private set; } = SystemInformation.HighContrast;
+
+    /// <summary>The light palette is in use (never in high contrast mode).</summary>
+    public static bool IsLight => !HighContrast && _palette == Palette.Light;
 
     /// <summary>Windows text scaling: 1.0 to 2.25.</summary>
     public static readonly float TextScale = ReadTextScale();
 
-    // Contrast against Bg (#0D1117): Fg 16.0:1, Focus 9.7:1, Blue 7.5:1, Yellow 7.5:1, Green 7.4:1,
-    // Muted 6.1:1 (4.9:1 on Hover), Red 5.6:1, Gray 4.1:1 (badges only). Badge glyphs (#0D1117) on each fill: at least 4.1:1.
-    public static readonly Color Bg = HighContrast ? SystemColors.Window : Color.FromArgb(13, 17, 23);
-    public static readonly Color Surface = HighContrast ? SystemColors.Window : Color.FromArgb(22, 27, 34);
-    public static readonly Color Hover = HighContrast ? SystemColors.Highlight : Color.FromArgb(33, 38, 45);
-    public static readonly Color Border = HighContrast ? SystemColors.WindowText : Color.FromArgb(48, 54, 61);
-    public static readonly Color Fg = HighContrast ? SystemColors.WindowText : Color.FromArgb(230, 237, 243);
-    public static readonly Color Muted = HighContrast ? SystemColors.WindowText : Color.FromArgb(139, 148, 158);
-    public static readonly Color Focus = HighContrast ? SystemColors.Highlight : Color.FromArgb(121, 192, 255);
-    public static readonly Color Green = HighContrast ? SystemColors.WindowText : Color.FromArgb(63, 185, 80);
-    public static readonly Color Red = HighContrast ? SystemColors.WindowText : Color.FromArgb(248, 81, 73);
-    public static readonly Color Blue = HighContrast ? SystemColors.WindowText : Color.FromArgb(88, 166, 255);
-    public static readonly Color Yellow = HighContrast ? SystemColors.WindowText : Color.FromArgb(210, 153, 34);
-    public static readonly Color Gray = HighContrast ? SystemColors.WindowText : Color.FromArgb(110, 118, 129);
-    public static readonly Color ErrorBg = HighContrast ? SystemColors.Window : Color.FromArgb(73, 2, 2);
+    public static Color Bg => Get(ColorRole.Bg);
+    public static Color Surface => Get(ColorRole.Surface);
+    public static Color Hover => Get(ColorRole.Hover);
+    public static Color Border => Get(ColorRole.Border);
+    public static Color Fg => Get(ColorRole.Fg);
+    public static Color Muted => Get(ColorRole.Muted);
+    public static Color Focus => Get(ColorRole.Focus);
+    public static Color Green => Get(ColorRole.Green);
+    public static Color Red => Get(ColorRole.Red);
+    public static Color Blue => Get(ColorRole.Blue);
+    public static Color Yellow => Get(ColorRole.Yellow);
+    public static Color Gray => Get(ColorRole.Gray);
+    public static Color ErrorBg => Get(ColorRole.ErrorBg);
 
     /// <summary>Glyph colour drawn on top of a status badge.</summary>
-    public static readonly Color OnBadge = HighContrast ? SystemColors.Window : Color.FromArgb(13, 17, 23);
+    public static Color OnBadge => Get(ColorRole.OnBadge);
 
-    public static readonly Font Title = Make("Segoe UI Semibold", 12f);
-    public static readonly Font Body = Make("Segoe UI", 9.5f);
-    public static readonly Font Strong = Make("Segoe UI Semibold", 9.5f);
-    public static readonly Font Small = Make("Segoe UI", 8.5f);
-    public static readonly Font Section = Make("Segoe UI Semibold", 8f);
+    private static readonly ColorRoleMap<Control> Roles = new();
+
+    /// <summary>The colour of a role: a system colour in high contrast mode, else from the palette.</summary>
+    public static Color Get(ColorRole role) => !HighContrast ? C(_palette.Get(role)) : ColorRoles.HighContrast(role) switch
+    {
+        SystemColorRole.Window => SystemColors.Window,
+        SystemColorRole.Highlight => SystemColors.Highlight,
+        _ => SystemColors.WindowText,
+    };
+
+    /// <summary>
+    /// Colours a control by role and remembers the roles, so <see cref="Repaint"/> can colour it again after the
+    /// theme changes. Null: that colour is not set.
+    /// </summary>
+    public static void Paint(Control control, ColorRole? back = null, ColorRole? fore = null, ColorRole? border = null, ColorRole? hoverBack = null)
+    {
+        if (back is { } b) Roles.Set(control, ColorPart.Back, b);
+        if (fore is { } f) Roles.Set(control, ColorPart.Fore, f);
+        if (border is { } r) Roles.Set(control, ColorPart.Border, r);
+        if (hoverBack is { } h) Roles.Set(control, ColorPart.HoverBack, h);
+        Apply(control);
+    }
+
+    /// <summary>Colours a control and everything in it again from their roles. Controls without roles stay as they are.</summary>
+    public static void Repaint(Control root)
+    {
+        Apply(root);
+        foreach (Control child in root.Controls) Repaint(child);
+    }
+
+    private static void Apply(Control control)
+    {
+        foreach (var (part, role) in Roles.Get(control))
+        {
+            var color = Get(role);
+            switch (part)
+            {
+                case ColorPart.Back: control.BackColor = color; break;
+                case ColorPart.Fore: control.ForeColor = color; break;
+                case ColorPart.Border when control is Button button: button.FlatAppearance.BorderColor = color; break;
+                case ColorPart.HoverBack when control is Button button: button.FlatAppearance.MouseOverBackColor = color; break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Picks the palette for the Theme setting and reads high contrast mode again.
+    /// Returns true when the colours changed, so the panel must be redrawn.
+    /// </summary>
+    public static bool Use(string? mode)
+    {
+        var before = (HighContrast, _palette);
+        HighContrast = SystemInformation.HighContrast;
+        _palette = Palette.For(ThemeModes.UseLight(mode, AppsUseLightTheme()));
+        return before != (HighContrast, _palette);
+    }
+
+    /// <summary>The Windows app mode (Settings > Personalization > Colors). Null when Windows does not say.</summary>
+    private static bool? AppsUseLightTheme()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int v ? v == 1 : null;
+        }
+        catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            return null;
+        }
+    }
+
+    private static Color C(Rgb c) => Color.FromArgb(c.R, c.G, c.B);
+
+    /// <summary>The user interface font: Segoe UI, or Yu Gothic UI for Japanese (Segoe UI has no Japanese letters).</summary>
+    public static string UiFont => Japanese ? "Yu Gothic UI" : "Segoe UI";
+
+    /// <summary>The semibold user interface font, for titles and headings.</summary>
+    public static string UiFontSemibold => Japanese ? "Yu Gothic UI Semibold" : "Segoe UI Semibold";
+
+    private static bool Japanese => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja";
+
+    public static readonly Font Title = Make(UiFontSemibold, 12f);
+    public static readonly Font Body = Make(UiFont, 9.5f);
+    public static readonly Font Strong = Make(UiFontSemibold, 9.5f);
+    public static readonly Font Small = Make(UiFont, 8.5f);
+    public static readonly Font Section = Make(UiFontSemibold, 8f);
+
+    /// <summary>Group headers in Recent runs.</summary>
+    public static readonly Font Group = Make(UiFontSemibold, 8.5f);
+
+    /// <summary>Icons on small buttons (search, close), from the Windows icon font.</summary>
+    public static readonly Font Icon = Make("Segoe MDL2 Assets", 9f);
 
     public static int Scaled(int logical) => (int)Math.Round(logical * TextScale);
 
@@ -64,12 +156,12 @@ internal static class Theme
     /// <summary>Words for screen readers and tooltips, so state never depends on colour alone (1.4.1).</summary>
     public static string Words(RunState s) => s switch
     {
-        RunState.Success => "Passed",
-        RunState.Failure => "Failed",
-        RunState.Running => "Running",
-        RunState.Queued => "Queued",
-        RunState.Cancelled => "Cancelled",
-        _ => "Finished",
+        RunState.Success => Strings.StatePassed,
+        RunState.Failure => Strings.StateFailed,
+        RunState.Running => Strings.StateRunning,
+        RunState.Queued => Strings.StateQueued,
+        RunState.Cancelled => Strings.StateCancelled,
+        _ => Strings.StateFinished,
     };
 
     public static GraphicsPath Rounded(RectangleF r, float radius)
@@ -89,10 +181,10 @@ internal static class Theme
         var s = (DateTimeOffset.Now - t).TotalSeconds;
         return s switch
         {
-            < 60 => "now",
-            < 3600 => $"{(int)(s / 60)}m ago",
-            < 86400 => $"{(int)(s / 3600)}h ago",
-            _ => $"{(int)(s / 86400)}d ago",
+            < 60 => Strings.AgeNow,
+            < 3600 => Lang.Format(Strings.AgeMinutes, (int)(s / 60)),
+            < 86400 => Lang.Format(Strings.AgeHours, (int)(s / 3600)),
+            _ => Lang.Format(Strings.AgeDays, (int)(s / 86400)),
         };
     }
 
@@ -108,7 +200,7 @@ internal static class Theme
     {
         var e = DateTimeOffset.Now - start;
         if (e < TimeSpan.Zero) e = TimeSpan.Zero;
-        return e.TotalHours >= 1 ? $"running for {(int)e.TotalHours} hours {e.Minutes} minutes"
-            : $"running for {(int)e.TotalMinutes} minutes {e.Seconds} seconds";
+        return e.TotalHours >= 1 ? Lang.Format(Strings.RunningForHours, (int)e.TotalHours, e.Minutes)
+            : Lang.Format(Strings.RunningForMinutes, (int)e.TotalMinutes, e.Seconds);
     }
 }

@@ -26,4 +26,13 @@ public sealed class GitHubException : Exception
 
     /// <summary>When it makes sense to try again (rate limits).</summary>
     public DateTimeOffset? RetryAt { get; }
+
+    /// <summary>The HTTP status code of GitHub's answer, or 0 when there was no answer.</summary>
+    public int Status { get; init; }
+
+    /// <summary>The "message" field of GitHub's answer, or empty.</summary>
+    public string ApiMessage { get; init; } = "";
+
+    /// <summary>Response headers of GitHub's answer (case-insensitive), for example X-GitHub-SSO.</summary>
+    public IReadOnlyDictionary<string, string> Headers { get; init; } = new Dictionary<string, string>();
 }

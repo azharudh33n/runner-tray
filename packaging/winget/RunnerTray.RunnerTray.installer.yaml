@@ -1,0 +1,29 @@
+# Template. Replace {{VERSION}}, {{RELEASE_DATE}} (YYYY-MM-DD), {{SHA256_X64}} and {{SHA256_ARM64}}
+# (from SHA256SUMS.txt of the release),
+# then submit with wingetcreate (see packaging/README.md).
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+
+PackageIdentifier: RunnerTray.RunnerTray
+PackageVersion: "{{VERSION}}"
+InstallerType: exe
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+InstallerSwitches:
+  Silent: --silent
+  SilentWithProgress: --silent
+# RunnerTray updates itself; winget installs a newer version over the current one.
+UpgradeBehavior: install
+# Velopack registers the app under HKCU\...\Uninstall\RunnerTray.
+ProductCode: RunnerTray
+ReleaseDate: "{{RELEASE_DATE}}"
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/azharudh33n/runner-tray/releases/download/v{{VERSION}}/RunnerTray-win-Setup.exe
+    InstallerSha256: "{{SHA256_X64}}"
+  - Architecture: arm64
+    InstallerUrl: https://github.com/azharudh33n/runner-tray/releases/download/v{{VERSION}}/RunnerTray-win-arm64-Setup.exe
+    InstallerSha256: "{{SHA256_ARM64}}"
+ManifestType: installer
+ManifestVersion: 1.9.0

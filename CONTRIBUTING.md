@@ -48,6 +48,17 @@ dotnet run --project src/RunnerTray -- --demo
   contrast of at least 4.5:1. The Axe.Windows test must pass.
 - Write user-facing text in plain, short sentences. See the voice section in the
   [brand guidelines](docs/brand/README.md#5-voice).
+- Put user-facing text in `Strings.resx` (the app's, or Core's for text the logic makes), never in code, and add
+  the key to every `Strings.LANGUAGE.resx`. Log lines and the Diagnostics report stay in English. See
+  [Translating RunnerTray](docs/TRANSLATION.md).
+
+## Translations
+
+The German, Spanish, French and Japanese texts are machine translations, and corrections are welcome. To fix a
+text or add a language, follow [Translating RunnerTray](docs/TRANSLATION.md): change `Strings.LANGUAGE.resx` in
+`src/RunnerTray` and `src/RunnerTray.Core`, then run the tests. `TranslationTests` checks that every language has
+every key, the same placeholders and one access key; the UI tests check that Settings still fits in German and in
+pseudo-localization (`--lang qps-ploc`).
 
 Run everything before you open a pull request:
 

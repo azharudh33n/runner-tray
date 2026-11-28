@@ -12,6 +12,9 @@ public enum TokenKind
 
     /// <summary>GitHub CLI (`gh auth token`).</summary>
     GitHubCli,
+
+    /// <summary>A personal access token the user pasted, saved in Windows Credential Manager.</summary>
+    Pasted,
 }
 
 /// <summary>Where API tokens come from.</summary>
@@ -48,17 +51,31 @@ public sealed class EnvironmentTokenSource : ITokenSource
     public Task<bool> TryRefreshAsync(CancellationToken ct) => Task.FromResult(false);
 }
 
-/// <summary>The GitHub CLI token. Read again after a 401, because `gh` may have refreshed it.</summary>
+/// <summary>
+/// The GitHub CLI token. Read again after a 401, because `gh` may have refreshed it.
+/// For a GitHub Enterprise Server, the token of that server (`gh auth token --hostname HOST`).
+/// </summary>
 public sealed class GitHubCliTokenSource : ITokenSource
 {
     private readonly Func<CancellationToken, Task<string?>> _readToken;
     private string? _token;
     private DateTime _readAt;
 
-    public GitHubCliTokenSource(Func<CancellationToken, Task<string?>>? readToken = null)
+    /// <param name="readToken">For tests: reads the token instead of running `gh`.</param>
+    /// <param name="host">Null or "github.com", or the GitHub Enterprise Server to ask `gh` for.</param>
+    public GitHubCliTokenSource(Func<CancellationToken, Task<string?>>? readToken = null, string? host = null)
     {
-        _readToken = readToken ?? ReadFromCliAsync;
+        var arguments = Arguments(host);
+        _readToken = readToken ?? (ct => ReadFromCliAsync(arguments, ct));
     }
+
+    /// <summary>The `gh` arguments: "auth token", and "--hostname HOST" for a GitHub Enterprise Server.</summary>
+    /// <remarks>
+    /// Always with --hostname, also for github.com: without it, GH_HOST or a login on a GitHub Enterprise Server
+    /// only would give that server's token, which would then go to api.github.com.
+    /// </remarks>
+    public static IReadOnlyList<string> Arguments(string? host) =>
+        new[] { "auth", "token", "--hostname", GitHubHosts.IsDotCom(host) ? GitHubHosts.DotCom : host! };
 
     public TokenKind Kind => TokenKind.GitHubCli;
 
@@ -82,9 +99,9 @@ public sealed class GitHubCliTokenSource : ITokenSource
         return _token is not null && _token != old;
     }
 
-    private static async Task<string?> ReadFromCliAsync(CancellationToken ct)
+    private static async Task<string?> ReadFromCliAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        var (code, output) = await Proc.RunAsync("gh", new[] { "auth", "token" }, 10000, ct, includeStdErr: false);
+        var (code, output) = await Proc.RunAsync("gh", arguments, 10000, ct, includeStdErr: false);
         var token = output.Trim();
         return code == 0 && token.Length > 0 && !token.Contains(' ', StringComparison.Ordinal) ? token : null;
     }

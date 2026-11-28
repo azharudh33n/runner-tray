@@ -121,10 +121,11 @@ public class GlobalHotkeyTests
     public void Rejects_text_that_is_not_one_modifier_set_and_one_key(string text) => Assert.False(GlobalHotkey.TryParse(text, out _));
 
     [Fact]
-    public void Default_is_Win_Shift_R_with_the_Windows_codes()
+    public void Default_is_Ctrl_Alt_Shift_R_with_the_Windows_codes()
     {
         Assert.True(GlobalHotkey.TryParse(GlobalHotkey.Default, out var hotkey));
-        Assert.Equal(HotkeyModifiers.Win | HotkeyModifiers.Shift, hotkey.Modifiers);
+        Assert.Equal(GlobalHotkey.Default, hotkey.ToString());
+        Assert.Equal(HotkeyModifiers.Control | HotkeyModifiers.Alt | HotkeyModifiers.Shift, hotkey.Modifiers);
         Assert.Equal(0x52, hotkey.VirtualKey); // VK_R
         Assert.True(GlobalHotkey.TryParse("Ctrl+F1", out var f1));
         Assert.Equal(0x70, f1.VirtualKey);     // VK_F1
@@ -191,6 +192,31 @@ public class LocalDockerTests
     }
 
     [Fact]
+    public async Task Reads_the_container_id_so_a_new_container_with_the_same_name_is_told_apart()
+    {
+        var reader = new LocalDockerReader((args, t, ct) => Task.FromResult(args[0] switch
+        {
+            "ps" => (0, "ci-job-1\tf00d\n"),
+            _ => (0, "Listening for Jobs\n"),
+        }));
+
+        var jobs = await reader.GetJobsAsync(new AppConfig { DockerJobLabel = "ci" }, default);
+
+        var job = Assert.Single(jobs);
+        Assert.Equal("ci-job-1", job.Container);
+        Assert.Equal("f00d", job.Id);
+    }
+
+    [Fact]
+    public async Task Docker_error_marks_the_containers_unknown()
+    {
+        var reader = new LocalDockerReader((a, t, c) => throw new InvalidOperationException("docker broke"));
+
+        Assert.Empty(await reader.GetJobsAsync(new AppConfig { DockerJobLabel = "ci" }, default));
+        Assert.False(reader.Available); // runner health then does not take the empty list as "every container stopped"
+    }
+
+    [Fact]
     public async Task No_label_means_no_docker_calls()
     {
         var calls = 0;
@@ -254,7 +280,7 @@ public class ConfigAndStorageTests : IDisposable
     {
         var path = Path.Combine(_dir, "config.json");
         Assert.False(new AppConfig().HidePassingRuns);
-        Assert.Equal("Win+Shift+R", new AppConfig().Hotkey);
+        Assert.Equal("Ctrl+Alt+Shift+R", new AppConfig().Hotkey);
 
         new AppConfig { HidePassingRuns = true, Hotkey = "ctrl + alt + r" }.Save(path);
         var config = AppConfig.Load(path);

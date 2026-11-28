@@ -11,6 +11,8 @@ namespace RunnerTray;
 /// - conditional requests with ETags, so unchanged data costs no rate limit;
 /// - obeys retry-after and x-ratelimit-reset, and backs off exponentially on errors;
 /// - refreshes the token once after a 401.
+/// Each account has its own client: its own server (github.com or a GitHub Enterprise Server), ETag cache
+/// keys, next-page links and rate-limit state.
 /// </summary>
 public sealed partial class ApiClient : IDisposable
 {
@@ -23,17 +25,29 @@ public sealed partial class ApiClient : IDisposable
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly Func<DateTimeOffset> _now;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Uri _base;
+    private readonly string _cachePrefix;
     private DateTimeOffset _lastRequest = DateTimeOffset.MinValue;
 
+    /// <param name="tokens">Where the token comes from.</param>
+    /// <param name="cache">ETag cache of this account.</param>
+    /// <param name="handler">For tests: answers instead of the network.</param>
+    /// <param name="delay">For tests: waits without waiting.</param>
+    /// <param name="now">For tests: the clock.</param>
+    /// <param name="host">"github.com" (the default) or the address of a GitHub Enterprise Server.</param>
     public ApiClient(
         ITokenSource tokens,
         ResponseCache cache,
         HttpMessageHandler? handler = null,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
-        Func<DateTimeOffset>? now = null)
+        Func<DateTimeOffset>? now = null,
+        string? host = null)
     {
         _tokens = tokens;
         _cache = cache;
+        Host = GitHubHosts.IsDotCom(host) ? GitHubHosts.DotCom : host!;
+        _base = GitHubHosts.ApiBase(Host);
+        _cachePrefix = GitHubHosts.IsDotCom(Host) ? "" : Host + "|";
         _delay = delay ?? ((t, ct) => Task.Delay(t, ct));
         _now = now ?? (() => DateTimeOffset.UtcNow);
         handler ??= new SocketsHttpHandler
@@ -43,7 +57,7 @@ public sealed partial class ApiClient : IDisposable
         };
         _http = new HttpClient(handler)
         {
-            BaseAddress = new Uri("https://api.github.com/"),
+            BaseAddress = _base,
             Timeout = TimeSpan.FromSeconds(30),
             DefaultRequestVersion = HttpVersion.Version20,
             DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower,
@@ -55,6 +69,12 @@ public sealed partial class ApiClient : IDisposable
 
     public ITokenSource Tokens => _tokens;
 
+    /// <summary>"github.com" or the GitHub Enterprise Server this client talks to.</summary>
+    public string Host { get; }
+
+    /// <summary>The REST API root, for example https://api.github.com/ or https://HOST/api/v3/.</summary>
+    public Uri BaseAddress => _base;
+
     /// <summary>Requests left in the current rate-limit window, as GitHub last reported.</summary>
     public int? RateRemaining { get; private set; }
 
@@ -65,8 +85,34 @@ public sealed partial class ApiClient : IDisposable
     /// <summary>Do not poll more often than this (GitHub's x-poll-interval).</summary>
     public TimeSpan? MinPollInterval { get; private set; }
 
-    /// <summary>Set while GitHub has asked us to wait.</summary>
+    /// <summary>Set while GitHub has asked us to wait (the core limit: every request but search).</summary>
     public DateTimeOffset? PausedUntil { get; private set; }
+
+    // ---------- search rate limit ----------
+    // The search API has its own, smaller limit (30 a minute, shared with gh and other tools). Its numbers and its
+    // pause are kept apart, so a search limit never pauses the run refresh.
+
+    /// <summary>Search requests left in the current window, as GitHub last reported.</summary>
+    public int? SearchRateRemaining { get; private set; }
+
+    /// <summary>Search requests allowed per window.</summary>
+    public int? SearchRateLimit { get; private set; }
+
+    /// <summary>When the search window starts again.</summary>
+    public DateTimeOffset? SearchRateReset { get; private set; }
+
+    /// <summary>Set while GitHub has asked us to wait with search requests. Other requests still go.</summary>
+    public DateTimeOffset? SearchPausedUntil { get; private set; }
+
+    /// <summary>True for a search API path, for example "search/issues?q=…".</summary>
+    internal static bool IsSearchPath(string path) => path.TrimStart('/').StartsWith("search/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True when a response counts against the search limit: GitHub's X-RateLimit-Resource header says
+    /// "search", or, without the header, the path is a search path.
+    /// </summary>
+    private static bool IsSearchResource(HttpResponseMessage r, string path) =>
+        Header(r, "x-ratelimit-resource") is { } resource ? resource.Equals("search", StringComparison.OrdinalIgnoreCase) : IsSearchPath(path);
 
     public long RequestCount { get; private set; }
 
@@ -77,7 +123,7 @@ public sealed partial class ApiClient : IDisposable
     /// <summary>Forget cached responses, for example after a different account signs in.</summary>
     public void ClearCache() => _cache.Clear();
 
-    /// <summary>GET a path (relative to https://api.github.com/) and return the JSON body.</summary>
+    /// <summary>GET a path (relative to <see cref="BaseAddress"/>) and return the JSON body.</summary>
     public async Task<JsonDocument> GetJsonAsync(string path, CancellationToken ct)
     {
         var (body, _) = await GetAsync(path, ct);
@@ -115,9 +161,10 @@ public sealed partial class ApiClient : IDisposable
         try
         {
             var now = _now();
-            if (PausedUntil is { } until && until > now)
+            var pausedUntil = IsSearchPath(path) ? SearchPausedUntil : PausedUntil;
+            if (pausedUntil is { } until && until > now)
             {
-                throw new GitHubException(FailureKind.RateLimited, $"GitHub rate limit: paused until {until.ToLocalTime():HH:mm}.", until);
+                throw new GitHubException(FailureKind.RateLimited, Lang.Format(Strings.ApiRateLimitPaused, until.ToLocalTime()), until);
             }
 
             var refreshed = false;
@@ -130,9 +177,9 @@ public sealed partial class ApiClient : IDisposable
                 }
 
                 var token = await _tokens.GetTokenAsync(ct)
-                            ?? throw new GitHubException(FailureKind.SignInRequired, "Not signed in to GitHub.");
+                            ?? throw new GitHubException(FailureKind.SignInRequired, Strings.ApiNotSignedIn);
 
-                var cacheKey = $"{_tokens.Kind}|{path}";
+                var cacheKey = $"{_cachePrefix}{_tokens.Kind}|{path}";
                 var cached = _cache.TryGet(cacheKey, out var c) ? c : null;
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, path);
@@ -157,13 +204,14 @@ public sealed partial class ApiClient : IDisposable
                         continue;
                     }
 
-                    throw new GitHubException(FailureKind.Offline, "Cannot reach GitHub. Check your internet connection.", inner: ex);
+                    throw new GitHubException(FailureKind.Offline, Strings.ApiOffline, inner: ex);
                 }
 
                 using (response)
                 {
                     _lastRequest = _now();
-                    ReadRateHeaders(response);
+                    var search = IsSearchResource(response, path);
+                    ReadRateHeaders(response, search);
                     var status = (int)response.StatusCode;
 
                     if (status == 304 && cached is not null)
@@ -176,7 +224,7 @@ public sealed partial class ApiClient : IDisposable
                     if (response.IsSuccessStatusCode)
                     {
                         var body = await response.Content.ReadAsStringAsync(ct);
-                        var next = NextLink(response);
+                        var next = NextLink(response, _base);
                         if (response.Headers.ETag is { } tag)
                         {
                             _cache.Put(cacheKey, new CachedResponse(tag.ToString(), body, next));
@@ -197,22 +245,23 @@ public sealed partial class ApiClient : IDisposable
                             continue;
                         }
 
-                        throw new GitHubException(FailureKind.SignInRequired, "Your GitHub sign-in has expired. Sign in again.");
+                        throw new GitHubException(FailureKind.SignInRequired, Strings.ApiSignInExpired);
                     }
 
                     if (IsRateLimited(response, status, message))
                     {
-                        var retryAt = RetryTime(response, attempt);
+                        var retryAt = RetryTime(response, attempt, search ? SearchRateReset : RateReset);
                         if (retryAt - _now() <= TimeSpan.FromSeconds(10) && attempt < MaxAttempts)
                         {
                             await _delay(retryAt - _now(), ct);
                             continue;
                         }
 
-                        PausedUntil = retryAt;
-                        Log.Warn($"Rate limited until {retryAt:u}: {message}");
+                        if (search) SearchPausedUntil = retryAt;
+                        else PausedUntil = retryAt;
+                        Log.Warn($"{(search ? "Search rate" : "Rate")} limited until {retryAt:u}: {message}");
                         throw new GitHubException(FailureKind.RateLimited,
-                            $"GitHub rate limit reached. Paused until {retryAt.ToLocalTime():HH:mm}.", retryAt);
+                            Lang.Format(Strings.ApiRateLimitReached, retryAt.ToLocalTime()), retryAt);
                     }
 
                     if (status >= 500)
@@ -223,15 +272,17 @@ public sealed partial class ApiClient : IDisposable
                             continue;
                         }
 
-                        throw new GitHubException(FailureKind.ServerError, $"GitHub is having problems ({status}). Trying again later.");
+                        throw new GitHubException(FailureKind.ServerError, Lang.Format(Strings.ApiServerError, status));
                     }
 
-                    throw status switch
+                    // Status, message and headers let callers explain access problems (single sign-on, permissions).
+                    var (kind, text) = status switch
                     {
-                        404 => new GitHubException(FailureKind.NotFound, $"Not found: {path}"),
-                        403 => new GitHubException(FailureKind.Forbidden, $"No access: {message}"),
-                        _ => new GitHubException(FailureKind.Unexpected, $"GitHub answered {status}: {message}"),
+                        404 => (FailureKind.NotFound, Lang.Format(Strings.ApiNotFound, path)),
+                        403 => (FailureKind.Forbidden, Lang.Format(Strings.ApiNoAccess, message)),
+                        _ => (FailureKind.Unexpected, Lang.Format(Strings.ApiAnswered, status, message)),
                     };
+                    throw new GitHubException(kind, text) { Status = status, ApiMessage = message, Headers = HeaderMap(response) };
                 }
             }
         }
@@ -248,12 +299,25 @@ public sealed partial class ApiClient : IDisposable
         return TimeSpan.FromSeconds(seconds * (1 + Random.Shared.NextDouble() * 0.25));
     }
 
-    private void ReadRateHeaders(HttpResponseMessage r)
+    /// <summary>Reads the rate-limit headers into the core numbers, or into the search numbers when <paramref name="search"/>.</summary>
+    private void ReadRateHeaders(HttpResponseMessage r, bool search)
     {
-        if (Header(r, "x-ratelimit-remaining") is { } rem && int.TryParse(rem, out var remaining)) RateRemaining = remaining;
-        if (Header(r, "x-ratelimit-limit") is { } lim && int.TryParse(lim, out var limit)) RateLimit = limit;
-        if (Header(r, "x-ratelimit-reset") is { } res && long.TryParse(res, out var reset)) RateReset = DateTimeOffset.FromUnixTimeSeconds(reset);
+        int? remaining = Header(r, "x-ratelimit-remaining") is { } rem && int.TryParse(rem, out var n) ? n : null;
+        int? limit = Header(r, "x-ratelimit-limit") is { } lim && int.TryParse(lim, out var l) ? l : null;
+        DateTimeOffset? reset = Header(r, "x-ratelimit-reset") is { } res && long.TryParse(res, out var t) ? DateTimeOffset.FromUnixTimeSeconds(t) : null;
         if (Header(r, "x-poll-interval") is { } poll && int.TryParse(poll, out var seconds)) MinPollInterval = TimeSpan.FromSeconds(seconds);
+        if (search)
+        {
+            SearchRateRemaining = remaining ?? SearchRateRemaining;
+            SearchRateLimit = limit ?? SearchRateLimit;
+            SearchRateReset = reset ?? SearchRateReset;
+            if (SearchRateRemaining > 0 && SearchPausedUntil is not null && SearchPausedUntil <= _now()) SearchPausedUntil = null;
+            return;
+        }
+
+        RateRemaining = remaining ?? RateRemaining;
+        RateLimit = limit ?? RateLimit;
+        RateReset = reset ?? RateReset;
         if (RateRemaining > 0 && PausedUntil is not null && PausedUntil <= _now()) PausedUntil = null;
     }
 
@@ -263,14 +327,14 @@ public sealed partial class ApiClient : IDisposable
                               || Header(r, "x-ratelimit-remaining") == "0"
                               || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase)));
 
-    private DateTimeOffset RetryTime(HttpResponseMessage r, int attempt)
+    private DateTimeOffset RetryTime(HttpResponseMessage r, int attempt, DateTimeOffset? rateReset)
     {
         if (Header(r, "retry-after") is { } ra && int.TryParse(ra, out var seconds))
         {
             return _now().AddSeconds(seconds);
         }
 
-        if (Header(r, "x-ratelimit-remaining") == "0" && RateReset is { } reset && reset > _now())
+        if (Header(r, "x-ratelimit-remaining") == "0" && rateReset is { } reset && reset > _now())
         {
             return reset.AddSeconds(1);
         }
@@ -279,22 +343,34 @@ public sealed partial class ApiClient : IDisposable
         return _now().AddSeconds(60 * Math.Pow(2, attempt - 1));
     }
 
+    private static Dictionary<string, string> HeaderMap(HttpResponseMessage r) =>
+        r.Headers.ToDictionary(h => h.Key, h => string.Join(", ", h.Value), StringComparer.OrdinalIgnoreCase);
+
     private static string? Header(HttpResponseMessage r, string name) =>
         r.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
 
     [GeneratedRegex("<([^>]+)>;\\s*rel=\"next\"")]
     private static partial Regex NextPattern();
 
-    /// <summary>The next page from the Link header, as a path relative to api.github.com.</summary>
-    internal static string? NextLink(HttpResponseMessage r)
+    /// <summary>
+    /// The next page from the Link header, as a path relative to <paramref name="root"/>. A link to another server
+    /// is not followed (null): the request would send this account's token there.
+    /// </summary>
+    internal static string? NextLink(HttpResponseMessage r, Uri? root = null)
     {
         var link = Header(r, "link");
         if (link is null) return null;
         var m = NextPattern().Match(link);
         if (!m.Success) return null;
         var url = m.Groups[1].Value;
-        const string root = "https://api.github.com/";
-        return url.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? url[root.Length..] : url;
+        var start = (root ?? GitHubHosts.ApiBase(GitHubHosts.DotCom)).AbsoluteUri;
+        if (url.StartsWith(start, StringComparison.OrdinalIgnoreCase))
+        {
+            return url[start.Length..];
+        }
+
+        Log.Warn("GitHub sent a next-page link to another address; it is not followed.");
+        return null;
     }
 
     private static async Task<string> ErrorMessageAsync(HttpResponseMessage r, CancellationToken ct)
