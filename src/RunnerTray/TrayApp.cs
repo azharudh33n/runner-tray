@@ -788,9 +788,9 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        if (watch.Services?.Api.PausedUntil is { } paused && paused > DateTimeOffset.UtcNow)
+        if (watch.Services?.Api is { } api && (api.PausedUntil > DateTimeOffset.UtcNow || api.SearchPausedUntil > DateTimeOffset.UtcNow))
         {
-            return; // GitHub asked to wait: the run refresh shows why
+            return; // GitHub asked to wait (core or search limit): try at the next tick
         }
 
         try
@@ -1216,9 +1216,19 @@ internal sealed class TrayApp : ApplicationContext
             {
                 sb.AppendLine($"  Token source:      {s.Tokens.Kind} ({AccountTokens.Describe(s.Tokens.Kind)})");
                 sb.AppendLine($"  Rate limit left:   {s.Api.RateRemaining?.ToString() ?? "?"} of {s.Api.RateLimit?.ToString() ?? "?"}{(s.Api.RateReset is { } r ? $" (resets {r.ToLocalTime():HH:mm})" : "")}");
+                if (s.Api.SearchRateLimit is { } searchLimit) // only after a search (My pull requests): its own limit
+                {
+                    sb.AppendLine($"  Search limit left: {s.Api.SearchRateRemaining?.ToString() ?? "?"} of {searchLimit}{(s.Api.SearchRateReset is { } sr ? $" (resets {sr.ToLocalTime():HH:mm})" : "")}");
+                }
+
                 sb.AppendLine($"  Requests:          {s.Api.RequestCount} ({s.Api.NotModifiedCount} answered from cache with 304)");
                 sb.AppendLine($"  Last success:      {s.Api.LastSuccess?.ToLocalTime().ToString("T") ?? "never"}");
                 sb.AppendLine($"  Paused until:      {s.Api.PausedUntil?.ToLocalTime().ToString("T") ?? "-"}");
+                if (s.Api.SearchPausedUntil is { } searchPaused && searchPaused > DateTimeOffset.UtcNow)
+                {
+                    sb.AppendLine($"  Search paused:     until {searchPaused.ToLocalTime():T} (runs still refresh)");
+                }
+
                 sb.AppendLine($"  Repositories:      {s.Source.WatchedRepos.Count} watched");
                 sb.AppendLine($"  Access:            {s.Source.Access.Describe()}");
             }

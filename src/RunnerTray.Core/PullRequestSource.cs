@@ -140,10 +140,15 @@ public sealed class PullRequestSource
         return ParseSearch(doc.RootElement);
     }
 
-    /// <summary>Head commit and checks for the user's own pull requests, oldest read first, within the budget.</summary>
+    /// <summary>
+    /// Head commit and checks for the user's own pull requests, oldest read first, within the budget. A pull request
+    /// that GitHub refuses (403 or 404) is skipped until it changes. Only when GitHub refuses every read of one kind
+    /// for a missing permission ("Resource not accessible by ...") does polling stop with the hint.
+    /// </summary>
     private async Task ReadChecksAsync(List<PullRequestInfo> found, List<SearchItem> mine, Budget budget, CancellationToken ct)
     {
         var now = _now();
+        var tally = new Tally();
         var order = mine
             .OrderBy(i => _known.TryGetValue(i.Key, out var k) ? k.ChecksAt : DateTimeOffset.MinValue)
             .ThenByDescending(i => i.Updated)
@@ -151,6 +156,11 @@ public sealed class PullRequestSource
         foreach (var item in order)
         {
             _known.TryGetValue(item.Key, out var known);
+            if (known is { Skipped: true } && known.Updated == item.Updated)
+            {
+                continue; // refused before and not changed since: no request
+            }
+
             var sha = known?.Sha;
             if (known is null || sha is null || known.Updated != item.Updated)
             {
@@ -159,13 +169,15 @@ public sealed class PullRequestSource
                     break;
                 }
 
-                sha = await HeadShaAsync(item, ct);
+                sha = await HeadShaAsync(item, tally, ct);
                 if (sha is null)
                 {
-                    continue; // single sign-on needed, or the pull request is gone: no checks
+                    // Single sign-on, an IP allow list, a token policy, or the pull request is gone: no checks.
+                    _known[item.Key] = (known ?? new Known()) with { Updated = item.Updated, Sha = null, Skipped = true, ChecksAt = DateTimeOffset.MinValue };
+                    continue;
                 }
 
-                known = (known ?? new Known()) with { Updated = item.Updated };
+                known = (known ?? new Known()) with { Updated = item.Updated, Skipped = false };
                 _known[item.Key] = known;
             }
 
@@ -181,15 +193,21 @@ public sealed class PullRequestSource
                     break;
                 }
 
-                var checks = await ChecksAsync(item, sha, ct);
+                var checks = await ChecksAsync(item, sha, tally, ct);
                 if (checks is null)
                 {
+                    _known[item.Key] = known with { Skipped = true, ChecksAt = DateTimeOffset.MinValue }; // the checks shown were of an older commit
                     continue;
                 }
 
                 known = known with { Sha = sha, Checks = checks.Value.State, FailingName = checks.Value.Name, FailingUrl = checks.Value.Url, ChecksAt = now };
                 _known[item.Key] = known;
             }
+        }
+
+        if (tally.EveryReadRefused() is { } problem)
+        {
+            throw new PermissionMissingException(problem);
         }
 
         for (var i = 0; i < found.Count; i++)
@@ -201,35 +219,45 @@ public sealed class PullRequestSource
         }
     }
 
-    private async Task<string?> HeadShaAsync(SearchItem item, CancellationToken ct)
+    private async Task<string?> HeadShaAsync(SearchItem item, Tally tally, CancellationToken ct)
     {
-        try
-        {
-            using var doc = await Get($"repos/{RepoPath(item.Repo)}/pulls/{item.Number}", "Pull requests: read", ct);
-            return doc.RootElement.TryGetProperty("head", out var head) && head.ValueKind == JsonValueKind.Object ? Str(head, "sha") : null;
-        }
-        catch (GitHubException ex) when (Skippable(ex))
-        {
-            return null;
-        }
+        using var doc = await TryGet($"repos/{RepoPath(item.Repo)}/pulls/{item.Number}", "Pull requests: read", tally, ct);
+        return doc is not null && doc.RootElement.TryGetProperty("head", out var head) && head.ValueKind == JsonValueKind.Object ? Str(head, "sha") : null;
     }
 
-    private async Task<(ChecksState State, string Name, string Url)?> ChecksAsync(SearchItem item, string sha, CancellationToken ct)
+    private async Task<(ChecksState State, string Name, string Url)?> ChecksAsync(SearchItem item, string sha, Tally tally, CancellationToken ct)
+    {
+        using var doc = await TryGet($"repos/{RepoPath(item.Repo)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page={MaxCheckRuns}", "Checks: read", tally, ct);
+        return doc is null ? null : Combine(doc.RootElement);
+    }
+
+    /// <summary>
+    /// GET for one pull request. A 403 or 404 skips only this pull request (null): single sign-on, an IP allow
+    /// list or a token policy on one organization must not stop the others. The tally counts the reads.
+    /// </summary>
+    private async Task<JsonDocument?> TryGet(string path, string permission, Tally tally, CancellationToken ct)
     {
         try
         {
-            using var doc = await Get($"repos/{RepoPath(item.Repo)}/commits/{Uri.EscapeDataString(sha)}/check-runs?per_page={MaxCheckRuns}", "Checks: read", ct);
-            return Combine(doc.RootElement);
+            var doc = await _api.GetJsonAsync(path, ct);
+            tally.Read(permission);
+            return doc;
         }
-        catch (GitHubException ex) when (Skippable(ex))
+        catch (GitHubException ex) when (ex.Kind is FailureKind.Forbidden or FailureKind.NotFound)
         {
+            Log.Info($"Pull requests: {path} skipped ({ex.Status}: {ex.ApiMessage}).");
+            if (IsPermissionRefusal(ex))
+            {
+                tally.Refused(permission, Problem(ex, permission));
+            }
+
             return null;
         }
     }
 
     /// <summary>
-    /// GET through the API client. A refusal for lack of permission stops polling: 403 (not single sign-on), or
-    /// 404 when GitHub names the permission it wants.
+    /// GET for the two searches. A refusal stops polling with the hint: 403 (not single sign-on), or 404 when
+    /// GitHub names the permission it wants.
     /// </summary>
     private async Task<JsonDocument> Get(string path, string permission, CancellationToken ct)
     {
@@ -240,14 +268,24 @@ public sealed class PullRequestSource
         catch (GitHubException ex) when (ex.Kind == FailureKind.Forbidden && !IsSingleSignOn(ex)
                                          || ex.Kind == FailureKind.NotFound && ex.Headers.ContainsKey("X-Accepted-GitHub-Permissions"))
         {
-            ex.Headers.TryGetValue("X-Accepted-GitHub-Permissions", out var accepted);
-            var name = string.IsNullOrWhiteSpace(accepted) ? permission : AccessCheck.PermissionName(accepted);
-            throw new PermissionMissingException(AccessCheck.PullRequestsPermission(name, _api.Tokens.Kind, _api.Host));
+            throw new PermissionMissingException(Problem(ex, permission));
         }
     }
 
-    /// <summary>One pull request cannot be read, but others can: single sign-on, or it is gone (plain 404).</summary>
-    private static bool Skippable(GitHubException ex) => IsSingleSignOn(ex) || ex.Kind == FailureKind.NotFound;
+    /// <summary>The hint, naming the permission GitHub asked for (X-Accepted-GitHub-Permissions) or the given one.</summary>
+    private AccessProblem Problem(GitHubException ex, string permission)
+    {
+        ex.Headers.TryGetValue("X-Accepted-GitHub-Permissions", out var accepted);
+        var name = string.IsNullOrWhiteSpace(accepted) ? permission : AccessCheck.PermissionName(accepted);
+        return AccessCheck.PullRequestsPermission(name, _api.Tokens.Kind, _api.Host);
+    }
+
+    /// <summary>
+    /// GitHub's answer for a token or app without a permission: 403 "Resource not accessible by integration"
+    /// (or "by personal access token"). An IP allow list or a token policy answers 403 with other words.
+    /// </summary>
+    private static bool IsPermissionRefusal(GitHubException ex) =>
+        ex.Status == 403 && !IsSingleSignOn(ex) && ex.ApiMessage.StartsWith("Resource not accessible by", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsSingleSignOn(GitHubException ex) =>
         ex.Status == 403 && ex.Headers.TryGetValue("X-GitHub-SSO", out var sso) && sso.StartsWith("required", StringComparison.OrdinalIgnoreCase);
@@ -368,6 +406,24 @@ public sealed class PullRequestSource
         public string FailingUrl { get; init; } = "";
 
         public DateTimeOffset ChecksAt { get; init; } = DateTimeOffset.MinValue;
+
+        /// <summary>GitHub refused this pull request (403 or 404): not read again until it is updated.</summary>
+        public bool Skipped { get; init; }
+    }
+
+    /// <summary>Per permission, the reads that worked and the refusals for lack of it, in one refresh.</summary>
+    private sealed class Tally
+    {
+        private readonly Dictionary<string, int> _read = new();
+        private readonly Dictionary<string, AccessProblem> _refused = new();
+
+        public void Read(string permission) => _read[permission] = _read.GetValueOrDefault(permission) + 1;
+
+        public void Refused(string permission, AccessProblem problem) => _refused.TryAdd(permission, problem);
+
+        /// <summary>The hint when every read that needs one permission was refused for lack of it. Null otherwise.</summary>
+        public AccessProblem? EveryReadRefused() =>
+            _refused.FirstOrDefault(r => _read.GetValueOrDefault(r.Key) == 0).Value;
     }
 
     /// <summary>Counts requests in one refresh.</summary>

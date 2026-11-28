@@ -458,8 +458,11 @@ RunnerTray follows GitHub's [REST API best practices](https://docs.github.com/en
 - **My pull requests** has its own timer: at most one read every 2 minutes and at most 25 requests
   per read (2 searches, then the head commit and checks of your pull requests). The checks of a
   commit are read again only when the head commit changed, while checks run, or after 10 minutes.
+  The searches have their own GitHub limit (30 a minute). When it is reached, only the searches
+  wait; runs still refresh. A pull request that GitHub refuses (for example because of an IP allow
+  list) is skipped until it changes.
 
-**Diagnostics** (right-click the icon) shows the rate limit left, the number of requests and
+**Diagnostics** (right-click the icon) shows the rate limit left (and the search limit), the number of requests and
 cache hits, and recent errors. **Copy** puts the report on the clipboard for a bug report; it
 contains no tokens.
 

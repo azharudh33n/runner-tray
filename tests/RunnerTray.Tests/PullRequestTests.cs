@@ -328,7 +328,7 @@ public class PullRequestTests
     }
 
     [Fact]
-    public async Task Not_found_that_names_a_permission_gives_the_hint()
+    public async Task Not_found_on_one_pull_request_skips_it_even_when_github_names_a_permission()
     {
         var gh = new Script();
         gh.Mine(Item("acme/web", 12, "Add login", 5));
@@ -339,7 +339,74 @@ public class PullRequestTests
         var source = gh.Source();
         var result = await source.FetchAsync(CancellationToken.None);
 
-        Assert.Contains("\"Pull requests: read\"", result.PermissionProblem!.Message, StringComparison.Ordinal);
+        Assert.Null(result.PermissionProblem);
+        Assert.False(source.Stopped);
+    }
+
+    private const string IpAllowList =
+        "Although you appear to have the correct authorization credentials, the `acme` organization has an IP allow list enabled.";
+
+    [Fact]
+    public async Task A_403_on_one_pull_request_skips_it_and_the_others_keep_their_checks()
+    {
+        var gh = new Script();
+        gh.Mine(Item("acme/web", 12, "Add login", 5), Item("other/app", 13, "Fix logout", 6), Item("third/api", 14, "Add cache", 7));
+        gh.Review();
+        gh.Answers["/repos/acme/web/pulls/12"] = () => FakeHandler.Status(HttpStatusCode.Forbidden, IpAllowList);
+        gh.Head("other/app", 13, "bbb");
+        gh.ChecksOf("other/app", "bbb", Checks(Check("build", "completed", "success")));
+        gh.Head("third/api", 14, "ccc");
+        gh.Answers["/repos/third/api/commits/ccc/check-runs?per_page=50"] = () => FakeHandler.Status(HttpStatusCode.Forbidden,
+            "The `third` organization forbids access via a fine-grained personal access tokens if the token's lifetime is greater than 366 days.");
+        var source = gh.Source();
+
+        var result = await source.FetchAsync(CancellationToken.None);
+
+        Assert.Null(result.PermissionProblem);
+        Assert.False(source.Stopped);
+        Assert.False(result.PullRequests.Single(p => p.Number == 12).ChecksKnown);
+        Assert.False(result.PullRequests.Single(p => p.Number == 14).ChecksKnown);
+        Assert.Equal(ChecksState.Passing, result.PullRequests.Single(p => p.Number == 13).Checks);
+
+        // The refused pull requests are not asked again until they change.
+        var before = gh.Paths.Count;
+        gh.Clock.Now += PullRequestSource.MinInterval;
+        await source.FetchAsync(CancellationToken.None);
+        var again = gh.Paths.Skip(before).ToList();
+        Assert.DoesNotContain("/repos/acme/web/pulls/12", again);
+        Assert.DoesNotContain(again, p => p.StartsWith("/repos/third/api/", StringComparison.Ordinal));
+        Assert.False(source.Stopped);
+    }
+
+    [Fact]
+    public async Task A_missing_permission_on_one_organization_skips_only_its_pull_requests()
+    {
+        var gh = new Script();
+        gh.Mine(Item("acme/web", 12, "Add login", 5), Item("other/app", 13, "Fix logout", 6));
+        gh.Review();
+        gh.Answers["/repos/acme/web/pulls/12"] = () => FakeHandler.Status(HttpStatusCode.Forbidden, "Resource not accessible by integration",
+            new Dictionary<string, string> { ["X-Accepted-GitHub-Permissions"] = "pull_requests=read" });
+        gh.Head("other/app", 13, "bbb");
+        gh.ChecksOf("other/app", "bbb", Checks(Check("build", "completed", "success")));
+        var source = gh.Source();
+
+        var result = await source.FetchAsync(CancellationToken.None);
+
+        Assert.Null(result.PermissionProblem); // another organization's installation has the permission
+        Assert.False(source.Stopped);
+        Assert.Equal(ChecksState.Passing, result.PullRequests.Single(p => p.Number == 13).Checks);
+    }
+
+    [Fact]
+    public async Task A_403_on_a_search_stops_polling_with_the_hint()
+    {
+        var gh = new Script();
+        gh.Answers[MinePath] = () => FakeHandler.Status(HttpStatusCode.Forbidden, "Resource not accessible by integration");
+        var source = gh.Source();
+
+        var result = await source.FetchAsync(CancellationToken.None);
+
+        Assert.NotNull(result.PermissionProblem);
         Assert.True(source.Stopped);
     }
 
