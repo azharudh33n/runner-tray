@@ -14,7 +14,7 @@ public sealed class DemoSource : IDataSource
         {
             Run(1, "storefront-web", "CI", "main", "push", "priya-k", RunState.Running, 3, "Add saved carts to checkout"),
             Run(2, "payments-api", "Integration tests", "feat/refund-webhooks", "pull_request", "m-santos", RunState.Running, 1, "Send refund events to merchant webhooks"),
-            Run(3, "search-service", "Build image", "main", "push", "jlee", RunState.Queued, 0, "Bump base image to Debian 13"),
+            Run(3, "search-service", "Build image", "main", "push", "jlee", RunState.Queued, 14, "Bump base image to Debian 13"), // waits for a runner: shows runner health
             Run(4, "atlas-mobile", "Android release", "release/3.2", "push", "jlee", RunState.Failure, 12, "Release 3.2.0"),
             Run(5, "storefront-web", "Preview deploy", "feat/checkout-v2", "pull_request", "priya-k", RunState.Success, 26, "Checkout v2: new address form"),
             Run(6, "infra-terraform", "Plan", "main", "push", "release-bot", RunState.Success, 41, "Raise the build cache bucket size"),
@@ -31,7 +31,7 @@ public sealed class DemoSource : IDataSource
             new("build-03", true, false, new[] { "linux-large", "docker" }),
             new("build-04", true, false, new[] { "linux-large", "docker" }),
             new("gpu-01", true, false, new[] { "gpu", "cuda-12" }),
-            new("mac-mini-01", false, false, new[] { "xcode-16" }),
+            new("mac-mini-01", false, false, new[] { "xcode-16" }), // offline: shows runner health
         };
 
         // Older runs that are not listed but teach the estimates and "who broke it".
@@ -85,7 +85,7 @@ public sealed class DemoSource : IDataSource
                 Job(2, "Test (Node 22)", RunState.Running),
                 Job(3, "Deploy preview", RunState.Queued),
             },
-            RunState.Queued => new[] { Job(1, "Build image", RunState.Queued) },
+            RunState.Queued => new[] { Job(1, "Build image", RunState.Queued) with { Labels = new[] { "self-hosted", "linux", "arm64", "linux-arm64" } } },
             RunState.Cancelled => new[] { Job(1, "Analyze (javascript)", RunState.Cancelled) },
             _ => new[] { Job(1, "Build", RunState.Success), Job(2, "Test", RunState.Success) },
         };
@@ -110,6 +110,7 @@ public sealed class DemoSource : IDataSource
             $"https://github.com/northwind-labs/{repo}/actions/runs/{id}")
         {
             Message = message,
+            Status = state switch { RunState.Queued => "queued", RunState.Running => "in_progress", _ => "completed" },
         };
     }
 }

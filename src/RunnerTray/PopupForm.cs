@@ -59,6 +59,9 @@ internal sealed class PopupForm : Form
     /// <summary>Hide when the popup loses focus (off for screenshots).</summary>
     public bool AutoHide { get; set; } = true;
 
+    /// <summary>Runs that wait longer than this for a runner are counted in the runner summary. 0: not counted.</summary>
+    public int RunnerWaitingMinutes { get; set; } = 10;
+
     public PopupForm()
     {
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -434,6 +437,10 @@ internal sealed class PopupForm : Form
             if (s.Runners.Count > 0)
             {
                 AddSection($"SELF-HOSTED RUNNERS   {s.Runners.Count(r => r.Busy)} busy · {s.Runners.Count(r => r.Online)} online");
+                var runnerSummary = new RunnerSummaryControl();
+                runnerSummary.SetRunners(RunnerHealth.Summarize(s.Runners), RunnerWaitingMinutes > 0
+                    ? RunnerHealth.WaitingTooLong(s.Runs, RunnerWaitingMinutes, DateTimeOffset.Now) : Array.Empty<RunInfo>(), RunnerWaitingMinutes);
+                _list.Controls.Add(runnerSummary);
                 foreach (var r in s.Runners)
                 {
                     var words = !r.Online ? "offline" : r.Busy ? "busy" : "idle";

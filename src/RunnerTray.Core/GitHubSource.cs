@@ -11,7 +11,8 @@ public sealed class GitHubSource : IDataSource
     /// <summary>Most repositories checked per refresh (the ones with the newest pushes).</summary>
     public const int MaxRepos = 40;
 
-    private static readonly string[] DefaultLabels = { "self-hosted", "linux", "x64", "arm64", "windows", "macos" };
+    /// <summary>Labels GitHub gives every self-hosted runner. Not shown, so the custom labels stand out.</summary>
+    internal static readonly string[] DefaultLabels = { "self-hosted", "linux", "x64", "arm64", "windows", "macos" };
     private static readonly TimeSpan RepoListAge = TimeSpan.FromMinutes(10);
 
     private readonly ApiClient _api;
@@ -200,7 +201,12 @@ public sealed class GitHubSource : IDataSource
                 ToState(Str(j, "status"), conclusion),
                 conclusion == "skipped",
                 FailedStep(j),
-                Str(j, "html_url"));
+                Str(j, "html_url"))
+            {
+                Labels = j.TryGetProperty("labels", out var labels) && labels.ValueKind == JsonValueKind.Array
+                    ? labels.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.String).Select(l => l.GetString()!).ToList()
+                    : Array.Empty<string>(),
+            };
         })
         .ToList();
 
@@ -403,6 +409,7 @@ public sealed class GitHubSource : IDataSource
     {
         Message = RunLogic.Headline(RunMessage(r)),
         Started = r.TryGetProperty("run_started_at", out var s) && s.ValueKind == JsonValueKind.String ? s.GetDateTimeOffset() : null,
+        Status = Str(r, "status"),
     };
 
     /// <summary>
