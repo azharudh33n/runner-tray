@@ -471,6 +471,7 @@ public sealed class GitHubSource : IDataSource
         Message = RunLogic.Headline(RunMessage(r)),
         Started = r.TryGetProperty("run_started_at", out var s) && s.ValueKind == JsonValueKind.String ? s.GetDateTimeOffset() : null,
         Status = Str(r, "status"),
+        Number = r.TryGetProperty("run_number", out var n) && n.ValueKind == JsonValueKind.Number ? n.GetInt64() : 0,
     };
 
     /// <summary>

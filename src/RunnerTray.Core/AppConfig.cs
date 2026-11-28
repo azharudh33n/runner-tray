@@ -108,6 +108,22 @@ public sealed class AppConfig
     /// <summary>Update channel: "stable", or "beta" to also get GitHub pre-releases (installed version only).</summary>
     public string UpdateChannel { get; set; } = UpdateChannels.Stable;
 
+    /// <summary>Serve the status as a CCTray feed on http://127.0.0.1:FeedPort/cctray.xml (this PC only).</summary>
+    public bool ShareCcTrayFeed { get; set; }
+
+    /// <summary>Port of the CCTray feed on 127.0.0.1.</summary>
+    public int FeedPort { get; set; } = DefaultFeedPort;
+
+    /// <summary>The display for the team screen, as Windows names it (for example DISPLAY2). Empty: the main display.</summary>
+    public string TeamScreenMonitor { get; set; } = "";
+
+    public const int DefaultFeedPort = 8452;
+
+    /// <summary>Lowest feed port. Lower ports are often used by Windows services.</summary>
+    public const int MinFeedPort = 1024;
+
+    public const int MaxFeedPort = 65535;
+
     /// <summary>Longest limit for runner alerts: one day.</summary>
     public const int MaxAlertMinutes = 1440;
 
@@ -243,6 +259,8 @@ public sealed class AppConfig
         UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
         Theme = ThemeModes.Normalize(Theme);
         GroupRunsBy = RunGroupings.Normalize(GroupRunsBy);
+        FeedPort = Math.Clamp(FeedPort, MinFeedPort, MaxFeedPort);
+        TeamScreenMonitor = (TeamScreenMonitor ?? "").Trim();
 
         // A shortcut that cannot be read is kept as written, so the app can say which text is wrong.
         Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? ""

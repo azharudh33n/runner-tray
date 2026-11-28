@@ -44,7 +44,8 @@ public sealed class UiTests : IDisposable
             var desktop = _automation.GetDesktop();
             var found = desktop.FindAllChildren(cf => cf.ByProcessId(_process.Id))
                 .Select(e => e.AsWindow())
-                .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false);
+                .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false
+                    && w.ClassName != "SysShadow"); // the shadow of the tray menu is a window of its own
             if (found is not null)
             {
                 Thread.Sleep(800); // let the first layout finish
@@ -598,6 +599,7 @@ public sealed class UiTests : IDisposable
     [InlineData("diagnostics", "Diagnostics - RunnerTray")]
     [InlineData("uninstall", "Uninstall RunnerTray")]
     [InlineData("welcome", "Welcome to RunnerTray")]
+    [InlineData("team-screen", "Team screen - RunnerTray")]
     public void Window_has_no_accessibility_errors(string window, string title)
     {
         Start(window, title);
@@ -622,6 +624,78 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Export settings…", ControlType.Button));
         Assert.NotNull(Find(settings, "Import settings…", ControlType.Button));
         Assert.NotNull(Find(settings, "Include Docker settings when exporting", ControlType.CheckBox));
+    }
+
+    [Fact]
+    public void Settings_general_tab_offers_the_team_screen_and_the_cctray_feed()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "General");
+        Assert.NotNull(Find(settings, "Team screen monitor", ControlType.ComboBox));
+        var share = Find(settings, "Share status as a CCTray feed on this PC", ControlType.CheckBox);
+        Assert.NotNull(share);
+        Assert.Equal(ToggleState.Off, share.Patterns.Toggle.Pattern.ToggleState.Value); // off by default
+        var port = Find(settings, "Port", ControlType.Spinner) ?? Find(settings, "Port", ControlType.Edit);
+        Assert.NotNull(port);
+        Assert.False(port.IsEnabled);
+        var link = settings.FindFirstDescendant(cf => cf.ByName("Copy feed address http://127.0.0.1:8452/cctray.xml"));
+        Assert.NotNull(link);
+
+        share.AsCheckBox().Toggle();
+        FlaUI.Core.Tools.Retry.WhileFalse(() => port.IsEnabled, TimeSpan.FromSeconds(3));
+        Assert.True(port.IsEnabled);
+    }
+
+    [Fact]
+    public void Team_screen_shows_failing_tiles_first_with_status_in_words()
+    {
+        var team = Start("team-screen", "Team screen - RunnerTray");
+
+        var summary = team.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text).And(cf.ByName("Team screen summary", FlaUI.Core.Definitions.PropertyConditionFlags.MatchSubstring)));
+        Assert.NotNull(summary);
+        _output.WriteLine(summary.Name);
+        Assert.Contains("failing", summary.Name, StringComparison.Ordinal);
+        Assert.Contains("Runners:", summary.Name, StringComparison.Ordinal);
+
+        var tiles = team.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+            .Where(b => b.Name.Contains(", branch ", StringComparison.Ordinal))
+            .OrderBy(b => b.BoundingRectangle.Top).ThenBy(b => b.BoundingRectangle.Left)
+            .ToList();
+        foreach (var tile in tiles) _output.WriteLine(tile.Name);
+        Assert.NotEmpty(tiles);
+        Assert.StartsWith("Failed.", tiles[0].Name, StringComparison.Ordinal);
+        Assert.All(tiles, t => Assert.Matches(@"^(Failed|Running|Queued|Waiting|Passed|Cancelled|Finished)\. ", t.Name));
+        Assert.Contains("Enter opens", tiles[0].Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
+
+        // F11 fills the display, Esc goes back to a window. Skipped when another window holds the focus.
+        team.Focus();
+        Thread.Sleep(300);
+        if (_automation.FocusedElement().Properties.ProcessId.ValueOrDefault == _process!.Id)
+        {
+            var windowed = team.BoundingRectangle;
+            Keyboard.Press(VirtualKeyShort.F11);
+            FlaUI.Core.Tools.Retry.WhileTrue(() => team.BoundingRectangle == windowed, TimeSpan.FromSeconds(3));
+            Assert.NotEqual(windowed, team.BoundingRectangle);
+            Keyboard.Press(VirtualKeyShort.ESCAPE);
+            FlaUI.Core.Tools.Retry.WhileFalse(() => team.BoundingRectangle == windowed, TimeSpan.FromSeconds(3));
+            Assert.Equal(windowed, team.BoundingRectangle);
+        }
+        else
+        {
+            _output.WriteLine("Focus taken by another window; keyboard part skipped.");
+        }
+    }
+
+    [Fact]
+    public void Tray_menu_opens_the_team_screen_after_diagnostics()
+    {
+        var menu = Start("menu", "");
+
+        var names = menu.FindAllDescendants(cf => cf.ByControlType(ControlType.MenuItem)).Select(i => i.Name).ToList();
+        var diagnostics = names.FindIndex(n => n.StartsWith("Diagnostics", StringComparison.Ordinal));
+        Assert.True(diagnostics >= 0);
+        Assert.Equal("Team screen", names[diagnostics + 1]);
     }
 
     [Fact]

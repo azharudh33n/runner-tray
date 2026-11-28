@@ -117,6 +117,29 @@ public sealed class StartupEntryTests : IDisposable
         Assert.False(_entry.Repair(AppPath.ToUpperInvariant()));
     }
 
+    [Fact]
+    public void Repair_and_turning_on_keep_arguments_the_user_added()
+    {
+        using (var key = Registry.CurrentUser.CreateSubKey(RunPath))
+        {
+            key.SetValue(StartupEntry.DefaultValueName, @"""D:\old\RunnerTray.exe"" --team-screen");
+        }
+
+        Assert.True(_entry.Repair(AppPath));
+        Assert.Equal($"\"{AppPath}\" --team-screen", _entry.Command);
+        Assert.False(_entry.Repair(AppPath));
+        _entry.Set(true, AppPath);
+        Assert.Equal($"\"{AppPath}\" --team-screen", _entry.Command);
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(@"""C:\a b\RunnerTray.exe""", "")]
+    [InlineData(@"""C:\a b\RunnerTray.exe"" --team-screen", "--team-screen")]
+    [InlineData(@"C:\RunnerTray.exe --team-screen", "")]
+    public void Arguments_after_the_quoted_program(string? command, string expected) =>
+        Assert.Equal(expected, StartupEntry.Arguments(command));
+
     [Theory]
     [InlineData(null, false)]
     [InlineData(new byte[0], false)]

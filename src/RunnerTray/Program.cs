@@ -9,7 +9,8 @@ namespace RunnerTray;
 ///   --demo                      made-up data, no GitHub account needed
 ///   --screenshot DIR [--live]   render README images and exit
 ///   --selftest                  create every window once and exit (exit code 0 = ok)
-///   --test-ui [settings|signin|welcome] for UI tests: open a window at start and keep the panel open
+///   --test-ui [settings|signin|welcome|team-screen] for UI tests: open a window at start and keep the panel open
+///   --team-screen               open the team screen at start (full screen on the display chosen in Settings)
 /// </summary>
 internal static class Program
 {
@@ -55,13 +56,15 @@ internal static class Program
             TestUi: testUi >= 0 ? (testUi + 1 < args.Length && !args[testUi + 1].StartsWith("--", StringComparison.Ordinal) ? args[testUi + 1] : "panel") : null)
         {
             FirstRun = firstRun,
+            TeamScreen = args.Contains("--team-screen"),
         };
 
         using var mutex = new Mutex(true, SingleInstance.MutexName, out var firstInstance);
         if (!firstInstance && options.TestUi is null)
         {
             // The running copy opens its panel. A toast click reaches the running copy through Windows itself.
-            if (!Toasts.StartedByClick(args)) SingleInstance.SignalFirst();
+            if (options.TeamScreen) SingleInstance.SignalFirst(SingleInstance.TeamScreenEventName);
+            else if (!Toasts.StartedByClick(args)) SingleInstance.SignalFirst();
             return 0;
         }
 
@@ -76,6 +79,9 @@ internal sealed record StartOptions(bool Demo, string? TestUi)
 {
     /// <summary>True on the first start right after Setup.exe installed RunnerTray.</summary>
     public bool FirstRun { get; init; }
+
+    /// <summary>True with --team-screen: open the team screen at start, for a PC that drives a team monitor.</summary>
+    public bool TeamScreen { get; init; }
 }
 
 internal static class AppVersion
@@ -99,17 +105,20 @@ internal static class Problems
     }
 }
 
-/// <summary>Starting RunnerTray again opens the panel of the running copy.</summary>
+/// <summary>Starting RunnerTray again opens the panel of the running copy, or its team screen with --team-screen.</summary>
 internal static class SingleInstance
 {
     public const string MutexName = "RunnerTray.SingleInstance";
     private const string EventName = "RunnerTray.ShowPanel";
 
-    public static void SignalFirst()
+    /// <summary>The signal that opens the team screen of the running copy.</summary>
+    public const string TeamScreenEventName = "RunnerTray.ShowTeamScreen";
+
+    public static void SignalFirst(string eventName = EventName)
     {
         try
         {
-            using var signal = EventWaitHandle.OpenExisting(EventName);
+            using var signal = EventWaitHandle.OpenExisting(eventName);
             signal.Set();
         }
         catch (WaitHandleCannotBeOpenedException)
@@ -119,9 +128,9 @@ internal static class SingleInstance
     }
 
     /// <summary>Calls <paramref name="onSignal"/> on the thread pool each time another copy starts.</summary>
-    public static IDisposable Listen(Action onSignal)
+    public static IDisposable Listen(Action onSignal, string eventName = EventName)
     {
-        var signal = new EventWaitHandle(false, EventResetMode.AutoReset, EventName);
+        var signal = new EventWaitHandle(false, EventResetMode.AutoReset, eventName);
         var registration = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => onSignal(), null, Timeout.Infinite, executeOnlyOnce: false);
         return new Listener(signal, registration);
     }
