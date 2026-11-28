@@ -45,6 +45,7 @@ public sealed class UiTests : IDisposable
         {
             var desktop = _automation.GetDesktop();
             var found = desktop.FindAllChildren(cf => cf.ByProcessId(_process.Id))
+                .Where(e => e.ClassName != "SysShadow") // the drop shadow of a menu: a window with no name and no content
                 .Select(e => e.AsWindow())
                 .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false);
             if (found is not null)
