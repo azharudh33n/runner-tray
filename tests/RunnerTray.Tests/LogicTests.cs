@@ -192,6 +192,22 @@ public class LocalDockerTests
     }
 
     [Fact]
+    public async Task Reads_the_container_id_so_a_new_container_with_the_same_name_is_told_apart()
+    {
+        var reader = new LocalDockerReader((args, t, ct) => Task.FromResult(args[0] switch
+        {
+            "ps" => (0, "ci-job-1\tf00d\n"),
+            _ => (0, "Listening for Jobs\n"),
+        }));
+
+        var jobs = await reader.GetJobsAsync(new AppConfig { DockerJobLabel = "ci" }, default);
+
+        var job = Assert.Single(jobs);
+        Assert.Equal("ci-job-1", job.Container);
+        Assert.Equal("f00d", job.Id);
+    }
+
+    [Fact]
     public async Task Docker_error_marks_the_containers_unknown()
     {
         var reader = new LocalDockerReader((a, t, c) => throw new InvalidOperationException("docker broke"));

@@ -206,34 +206,170 @@ public class RunnerHealthTests
         Assert.All(alerts, Assert.Empty);
     }
 
-    [Fact]
-    public void Container_that_stops_during_a_job_alerts_once()
+    /// <summary>Runs the steps as TrayApp does: evaluate, take the stopped containers that are due, check them on GitHub.</summary>
+    private sealed class ContainerSim
     {
-        IReadOnlyList<LocalJob> busy = new[] { new LocalJob("build-01", "api", "Build", T.AddMinutes(-2)), new LocalJob("build-02", null, null, null) };
-        IReadOnlyList<LocalJob> gone = Array.Empty<LocalJob>();
+        public RunnerHealthMemory Memory { get; private set; } = RunnerHealthMemory.Empty;
 
-        var alerts = Steps(Config(), At(0, S(), busy), At(1, S(), gone), At(2, S(), gone));
+        public AppConfig Config { get; init; } = new();
 
-        var alert = Assert.Single(alerts[1]); // build-02 was idle: no alert for it
-        Assert.Equal(RunnerAlertKind.ContainerStopped, alert.Kind);
-        Assert.Equal("build-01 on this PC stopped while running api: Build.", RunnerHealth.Line(alert));
-        Assert.Empty(alerts[2]);
+        public int Reads { get; private set; }
+
+        /// <summary>The jobs GitHub returns for a run now.</summary>
+        public JobInfo[] Jobs { get; set; } = Array.Empty<JobInfo>();
+
+        public async Task<List<RunnerAlert>> StepAsync(int minute, IReadOnlyList<LocalJob>? local, params RunInfo[] runs)
+        {
+            var now = T.AddMinutes(minute);
+            var result = RunnerHealth.Evaluate(Memory, S(runs: runs), local, Config, now, false);
+            var (memory, due) = RunnerHealth.TakeStopped(result.Memory, now);
+            Memory = memory;
+            var alerts = result.Alerts.ToList();
+            alerts.AddRange(await RunnerHealth.ResolveStoppedAsync(due, runs, _ =>
+            {
+                Reads++;
+                return Task.FromResult(new JobsResult(Jobs, null));
+            }, now));
+            return alerts;
+        }
+    }
+
+    private static readonly LocalJob Busy = new("ci-job-1", "api", "Build", T.AddMinutes(-2)) { Id = "aaa" };
+
+    /// <summary>The same container name, a new container (ephemeral runner), waiting for a job.</summary>
+    private static readonly LocalJob Replaced = new("ci-job-1", null, null, null) { Id = "bbb" };
+
+    private static RunInfo Run(RunState state, int updated = 0) =>
+        new(5, "api", "CI", "main", "push", "jlee", state, T.AddMinutes(-3), T.AddMinutes(updated), "https://github.com/acme/api/actions/runs/5");
+
+    private static JobInfo Job(RunState state, string failedStep = "", string name = "Build") => new(51, name, state, false, failedStep, "u");
+
+    [Fact]
+    public async Task Ephemeral_container_that_exits_after_its_job_finished_does_not_alert()
+    {
+        // Single-job run: the run's state is enough, no request.
+        var sim = new ContainerSim();
+        Assert.Empty(await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running)));
+        Assert.Empty(await sim.StepAsync(1, new[] { Replaced }, Run(RunState.Success, 1)));
+        Assert.Empty(await sim.StepAsync(2, new[] { Replaced }, Run(RunState.Success, 1)));
+        Assert.Empty(await sim.StepAsync(3, Array.Empty<LocalJob>(), Run(RunState.Success, 1)));
+        Assert.Equal(0, sim.Reads);
+        Assert.Empty(sim.Memory.Stopped);
+
+        // Run with more jobs, still running: one jobs request says the container's job passed.
+        var multi = new ContainerSim { Jobs = new[] { Job(RunState.Success), Job(RunState.Running, name: "Deploy") } };
+        await multi.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        await multi.StepAsync(1, Array.Empty<LocalJob>(), Run(RunState.Running));
+        Assert.Empty(await multi.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
+        Assert.Equal(1, multi.Reads);
+
+        // A job that failed at a step is a normal end too.
+        var failed = new ContainerSim { Jobs = new[] { Job(RunState.Failure, "Run tests") } };
+        await failed.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        await failed.StepAsync(1, new[] { Replaced }, Run(RunState.Failure, 1));
+        Assert.Empty(await failed.StepAsync(2, new[] { Replaced }, Run(RunState.Failure, 1)));
     }
 
     [Fact]
-    public void Container_that_finishes_its_job_or_cannot_be_read_does_not_alert()
+    public async Task Container_that_exits_while_its_job_runs_alerts_once()
     {
-        IReadOnlyList<LocalJob> busy = new[] { new LocalJob("build-01", "api", "Build", T) };
-        IReadOnlyList<LocalJob> idle = new[] { new LocalJob("build-01", null, null, null) };
+        var sim = new ContainerSim { Jobs = new[] { Job(RunState.Running) } };
 
-        Assert.All(Steps(Config(), At(0, S(), busy), At(1, S(), idle)), Assert.Empty);
+        Assert.Empty(await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running)));
+        Assert.Empty(await sim.StepAsync(1, Array.Empty<LocalJob>(), Run(RunState.Running))); // not checked before StopGrace
+        Assert.Equal(0, sim.Reads);
+        var alert = Assert.Single(await sim.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
+        Assert.Equal(RunnerAlertKind.ContainerStopped, alert.Kind);
+        Assert.Equal("ci-job-1 on this PC stopped before its job finished: api: Build.", RunnerHealth.Line(alert));
+        Assert.Equal("https://github.com/acme/api/actions/runs/5", RunnerHealth.Message(new[] { alert }, S())!.Url);
 
-        // Unknown (Docker not reachable), then gone: still told, because it was busy when last seen.
-        var unknown = Steps(Config(), At(0, S(), busy), At(1, S(), null), At(2, S(), Array.Empty<LocalJob>()));
-        Assert.Empty(unknown[1]);
-        Assert.Single(unknown[2]);
+        // GitHub later fails the job (runner lost): no second alert, no more requests.
+        sim.Jobs = new[] { Job(RunState.Failure) };
+        Assert.Empty(await sim.StepAsync(3, Array.Empty<LocalJob>(), Run(RunState.Failure, 3)));
+        Assert.Empty(await sim.StepAsync(15, Array.Empty<LocalJob>(), Run(RunState.Failure, 3)));
+        Assert.Equal(1, sim.Reads);
+    }
 
-        Assert.All(Steps(Config(c => c.AlertContainerStopped = false), At(0, S(), busy), At(1, S(), Array.Empty<LocalJob>())), Assert.Empty);
+    [Fact]
+    public async Task Container_whose_job_ends_as_failed_without_a_failed_step_alerts_once()
+    {
+        // Replaced by a new container with the same name, and GitHub already failed the job: the runner was lost.
+        var sim = new ContainerSim { Jobs = new[] { Job(RunState.Failure) } };
+
+        await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        Assert.Empty(await sim.StepAsync(1, new[] { Replaced }, Run(RunState.Running)));
+        Assert.Single(await sim.StepAsync(2, new[] { Replaced }, Run(RunState.Failure, 2)));
+        Assert.Empty(await sim.StepAsync(3, new[] { Replaced }, Run(RunState.Failure, 2)));
+        Assert.Equal(1, sim.Reads);
+    }
+
+    [Fact]
+    public async Task Container_whose_job_cannot_be_matched_stays_silent()
+    {
+        // No run of the repository.
+        var noRun = new ContainerSim { Jobs = new[] { Job(RunState.Running) } };
+        await noRun.StepAsync(0, new[] { Busy });
+        await noRun.StepAsync(1, Array.Empty<LocalJob>());
+        Assert.Empty(await noRun.StepAsync(2, Array.Empty<LocalJob>()));
+        Assert.Equal(0, noRun.Reads);
+
+        // The run has no job with that name.
+        var noJob = new ContainerSim { Jobs = new[] { Job(RunState.Running, name: "Lint") } };
+        await noJob.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        await noJob.StepAsync(1, Array.Empty<LocalJob>(), Run(RunState.Running));
+        Assert.Empty(await noJob.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
+        Assert.Equal(1, noJob.Reads);
+    }
+
+    [Fact]
+    public async Task Container_that_stays_and_goes_idle_is_not_stopped()
+    {
+        var sim = new ContainerSim { Jobs = new[] { Job(RunState.Running) } };
+        var idle = new LocalJob("ci-job-1", null, null, null) { Id = "aaa" }; // the same container: a long-lived runner
+
+        await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        await sim.StepAsync(1, new[] { idle }, Run(RunState.Running));
+        Assert.Empty(await sim.StepAsync(5, new[] { idle }, Run(RunState.Running)));
+        Assert.Empty(sim.Memory.Stopped);
+        Assert.Equal(0, sim.Reads);
+    }
+
+    [Fact]
+    public async Task Container_check_waits_while_docker_cannot_be_read_and_can_be_turned_off()
+    {
+        var sim = new ContainerSim { Jobs = new[] { Job(RunState.Running) } };
+        await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        Assert.Empty(await sim.StepAsync(1, null, Run(RunState.Running))); // unknown: not stopped
+        Assert.Empty(await sim.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
+        Assert.Single(await sim.StepAsync(3, Array.Empty<LocalJob>(), Run(RunState.Running)));
+
+        var off = new ContainerSim { Config = Config(c => c.AlertContainerStopped = false), Jobs = new[] { Job(RunState.Running) } };
+        await off.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        await off.StepAsync(1, Array.Empty<LocalJob>(), Run(RunState.Running));
+        Assert.Empty(await off.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
+        Assert.Equal(0, off.Reads);
+    }
+
+    [Fact]
+    public void Container_job_is_matched_to_the_run_that_was_active_when_it_started()
+    {
+        var job = new LocalJob("c", "api", "Build", T);
+        var old = new RunInfo(1, "api", "CI", "main", "push", "x", RunState.Success, T.AddMinutes(-30), T.AddMinutes(-20), "u1");
+        var current = new RunInfo(2, "api", "CI", "main", "push", "x", RunState.Running, T.AddMinutes(-1), T, "u2");
+        var later = new RunInfo(3, "api", "CI", "main", "push", "x", RunState.Queued, T.AddMinutes(10), T.AddMinutes(10), "u3");
+        var other = new RunInfo(4, "web", "CI", "main", "push", "x", RunState.Running, T.AddMinutes(-1), T, "u4");
+
+        Assert.Equal(2, RunnerHealth.MatchRun(job, new[] { old, current, later, other })!.Id);
+        Assert.Null(RunnerHealth.MatchRun(job, new[] { old, later, other }));
+        Assert.Null(RunnerHealth.MatchRun(new LocalJob("c", null, "Build", T), new[] { current }));
+    }
+
+    [Fact]
+    public void Queued_run_says_how_long_it_has_waited()
+    {
+        Assert.Equal("waiting 14 min", RunnerHealth.WaitingText(Queued(1, 14), T));
+        Assert.Equal("waiting 2 h 5 min", RunnerHealth.WaitingText(Queued(1, 125), T));
+        Assert.Equal("", RunnerHealth.WaitingText(Run(RunState.Running), T));
     }
 
     [Fact]

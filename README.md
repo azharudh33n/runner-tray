@@ -203,7 +203,7 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Runner work folder | `/actions-runner/_work` | Work folder inside those containers. |
 | Alert when a runner is offline for more than | on, 5 minutes | A self-hosted runner that was online is offline for longer than this. See [Runner health](#runner-health). |
 | Alert when a job waits for a runner more than | on, 10 minutes | A queued run waits for a runner for longer than this. |
-| Alert when a runner container on this PC stops | on | A runner container stops while it runs a job. Needs the Docker label. |
+| Alert when a runner container on this PC stops | on | A runner container stops before its job finished on GitHub. Needs the Docker label. |
 | Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
 | Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
@@ -221,8 +221,9 @@ and how many runs wait too long for a runner. A notification comes when:
   is back online;
 - a run waits for a runner for more than 10 minutes. RunnerTray then reads the run's jobs once
   (one request) to name the labels it waits for. Runs that wait for an approval are not counted;
-- a runner container on this PC stops while it runs a job. If your containers stop after each job
-  (ephemeral runners), turn this alert off.
+- a runner container on this PC stops before its job finished. A minute after the container stops,
+  RunnerTray checks the job on GitHub (at most one request). A job that passed, failed at a step
+  or was cancelled gives no alert, so ephemeral runners that exit after each job stay quiet.
 
 Each problem gives one notification, never at start-up. The pause and quiet rules of other
 notifications apply. Change the limits on the **Runners** tab of **Settings**.

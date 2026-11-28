@@ -9,7 +9,7 @@ public enum RunnerAlertKind { Offline, BackOnline, JobWaiting, ContainerStopped 
 /// </summary>
 public sealed record RunnerAlert(RunnerAlertKind Kind, string Name, TimeSpan For)
 {
-    /// <summary>The waiting run, for <see cref="RunnerAlertKind.JobWaiting"/>.</summary>
+    /// <summary>The waiting run, or the run of a stopped container's job.</summary>
     public RunInfo? Run { get; init; }
 
     /// <summary>The job a stopped container was running, for <see cref="RunnerAlertKind.ContainerStopped"/>.</summary>
@@ -46,32 +46,63 @@ public sealed record RunnerGroup(string Label, int Busy, int Idle, int Offline)
 /// <param name="Shown">The offline alert was shown (not paused or quiet), so "back online" is shown too.</param>
 public sealed record RunnerTrack(bool WasOnline, DateTimeOffset? OfflineSince, bool Alerted, bool Shown);
 
+/// <summary>A runner container on this PC that stopped (or was replaced) while it ran a job. Checked on GitHub before any alert.</summary>
+public sealed record StoppedContainer(LocalJob Job, DateTimeOffset StoppedAt);
+
+/// <summary>What GitHub says about the job of a stopped container.</summary>
+public enum StopVerdict
+{
+    /// <summary>The job finished (passed, failed at a step, or was cancelled): a normal exit, for example an ephemeral runner.</summary>
+    Finished,
+
+    /// <summary>The job is still queued or running, or failed with no failed step (runner lost): alert.</summary>
+    Stopped,
+
+    /// <summary>The run's state is not enough: read the run's jobs.</summary>
+    NeedJobs,
+
+    /// <summary>The job cannot be matched on GitHub: no alert.</summary>
+    Unknown,
+}
+
 /// <summary>What RunnerHealth remembers between refreshes. Start with <see cref="Empty"/>.</summary>
 public sealed record RunnerHealthMemory(
     IReadOnlyDictionary<string, RunnerTrack> Runners,
     IReadOnlySet<long> WaitingAlerted,
     IReadOnlyDictionary<string, LocalJob> BusyContainers,
+    IReadOnlyList<StoppedContainer> Stopped,
     bool Loaded)
 {
     public static readonly RunnerHealthMemory Empty = new(
         new Dictionary<string, RunnerTrack>(StringComparer.OrdinalIgnoreCase),
         new HashSet<long>(),
         new Dictionary<string, LocalJob>(StringComparer.OrdinalIgnoreCase),
+        Array.Empty<StoppedContainer>(),
         false);
 }
 
 /// <summary>The new memory and the alerts the user must see now.</summary>
-public sealed record RunnerHealthResult(RunnerHealthMemory Memory, IReadOnlyList<RunnerAlert> Alerts);
+public sealed record RunnerHealthResult(RunnerHealthMemory Memory, IReadOnlyList<RunnerAlert> Alerts)
+{
+    /// <summary>True while notifications are paused or Windows is quiet: nothing is shown.</summary>
+    public bool Silent { get; init; }
+}
 
 /// <summary>
 /// Runner health: a summary per label, and alerts for runners offline too long, runs waiting too long for a
-/// runner, and runner containers on this PC that stop during a job. Each alert comes once per incident and
-/// never on the first load. No UI and no GitHub requests.
+/// runner, and runner containers on this PC that stop before their job finished. Each alert comes once per
+/// incident and never on the first load. No UI; GitHub is read only through the jobs reader it is given.
 /// </summary>
 public static class RunnerHealth
 {
     /// <summary>Most alerts named in a combined balloon. The rest are counted.</summary>
     public const int MaxLines = 3;
+
+    /// <summary>
+    /// Time after a container stops before its job is checked on GitHub. A runner reports its job as finished
+    /// before it exits, so this leaves GitHub time to show the result.
+    /// </summary>
+    public static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(60);
 
     /// <summary>Label name for runners that have only GitHub's default labels.</summary>
     public const string DefaultGroup = "self-hosted";
@@ -140,29 +171,133 @@ public static class RunnerHealth
             }
         }
 
-        // 3. Runner containers on this PC that were running a job and are gone now.
+        // 3. Runner containers on this PC that ran a job and are gone, or were replaced by a new container with
+        // the same name. Each one is checked on GitHub later (see TakeStopped); a job that finished gives no alert.
         var busy = new Dictionary<string, LocalJob>(StringComparer.OrdinalIgnoreCase);
+        var stopped = previous.Stopped.ToList();
         if (local is null)
         {
             foreach (var (name, job) in previous.BusyContainers) busy[name] = job; // unknown now: keep what was known
         }
         else
         {
-            var present = local.Select(j => j.Container).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var (name, job) in previous.BusyContainers.Where(c => !present.Contains(c.Key)).OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase))
+            var present = new Dictionary<string, LocalJob>(StringComparer.OrdinalIgnoreCase);
+            foreach (var job in local) present[job.Container] = job;
+            foreach (var (name, job) in previous.BusyContainers.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase))
             {
-                if (previous.Loaded && config.AlertContainerStopped)
+                var alive = present.TryGetValue(name, out var current) && (job.Id.Length == 0 || current.Id.Length == 0 || job.Id == current.Id);
+                if (!alive && previous.Loaded && config.AlertContainerStopped)
                 {
-                    var ran = job.Started is { } started ? now - started : TimeSpan.Zero;
-                    alerts.Add(new RunnerAlert(RunnerAlertKind.ContainerStopped, name, ran) { Job = JobName(job) });
+                    stopped.Add(new StoppedContainer(job, now));
                 }
             }
 
             foreach (var job in local.Where(j => j.Busy)) busy[job.Container] = job;
         }
 
-        var memory = new RunnerHealthMemory(runners, waitingAlerted, busy, true);
-        return new RunnerHealthResult(memory, silent ? Array.Empty<RunnerAlert>() : alerts);
+        var memory = new RunnerHealthMemory(runners, waitingAlerted, busy, stopped, true);
+        return new RunnerHealthResult(memory, silent ? Array.Empty<RunnerAlert>() : alerts) { Silent = silent };
+    }
+
+    /// <summary>
+    /// Takes the stopped containers that are ready to be checked on GitHub (stopped at least
+    /// <see cref="StopGrace"/> ago), at most <see cref="MaxLines"/>. Each one is taken once.
+    /// </summary>
+    public static (RunnerHealthMemory Memory, IReadOnlyList<StoppedContainer> Due) TakeStopped(RunnerHealthMemory memory, DateTimeOffset now)
+    {
+        var due = memory.Stopped.Where(s => now - s.StoppedAt >= StopGrace).Take(MaxLines).ToList();
+        if (due.Count == 0)
+        {
+            return (memory, due);
+        }
+
+        return (memory with { Stopped = memory.Stopped.Except(due).ToList() }, due);
+    }
+
+    /// <summary>
+    /// The run a container's job belongs to: same repository, queued before the job started, and not finished
+    /// before it started. The newest such run. Null when the container did not say its repository or job.
+    /// </summary>
+    public static RunInfo? MatchRun(LocalJob job, IEnumerable<RunInfo> runs)
+    {
+        if (string.IsNullOrEmpty(job.Repo) || string.IsNullOrEmpty(job.Job))
+        {
+            return null;
+        }
+
+        var slack = TimeSpan.FromMinutes(2); // the runner log and GitHub's clock can differ a little
+        return runs
+            .Where(r => string.Equals(r.Repo, job.Repo, StringComparison.OrdinalIgnoreCase))
+            .Where(r => job.Started is not { } started
+                ? r.State is RunState.Queued or RunState.Running
+                : WaitingSince(r) <= started + slack
+                  && (r.State is RunState.Queued or RunState.Running || r.Updated >= started - slack))
+            .OrderByDescending(r => r.Created)
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Decides whether a stopped container is a problem. First call it without jobs: a run that passed or was
+    /// cancelled is enough to stay silent. For a run that is still active or failed, read its jobs once and call it again.
+    /// </summary>
+    public static StopVerdict Check(StoppedContainer stopped, RunInfo? run, JobsResult? jobs)
+    {
+        if (run is null)
+        {
+            return StopVerdict.Unknown;
+        }
+
+        if (jobs is null)
+        {
+            return run.State is RunState.Queued or RunState.Running or RunState.Failure ? StopVerdict.NeedJobs : StopVerdict.Finished;
+        }
+
+        var matches = jobs.Jobs.Where(j => string.Equals(j.Name, stopped.Job.Job, StringComparison.Ordinal)).ToList();
+        if (jobs.Error is not null || matches.Count != 1)
+        {
+            return StopVerdict.Unknown;
+        }
+
+        var job = matches[0];
+        return job.State switch
+        {
+            RunState.Queued or RunState.Running => StopVerdict.Stopped,
+            RunState.Failure when job.FailedStep.Length == 0 => StopVerdict.Stopped, // no step failed: the runner was lost
+            _ => StopVerdict.Finished,
+        };
+    }
+
+    /// <summary>
+    /// Checks stopped containers on GitHub and returns an alert for each one whose job did not finish.
+    /// Reads the jobs of at most one run per container, through <paramref name="readJobs"/>, and only when the
+    /// run's state is not enough. A job that cannot be matched gives no alert and a line in the log.
+    /// </summary>
+    public static async Task<List<RunnerAlert>> ResolveStoppedAsync(
+        IReadOnlyList<StoppedContainer> due, IReadOnlyList<RunInfo> runs, Func<RunInfo, Task<JobsResult>> readJobs, DateTimeOffset now)
+    {
+        var alerts = new List<RunnerAlert>();
+        foreach (var stopped in due)
+        {
+            var run = MatchRun(stopped.Job, runs);
+            var verdict = Check(stopped, run, null);
+            if (verdict == StopVerdict.NeedJobs)
+            {
+                verdict = Check(stopped, run, await readJobs(run!));
+            }
+
+            var name = stopped.Job.Container;
+            if (verdict == StopVerdict.Stopped)
+            {
+                var ran = stopped.Job.Started is { } started ? now - started : TimeSpan.Zero;
+                alerts.Add(new RunnerAlert(RunnerAlertKind.ContainerStopped, name, ran) { Job = JobName(stopped.Job), Run = run });
+            }
+            else if (verdict == StopVerdict.Unknown)
+            {
+                Log.Info($"Runner container {name} stopped, but its job ({JobName(stopped.Job)}) was not found on GitHub. No alert.");
+            }
+        }
+
+        return alerts;
     }
 
     /// <summary>
@@ -174,6 +309,18 @@ public static class RunnerHealth
 
     /// <summary>When the latest attempt of the run was queued.</summary>
     public static DateTimeOffset WaitingSince(RunInfo run) => run.Started ?? run.Created;
+
+    /// <summary>How long a queued run has waited, for example "waiting 14 min". Empty for a run that is not queued.</summary>
+    public static string WaitingText(RunInfo run, DateTimeOffset now)
+    {
+        if (run.State != RunState.Queued)
+        {
+            return "";
+        }
+
+        var minutes = Math.Max(0, (int)(now - WaitingSince(run)).TotalMinutes);
+        return minutes < 60 ? $"waiting {minutes} min" : $"waiting {minutes / 60} h {minutes % 60} min";
+    }
 
     /// <summary>Runs that wait for a runner for <paramref name="minutes"/> or longer, longest first.</summary>
     public static List<RunInfo> WaitingTooLong(IEnumerable<RunInfo> runs, int minutes, DateTimeOffset now) => runs
@@ -221,8 +368,7 @@ public static class RunnerHealth
         var runnersUrl = snapshot.OwnerIsOrg ? $"https://github.com/organizations/{snapshot.Owner}/settings/actions/runners" : null;
         string? Url(RunnerAlert a) => a.Kind switch
         {
-            RunnerAlertKind.JobWaiting => a.Run?.Url,
-            RunnerAlertKind.ContainerStopped => null,
+            RunnerAlertKind.JobWaiting or RunnerAlertKind.ContainerStopped => a.Run?.Url,
             _ => runnersUrl,
         };
 
@@ -263,9 +409,7 @@ public static class RunnerHealth
             RunnerAlertKind.Offline => $"{a.Name} has been offline for {Minutes(a.For)}.{labels}",
             RunnerAlertKind.BackOnline => $"{a.Name} is back online.",
             RunnerAlertKind.JobWaiting => $"{a.Name} · {a.Run?.Workflow} has waited {Minutes(a.For)} for a runner.{labels}",
-            _ => a.Job.Length > 0
-                ? $"{a.Name} on this PC stopped while running {a.Job}."
-                : $"{a.Name} on this PC stopped while running a job.",
+            _ => $"{a.Name} on this PC stopped before its job finished: {a.Job}.",
         };
     }
 
@@ -281,5 +425,5 @@ public static class RunnerHealth
         return minutes == 0 ? h : $"{h} {m}";
     }
 
-    private static string JobName(LocalJob job) => job.Repo is { Length: > 0 } repo ? $"{repo}: {job.Job}" : job.Job ?? "";
+    private static string JobName(LocalJob job) => job.Repo is { Length: > 0 } repo ? $"{repo}: {job.Job}" : job.Job ?? "a job";
 }
