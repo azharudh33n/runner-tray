@@ -49,6 +49,7 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp(StartOptions options)
     {
         _options = options;
+        var portableFirstStart = !options.Demo && !Uninstall.Installed && !File.Exists(AppConfig.FilePath); // Load creates the file
         _config = options.Demo ? new AppConfig() : AppConfig.Load();
 
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
@@ -114,7 +115,7 @@ internal sealed class TrayApp : ApplicationContext
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
         if (!options.Demo) _ = ShowWhatsNewAsync();
-        if (options.FirstRun) _ = ShowWelcomeAsync();
+        if (options.FirstRun || portableFirstStart) _ = ShowWelcomeAsync();
 
         switch (options.TestUi)
         {
@@ -122,6 +123,7 @@ internal sealed class TrayApp : ApplicationContext
             case "settings-then-panel": Post(() => { OpenSettings(); OpenPopup(); }); break;
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
+            case "welcome": Post(ShowWelcome); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
             case "menu": Post(ShowMenuForTest); break;
             case not null: Post(OpenPopup); break;
@@ -167,6 +169,9 @@ internal sealed class TrayApp : ApplicationContext
             case BannerAction.Status: Proc.Open("https://www.githubstatus.com/"); break;
             case BannerAction.Settings: OpenSettings(); break;
             case BannerAction.Diagnostics: OpenDiagnostics(); break;
+            case BannerAction.Authorize or BannerAction.ChooseRepositories or BannerAction.FixPermission:
+                Proc.Open(_last?.Access?.Url ?? GitHubAppInfo.InstallUrl); // a github.com page, checked in AccessCheck
+                break;
         }
     }
 
@@ -462,17 +467,28 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _popup.Hide();
+        if (ShowSignInDialog(null, demo))
+        {
+            Balloon("RunnerTray", "Signed in to GitHub.", ToolTipIcon.Info, null);
+        }
+    }
+
+    /// <summary>Shows "Sign in with GitHub" and saves the tokens. True when the user signed in. Demo mode never signs in.</summary>
+    private bool ShowSignInDialog(IWin32Window? owner, bool demo)
+    {
         using var form = demo || _services is null
             ? new SignInForm(
                 _ => Task.FromResult(new DeviceCode("demo", "ABCD-1234", "https://github.com/login/device", TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(5))),
                 (_, ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith<TokenSet>(_ => throw new OperationCanceledException(), TaskScheduler.Default))
             : new SignInForm(_services.Flow.StartAsync, _services.Flow.WaitForTokenAsync);
 
-        if (form.ShowDialog() == DialogResult.OK && form.Result is { } tokens && _services is not null)
+        if (form.ShowDialog(owner) == DialogResult.OK && form.Result is { } tokens && _services is not null)
         {
             _services.SignedIn.Save(tokens); // raises Changed → OnSignInChanged
-            Balloon("RunnerTray", "Signed in to GitHub.", ToolTipIcon.Info, null);
+            return true;
         }
+
+        return false;
     }
 
     private void SignOut()
@@ -679,6 +695,7 @@ internal sealed class TrayApp : ApplicationContext
             sb.AppendLine($"Last success:        {s.Api.LastSuccess?.ToLocalTime().ToString("T") ?? "never"}");
             sb.AppendLine($"Paused until:        {s.Api.PausedUntil?.ToLocalTime().ToString("T") ?? "-"}");
             sb.AppendLine($"Repositories:        {s.Source.WatchedRepos.Count} watched");
+            sb.AppendLine($"Access:              {s.Source.Access.Describe()}");
             sb.AppendLine($"Docker:              {(string.IsNullOrEmpty(_config.DockerJobLabel) ? "off" : s.Docker.Available ? "available" : "not available")}");
         }
 
@@ -746,11 +763,88 @@ internal sealed class TrayApp : ApplicationContext
         Balloon("RunnerTray", $"Updated to {version}. See what's new.", ToolTipIcon.Info, Releases.PageUrl(version));
     }
 
+    // ---------- first start ----------
+
+    /// <summary>After a new install (or the first start of a portable copy): the welcome window. A notification only if it cannot be shown.</summary>
     private async Task ShowWelcomeAsync()
     {
-        await Task.Delay(TimeSpan.FromSeconds(3)); // let the tray icon appear first
-        var startup = CurrentStartup == StartupState.On ? " It starts when you sign in to Windows." : "";
-        Balloon("RunnerTray is running", $"Click the icon in the taskbar corner to see your runs.{startup} Right-click it for settings.", ToolTipIcon.Info, null);
+        await Task.Delay(TimeSpan.FromSeconds(1)); // let the tray icon appear first
+        try
+        {
+            ShowWelcome();
+        }
+        catch (Exception ex)
+        {
+            // The window could not be created (for example no desktop yet); say where RunnerTray is instead.
+            Log.Error("Welcome window failed", ex);
+            var startup = CurrentStartup == StartupState.On ? " It starts when you sign in to Windows." : "";
+            Balloon("RunnerTray is running", $"Click the icon in the taskbar corner to see your runs.{startup} Right-click it for settings.", ToolTipIcon.Info, null);
+        }
+    }
+
+    /// <summary>Sign in, choose what to watch, Start with Windows. Done saves and opens the panel; Skip keeps the defaults.</summary>
+    private void ShowWelcome()
+    {
+        _popup.Hide();
+        var startup = CurrentStartup == StartupState.On;
+        var options = new WelcomeOptions(DetectSignInAsync, owner => ShowSignInDialog(owner, demo: _services is null), LoadOwnersAsync, startup, _config.Owner);
+        using var form = new WelcomeForm(options);
+        if (form.ShowDialog() != DialogResult.OK)
+        {
+            return;
+        }
+
+        if (form.StartWithWindows != startup)
+        {
+            SetStartup(form.StartWithWindows);
+        }
+
+        var updated = _config.Clone();
+        updated.Owner = form.ChosenOwner;
+        updated.Repos = form.Repos.ToList();
+        updated.Normalize();
+        if (!_options.Demo && _config.LoadError is null) // demo mode never writes; a broken file is kept for the user to fix
+        {
+            try
+            {
+                _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
+                updated.Save();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show($"The settings could not be saved: {ex.Message}", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        ApplyConfig(updated);
+        OpenPopup();
+    }
+
+    private async Task<TokenKind> DetectSignInAsync(CancellationToken ct)
+    {
+        if (_services is null)
+        {
+            await Task.Delay(300, ct);
+            return TokenKind.GitHubCli; // demo: shows both sign-in choices
+        }
+
+        await _services.Tokens.GetTokenAsync(ct);
+        return _services.Tokens.Kind;
+    }
+
+    private async Task<OwnerList> LoadOwnersAsync(CancellationToken ct)
+    {
+        if (_services is null)
+        {
+            await Task.Delay(300, ct);
+            return new OwnerList("octo-dev", new[]
+            {
+                new OwnerChoice("octo-dev", false, false),
+                new OwnerChoice("northwind-labs", true, true),
+            });
+        }
+
+        return await OwnerChoices.LoadAsync(_services.Api, ct);
     }
 
     // ---------- menu ----------

@@ -338,6 +338,7 @@ public sealed class UiTests : IDisposable
     [InlineData("signin", "Sign in with GitHub")]
     [InlineData("diagnostics", "Diagnostics - RunnerTray")]
     [InlineData("uninstall", "Uninstall RunnerTray")]
+    [InlineData("welcome", "Welcome to RunnerTray")]
     public void Window_has_no_accessibility_errors(string window, string title)
     {
         Start(window, title);
@@ -351,6 +352,70 @@ public sealed class UiTests : IDisposable
         }
 
         Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void Settings_general_tab_offers_export_and_import()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "General");
+        Assert.NotNull(Find(settings, "Export settings…", ControlType.Button));
+        Assert.NotNull(Find(settings, "Import settings…", ControlType.Button));
+        Assert.NotNull(Find(settings, "Include Docker settings when exporting", ControlType.CheckBox));
+    }
+
+    [Fact]
+    public void Welcome_window_signs_in_chooses_an_owner_and_opens_the_panel()
+    {
+        var welcome = Start("welcome", "Welcome to RunnerTray");
+
+        Assert.NotNull(Find(welcome, "Sign in with GitHub…", ControlType.Button));
+        Assert.NotNull(Find(welcome, "Repositories (optional)", ControlType.Edit));
+        Assert.NotNull(Find(welcome, "Skip", ControlType.Button));
+
+        // Start with Windows says its state in words. Demo mode never touches the real setting.
+        var startup = Find(welcome, "Start with Windows: off", ControlType.CheckBox);
+        Assert.NotNull(startup);
+        startup.AsCheckBox().Toggle();
+        FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Start with Windows: on", ControlType.CheckBox), TimeSpan.FromSeconds(3));
+        Assert.NotNull(Find(welcome, "Start with Windows: on", ControlType.CheckBox));
+
+        // Demo mode: the GitHub CLI is signed in. Using it lists the organizations.
+        var useCli = FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Use the GitHub CLI sign-in", ControlType.Button), TimeSpan.FromSeconds(5)).Result;
+        Assert.NotNull(useCli);
+        useCli.AsButton().Invoke();
+        var watch = Find(welcome, "Watch", ControlType.ComboBox)!.AsComboBox();
+        FlaUI.Core.Tools.Retry.WhileFalse(() => watch.IsEnabled && watch.Value.StartsWith("Your account (octo-dev", StringComparison.Ordinal), TimeSpan.FromSeconds(5));
+        Assert.Equal("Your account (octo-dev, RunnerTray not installed)", watch.Value);
+        Assert.NotNull(welcome.FindFirstDescendant(cf => cf.ByName("Signed in as octo-dev. Choose your account or one of your 1 organization.")));
+
+        // Down arrow picks the organization. Skip the key when another window holds the focus (UI tests run side by side).
+        welcome.Focus();
+        watch.Focus();
+        Thread.Sleep(300);
+        if (_automation.FocusedElement().Name == "Watch")
+        {
+            Keyboard.Press(VirtualKeyShort.DOWN);
+            FlaUI.Core.Tools.Retry.WhileFalse(() => watch.Value.StartsWith("northwind-labs", StringComparison.Ordinal), TimeSpan.FromSeconds(3));
+            Assert.Equal("northwind-labs (organization, RunnerTray installed)", watch.Value);
+        }
+        else
+        {
+            _output.WriteLine("Focus taken by another window; keyboard part skipped.");
+        }
+
+        Find(welcome, "Done", ControlType.Button)!.AsButton().Invoke();
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        AutomationElement? panel = null;
+        while (panel is null && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+            panel = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id))
+                .FirstOrDefault(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal) && !w.IsOffscreen);
+        }
+
+        Assert.NotNull(panel);
     }
 
     public void Dispose()

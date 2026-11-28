@@ -26,6 +26,10 @@ public sealed class GitHubSource : IDataSource
     private List<string> _repos = new();
     private DateTimeOffset _reposAt = DateTimeOffset.MinValue;
     private string? _installUrl;
+    private AccessProblem? _installProblem;
+    private bool? _installationFound;
+    private bool _ssoRequired;
+    private int? _ownerRepoCount;
     private Snapshot? _lastGood;
     private RunInsights _insights = RunInsights.Empty;
     private string? _insightsOwner;
@@ -46,6 +50,9 @@ public sealed class GitHubSource : IDataSource
     /// <summary>Login of the signed-in user, read once per sign-in with the identity. Null until known.</summary>
     public string? Login => _login;
 
+    /// <summary>Access to the watched owner as of the last refresh, for diagnostics.</summary>
+    public AccessState Access => new(_login, _owner ?? _config.Owner, _installationFound, _ssoRequired);
+
     /// <summary>Use new settings from the next refresh on.</summary>
     public void UpdateConfig(AppConfig config)
     {
@@ -60,6 +67,7 @@ public sealed class GitHubSource : IDataSource
         _owner = null;
         _reposAt = DateTimeOffset.MinValue;
         _lastGood = null;
+        _ssoRequired = false;
     }
 
     /// <summary>Seed with data saved from the previous session, shown until the first refresh finishes.</summary>
@@ -85,6 +93,7 @@ public sealed class GitHubSource : IDataSource
             var notices = new List<string>();
             var runs = new List<RunInfo>();
             var skipped = 0;
+            GitHubException? denied = null;
             foreach (var repo in _repos)
             {
                 try
@@ -94,8 +103,12 @@ public sealed class GitHubSource : IDataSource
                 catch (GitHubException ex) when (ex.Kind is FailureKind.NotFound or FailureKind.Forbidden)
                 {
                     skipped++; // Actions turned off, or no access to this repository.
+                    if (ex.Kind == FailureKind.Forbidden) denied ??= ex; // may say why: single sign-on, token permission
                 }
             }
+
+            var access = AccessCheck.FromError(denied, _owner!, _api.Tokens.Kind) ?? _installProblem;
+            _ssoRequired = access?.Kind == AccessProblemKind.SingleSignOn;
 
             if (skipped > 0)
             {
@@ -126,6 +139,7 @@ public sealed class GitHubSource : IDataSource
                 Notices = notices,
                 InstallUrl = _installUrl,
                 TokenKind = _api.Tokens.Kind,
+                Access = access,
             };
             _lastGood = snapshot;
             return snapshot;
@@ -133,7 +147,9 @@ public sealed class GitHubSource : IDataSource
         catch (GitHubException ex)
         {
             if (ex.Kind != FailureKind.SignInRequired) Log.Warn($"Refresh failed ({ex.Kind}): {ex.Message}");
-            return Stale(ex.Kind, ex.Message, ex.RetryAt);
+            var access = AccessCheck.FromError(ex, _owner ?? _config.Owner, _api.Tokens.Kind);
+            _ssoRequired = access?.Kind == AccessProblemKind.SingleSignOn;
+            return Stale(ex.Kind, ex.Message, ex.RetryAt) with { Access = access };
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -226,6 +242,7 @@ public sealed class GitHubSource : IDataSource
             Failure = kind,
             RetryAt = retryAt,
             TokenKind = _api.Tokens.Kind,
+            Access = null,
         };
     }
 
@@ -245,12 +262,14 @@ public sealed class GitHubSource : IDataSource
         if (string.Equals(owner, _login, StringComparison.OrdinalIgnoreCase))
         {
             _ownerIsOrg = false;
+            _ownerRepoCount = RepoCount(me.RootElement);
         }
         else
         {
             using var account = await _api.GetJsonAsync($"users/{Uri.EscapeDataString(owner)}", ct);
             _ownerIsOrg = account.RootElement.GetProperty("type").GetString() == "Organization";
             owner = account.RootElement.GetProperty("login").GetString() ?? owner;
+            _ownerRepoCount = RepoCount(account.RootElement);
         }
 
         _owner = owner;
@@ -259,20 +278,37 @@ public sealed class GitHubSource : IDataSource
         Log.Info($"Signed in as {_login}, watching {_owner} ({(_ownerIsOrg ? "organization" : "user")}).");
     }
 
+    /// <summary>Repositories the owner has, as far as this account can tell (public and private counts), or null.</summary>
+    private static int? RepoCount(JsonElement account)
+    {
+        int? total = null;
+        foreach (var name in new[] { "public_repos", "total_private_repos" })
+        {
+            if (account.TryGetProperty(name, out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out var count))
+            {
+                total = (total ?? 0) + count;
+            }
+        }
+
+        return total;
+    }
+
     private async Task EnsureReposAsync(CancellationToken ct)
     {
-        _installUrl = null;
         if (_config.Repos.Count > 0)
         {
             _repos = _config.Repos;
+            ForgetInstallation();
             return;
         }
 
+        // The installation found in the last listing still applies until the list is read again.
         if (_now() - _reposAt < RepoListAge)
         {
             return;
         }
 
+        ForgetInstallation();
         var since = _now().AddDays(-_config.LookbackDays);
         var found = _api.Tokens.Kind == TokenKind.SignedIn
             ? await ReposFromInstallationsAsync(ct)
@@ -288,6 +324,13 @@ public sealed class GitHubSource : IDataSource
         _reposAt = _now();
     }
 
+    private void ForgetInstallation()
+    {
+        _installUrl = null;
+        _installProblem = null;
+        _installationFound = null;
+    }
+
     private sealed record RepoEntry(string Name, DateTimeOffset PushedAt, bool Archived);
 
     private static RepoEntry ToRepo(JsonElement r) => new(
@@ -301,6 +344,7 @@ public sealed class GitHubSource : IDataSource
         var result = new List<RepoEntry>();
         var installs = await _api.GetPagesAsync("user/installations?per_page=100", 5, _ => true, ct);
         var ids = new List<long>();
+        string? selectedOnly = null; // settings page of an installation on selected repositories only
         foreach (var page in installs)
         {
             using (page)
@@ -309,12 +353,19 @@ public sealed class GitHubSource : IDataSource
                 {
                     if (string.Equals(i.GetProperty("account").GetProperty("login").GetString(), _owner, StringComparison.OrdinalIgnoreCase))
                     {
-                        ids.Add(i.GetProperty("id").GetInt64());
+                        var id = i.GetProperty("id").GetInt64();
+                        ids.Add(id);
+                        if (Str(i, "repository_selection") == "selected")
+                        {
+                            var settings = Str(i, "html_url");
+                            selectedOnly ??= settings.Length > 0 ? settings : InstallationSettingsUrl(id);
+                        }
                     }
                 }
             }
         }
 
+        _installationFound = ids.Count > 0;
         if (ids.Count == 0)
         {
             _installUrl = GitHubAppInfo.InstallUrl;
@@ -333,8 +384,18 @@ public sealed class GitHubSource : IDataSource
             }
         }
 
+        if (selectedOnly is not null)
+        {
+            var seen = result.Select(r => r.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            _installProblem = AccessCheck.SomeRepositories(_owner!, seen, _ownerRepoCount, selectedOnly);
+        }
+
         return result;
     }
+
+    private string InstallationSettingsUrl(long id) => _ownerIsOrg
+        ? $"https://github.com/organizations/{Uri.EscapeDataString(_owner!)}/settings/installations/{id}"
+        : $"https://github.com/settings/installations/{id}";
 
     /// <summary>Token from the CLI or environment: list repositories sorted by push date, stop at old ones.</summary>
     private async Task<List<RepoEntry>> ReposFromListingAsync(DateTimeOffset since, CancellationToken ct)
@@ -458,7 +519,7 @@ public sealed class GitHubSource : IDataSource
         }
         catch (GitHubException ex) when (ex.Kind is FailureKind.Forbidden or FailureKind.NotFound)
         {
-            notices.Add("The runner list needs organization admin access.");
+            notices.Add(AccessCheck.RunnersNeedOwner);
             return Array.Empty<RunnerInfo>();
         }
     }

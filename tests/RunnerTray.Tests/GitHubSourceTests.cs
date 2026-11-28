@@ -109,7 +109,7 @@ public class GitHubSourceTests
 
         Assert.Equal(FailureKind.None, s.Failure);
         Assert.Empty(s.Runners);
-        Assert.Contains(s.Notices, n => n.Contains("admin", StringComparison.Ordinal));
+        Assert.Contains(s.Notices, n => n.Contains("organization owners", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Welcome window** on the first start: sign in (or use the GitHub CLI sign-in), choose your account or one of your organizations, and see Start with Windows "on" or "off". It replaces the "RunnerTray is running" notification. When your organization's repositories do not show, the panel says why and opens the fix: authorize single sign-on, choose more repositories for the app, or add the missing token permission. Diagnostics shows the access state.
+- **Export settings** and **Import settings** in Settings > General share the watch list, filters and notification rules with your team as a file. Import shows what changes first. The file never contains your sign-in.
 - **Start with Windows** says its state in words: the tray menu shows "Start with Windows: on" with a check mark, or "Start with Windows: off". The menu stays open after you select it, a notification confirms the change, and screen readers say "checked" or "not checked". (Before, on and off looked the same.)
 - After a new install, a notification says RunnerTray is running, where its icon is, and that it starts with Windows.
 - A **Settings** button (⚙) in the panel header. In Settings, runner fields that do not apply are turned off, and notification options are in the order a run goes through them.

@@ -105,7 +105,7 @@ Every build runs [Axe.Windows](https://github.com/microsoft/axe-windows) on the 
    adds itself to the Start menu, and starts. The icon appears in the tray. Windows can
    hide new tray icons behind the `^` arrow; drag the icon onto the taskbar to keep it
    in view.
-3. Click the icon, then **Sign in with GitHub** (see below).
+3. The welcome window opens (see [First start](#first-start)).
 
 RunnerTray updates itself from GitHub Releases. Turn this off in **Settings**. To try new versions
 early, set **Get updates from** to **Beta** in **Settings**: RunnerTray then also installs pre-releases.
@@ -127,6 +127,20 @@ You can check the download against the build log of the
 source code.
 
 Try it without a GitHub account: `RunnerTray.exe --demo`.
+
+## First start
+
+After a new install, and on the first start of a portable copy, a small welcome window opens:
+
+1. **Sign in.** Select **Sign in with GitHub…** (see [Sign in](#sign-in)). If the GitHub CLI is
+   signed in, you can select **Use the GitHub CLI sign-in** instead.
+2. **Choose what to watch.** **Watch** lists your account and your organizations, and says
+   where RunnerTray is installed. You can also type repository names. Empty: every repository
+   with recent pushes.
+3. **Start with Windows.** The check box says "on" or "off".
+
+Select **Done** to save and open the panel, or **Skip** to keep the default settings. You can
+change everything later in **Settings**.
 
 ## Sign in
 
@@ -155,6 +169,21 @@ renewed automatically for up to 6 months. To sign out, right-click the icon, the
 not signed in, and also a `GITHUB_TOKEN` environment variable. For an organization's runner
 list with the CLI, run `gh auth refresh -h github.com -s admin:org`.
 
+## Organizations and single sign-on
+
+If your organization's repositories do not show, the panel says why and offers the fix:
+
+| Message | Cause | Fix |
+|---|---|---|
+| Your organization *X* uses single sign-on. Authorize RunnerTray for *X*. | The organization uses SAML single sign-on, and your sign-in is not authorized for it yet. | Select **Authorize**. GitHub opens the single sign-on page of *X*. Sign in there, then wait for the next refresh. |
+| Install RunnerTray on *X* to see its repositories. | The RunnerTray GitHub App is not installed on *X*. | Select **Install** and choose *X*. An organization owner may have to approve it. |
+| RunnerTray can see *N* of *M* repositories in *X*. Choose more. | The app is installed on selected repositories only. | Select **Choose repositories**. GitHub opens the installation settings of *X*. Add repositories, or select **All repositories**. |
+| Your token cannot read *X*. Give it the "Actions: read" permission. | A fine-grained token or `GITHUB_TOKEN` does not have the permission that GitHub names. | Select **How to fix** and add the permission to the token, or use **Sign in with GitHub**. |
+| Only organization owners can see self-hosted runners. | GitHub shows an organization's runners to its owners only. | Nothing to fix. Runs still show. Ask an owner if you need the runner list. |
+
+**Diagnostics** (right-click the icon) has an **Access** line: who is signed in, if RunnerTray
+found an installation on the owner, and if single sign-on is needed.
+
 ## Use
 
 | Action | Result |
@@ -173,6 +202,7 @@ When something is wrong, a message at the top of the panel says what and offers 
 |---|---|
 | Sign in to GitHub | **Sign in with GitHub** button |
 | Install RunnerTray on an organization | **Install** button |
+| Single sign-on, some repositories, missing permission | **Authorize**, **Choose repositories** or **How to fix** button (see [Organizations and single sign-on](#organizations-and-single-sign-on)) |
 | Offline | Shows the last data with its time; tries again with growing pauses, and at once when the network returns |
 | GitHub rate limit reached | Waits until GitHub allows requests again |
 | GitHub is having problems | Keeps trying; **GitHub status** button |
@@ -207,6 +237,21 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
 | Get updates from | Stable releases | Update channel. **Beta** also installs pre-releases. A change applies at the next update check. Installer and portable zip only. |
+| Export settings, Import settings | | Share the watch list, filters and notification rules as a file. See [Share settings with your team](#share-settings-with-your-team). |
+
+### Share settings with your team
+
+To give your team the same watch list, filters and notification rules:
+
+1. In **Settings > General**, select **Export settings…** and save the file.
+2. Share the file, for example in your repository or team chat.
+3. Each person selects **Import settings…** and chooses the file. RunnerTray shows what changes
+   and asks before it imports. The new settings apply at once.
+
+The file never contains your sign-in or tokens. Personal settings stay on each PC: shortcut key,
+refresh interval, updates and a notification pause. The Docker label and work folder are in the
+file only if you select **Include Docker settings when exporting**. Settings that a version of
+RunnerTray does not know are ignored, so the file also works across versions.
 
 ### Runner containers on this PC
 
