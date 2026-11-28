@@ -85,8 +85,34 @@ public sealed partial class ApiClient : IDisposable
     /// <summary>Do not poll more often than this (GitHub's x-poll-interval).</summary>
     public TimeSpan? MinPollInterval { get; private set; }
 
-    /// <summary>Set while GitHub has asked us to wait.</summary>
+    /// <summary>Set while GitHub has asked us to wait (the core limit: every request but search).</summary>
     public DateTimeOffset? PausedUntil { get; private set; }
+
+    // ---------- search rate limit ----------
+    // The search API has its own, smaller limit (30 a minute, shared with gh and other tools). Its numbers and its
+    // pause are kept apart, so a search limit never pauses the run refresh.
+
+    /// <summary>Search requests left in the current window, as GitHub last reported.</summary>
+    public int? SearchRateRemaining { get; private set; }
+
+    /// <summary>Search requests allowed per window.</summary>
+    public int? SearchRateLimit { get; private set; }
+
+    /// <summary>When the search window starts again.</summary>
+    public DateTimeOffset? SearchRateReset { get; private set; }
+
+    /// <summary>Set while GitHub has asked us to wait with search requests. Other requests still go.</summary>
+    public DateTimeOffset? SearchPausedUntil { get; private set; }
+
+    /// <summary>True for a search API path, for example "search/issues?q=…".</summary>
+    internal static bool IsSearchPath(string path) => path.TrimStart('/').StartsWith("search/", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True when a response counts against the search limit: GitHub's X-RateLimit-Resource header says
+    /// "search", or, without the header, the path is a search path.
+    /// </summary>
+    private static bool IsSearchResource(HttpResponseMessage r, string path) =>
+        Header(r, "x-ratelimit-resource") is { } resource ? resource.Equals("search", StringComparison.OrdinalIgnoreCase) : IsSearchPath(path);
 
     public long RequestCount { get; private set; }
 
@@ -135,7 +161,8 @@ public sealed partial class ApiClient : IDisposable
         try
         {
             var now = _now();
-            if (PausedUntil is { } until && until > now)
+            var pausedUntil = IsSearchPath(path) ? SearchPausedUntil : PausedUntil;
+            if (pausedUntil is { } until && until > now)
             {
                 throw new GitHubException(FailureKind.RateLimited, $"GitHub rate limit: paused until {until.ToLocalTime():HH:mm}.", until);
             }
@@ -183,7 +210,8 @@ public sealed partial class ApiClient : IDisposable
                 using (response)
                 {
                     _lastRequest = _now();
-                    ReadRateHeaders(response);
+                    var search = IsSearchResource(response, path);
+                    ReadRateHeaders(response, search);
                     var status = (int)response.StatusCode;
 
                     if (status == 304 && cached is not null)
@@ -222,15 +250,16 @@ public sealed partial class ApiClient : IDisposable
 
                     if (IsRateLimited(response, status, message))
                     {
-                        var retryAt = RetryTime(response, attempt);
+                        var retryAt = RetryTime(response, attempt, search ? SearchRateReset : RateReset);
                         if (retryAt - _now() <= TimeSpan.FromSeconds(10) && attempt < MaxAttempts)
                         {
                             await _delay(retryAt - _now(), ct);
                             continue;
                         }
 
-                        PausedUntil = retryAt;
-                        Log.Warn($"Rate limited until {retryAt:u}: {message}");
+                        if (search) SearchPausedUntil = retryAt;
+                        else PausedUntil = retryAt;
+                        Log.Warn($"{(search ? "Search rate" : "Rate")} limited until {retryAt:u}: {message}");
                         throw new GitHubException(FailureKind.RateLimited,
                             $"GitHub rate limit reached. Paused until {retryAt.ToLocalTime():HH:mm}.", retryAt);
                     }
@@ -270,12 +299,25 @@ public sealed partial class ApiClient : IDisposable
         return TimeSpan.FromSeconds(seconds * (1 + Random.Shared.NextDouble() * 0.25));
     }
 
-    private void ReadRateHeaders(HttpResponseMessage r)
+    /// <summary>Reads the rate-limit headers into the core numbers, or into the search numbers when <paramref name="search"/>.</summary>
+    private void ReadRateHeaders(HttpResponseMessage r, bool search)
     {
-        if (Header(r, "x-ratelimit-remaining") is { } rem && int.TryParse(rem, out var remaining)) RateRemaining = remaining;
-        if (Header(r, "x-ratelimit-limit") is { } lim && int.TryParse(lim, out var limit)) RateLimit = limit;
-        if (Header(r, "x-ratelimit-reset") is { } res && long.TryParse(res, out var reset)) RateReset = DateTimeOffset.FromUnixTimeSeconds(reset);
+        int? remaining = Header(r, "x-ratelimit-remaining") is { } rem && int.TryParse(rem, out var n) ? n : null;
+        int? limit = Header(r, "x-ratelimit-limit") is { } lim && int.TryParse(lim, out var l) ? l : null;
+        DateTimeOffset? reset = Header(r, "x-ratelimit-reset") is { } res && long.TryParse(res, out var t) ? DateTimeOffset.FromUnixTimeSeconds(t) : null;
         if (Header(r, "x-poll-interval") is { } poll && int.TryParse(poll, out var seconds)) MinPollInterval = TimeSpan.FromSeconds(seconds);
+        if (search)
+        {
+            SearchRateRemaining = remaining ?? SearchRateRemaining;
+            SearchRateLimit = limit ?? SearchRateLimit;
+            SearchRateReset = reset ?? SearchRateReset;
+            if (SearchRateRemaining > 0 && SearchPausedUntil is not null && SearchPausedUntil <= _now()) SearchPausedUntil = null;
+            return;
+        }
+
+        RateRemaining = remaining ?? RateRemaining;
+        RateLimit = limit ?? RateLimit;
+        RateReset = reset ?? RateReset;
         if (RateRemaining > 0 && PausedUntil is not null && PausedUntil <= _now()) PausedUntil = null;
     }
 
@@ -285,14 +327,14 @@ public sealed partial class ApiClient : IDisposable
                               || Header(r, "x-ratelimit-remaining") == "0"
                               || message.Contains("rate limit", StringComparison.OrdinalIgnoreCase)));
 
-    private DateTimeOffset RetryTime(HttpResponseMessage r, int attempt)
+    private DateTimeOffset RetryTime(HttpResponseMessage r, int attempt, DateTimeOffset? rateReset)
     {
         if (Header(r, "retry-after") is { } ra && int.TryParse(ra, out var seconds))
         {
             return _now().AddSeconds(seconds);
         }
 
-        if (Header(r, "x-ratelimit-remaining") == "0" && RateReset is { } reset && reset > _now())
+        if (Header(r, "x-ratelimit-remaining") == "0" && rateReset is { } reset && reset > _now())
         {
             return reset.AddSeconds(1);
         }
