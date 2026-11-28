@@ -415,6 +415,22 @@ public sealed class UiTests : IDisposable
         .ToList();
 
     [Fact]
+    public void Status_line_stays_on_one_line_and_screen_readers_hear_every_key()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var texts = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text));
+        var status = texts.First(e => e.Name.StartsWith("Updated ", StringComparison.Ordinal));
+        var section = texts.First(e => e.Name.StartsWith("RECENT RUNS", StringComparison.Ordinal));
+        _output.WriteLine($"{status.Name} ({status.BoundingRectangle.Height} px; section {section.BoundingRectangle.Height} px)");
+
+        Assert.EndsWith("Keys: Ctrl+F search, F5 refresh, Esc close.", status.Name, StringComparison.Ordinal);
+        // One line of small text is lower than a section header (30 logical pixels); two lines are taller.
+        Assert.True(status.BoundingRectangle.Height < section.BoundingRectangle.Height,
+            $"The status line wraps: {status.BoundingRectangle.Height} px high.");
+    }
+
+    [Fact]
     public void Search_filters_runs_and_esc_clears_it_then_closes_the_panel()
     {
         var panel = Start("panel", "RunnerTray");

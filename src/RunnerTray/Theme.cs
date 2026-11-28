@@ -24,28 +24,67 @@ internal static class Theme
     /// <summary>Windows text scaling: 1.0 to 2.25.</summary>
     public static readonly float TextScale = ReadTextScale();
 
-    public static Color Bg => HighContrast ? SystemColors.Window : C(_palette.Bg);
-    public static Color Surface => HighContrast ? SystemColors.Window : C(_palette.Surface);
-    public static Color Hover => HighContrast ? SystemColors.Highlight : C(_palette.Hover);
-    public static Color Border => HighContrast ? SystemColors.WindowText : C(_palette.Border);
-    public static Color Fg => HighContrast ? SystemColors.WindowText : C(_palette.Fg);
-    public static Color Muted => HighContrast ? SystemColors.WindowText : C(_palette.Muted);
-    public static Color Focus => HighContrast ? SystemColors.Highlight : C(_palette.Focus);
-    public static Color Green => HighContrast ? SystemColors.WindowText : C(_palette.Green);
-    public static Color Red => HighContrast ? SystemColors.WindowText : C(_palette.Red);
-    public static Color Blue => HighContrast ? SystemColors.WindowText : C(_palette.Blue);
-    public static Color Yellow => HighContrast ? SystemColors.WindowText : C(_palette.Yellow);
-    public static Color Gray => HighContrast ? SystemColors.WindowText : C(_palette.Gray);
-    public static Color ErrorBg => HighContrast ? SystemColors.Window : C(_palette.ErrorBg);
+    public static Color Bg => Get(ColorRole.Bg);
+    public static Color Surface => Get(ColorRole.Surface);
+    public static Color Hover => Get(ColorRole.Hover);
+    public static Color Border => Get(ColorRole.Border);
+    public static Color Fg => Get(ColorRole.Fg);
+    public static Color Muted => Get(ColorRole.Muted);
+    public static Color Focus => Get(ColorRole.Focus);
+    public static Color Green => Get(ColorRole.Green);
+    public static Color Red => Get(ColorRole.Red);
+    public static Color Blue => Get(ColorRole.Blue);
+    public static Color Yellow => Get(ColorRole.Yellow);
+    public static Color Gray => Get(ColorRole.Gray);
+    public static Color ErrorBg => Get(ColorRole.ErrorBg);
 
     /// <summary>Glyph colour drawn on top of a status badge.</summary>
-    public static Color OnBadge => HighContrast ? SystemColors.Window : C(_palette.OnBadge);
+    public static Color OnBadge => Get(ColorRole.OnBadge);
+
+    private static readonly ColorRoleMap<Control> Roles = new();
+
+    /// <summary>The colour of a role: a system colour in high contrast mode, else from the palette.</summary>
+    public static Color Get(ColorRole role) => !HighContrast ? C(_palette.Get(role)) : ColorRoles.HighContrast(role) switch
+    {
+        SystemColorRole.Window => SystemColors.Window,
+        SystemColorRole.Highlight => SystemColors.Highlight,
+        _ => SystemColors.WindowText,
+    };
 
     /// <summary>
-    /// Every themed colour, most used first. A control colour found here can be mapped to the same entry of
-    /// another palette, so the panel can switch without being built again.
+    /// Colours a control by role and remembers the roles, so <see cref="Repaint"/> can colour it again after the
+    /// theme changes. Null: that colour is not set.
     /// </summary>
-    public static Color[] Swatches() => new[] { Bg, Fg, Surface, Muted, Hover, Border, Focus, Blue, Green, Red, Yellow, Gray, ErrorBg, OnBadge };
+    public static void Paint(Control control, ColorRole? back = null, ColorRole? fore = null, ColorRole? border = null, ColorRole? hoverBack = null)
+    {
+        if (back is { } b) Roles.Set(control, ColorPart.Back, b);
+        if (fore is { } f) Roles.Set(control, ColorPart.Fore, f);
+        if (border is { } r) Roles.Set(control, ColorPart.Border, r);
+        if (hoverBack is { } h) Roles.Set(control, ColorPart.HoverBack, h);
+        Apply(control);
+    }
+
+    /// <summary>Colours a control and everything in it again from their roles. Controls without roles stay as they are.</summary>
+    public static void Repaint(Control root)
+    {
+        Apply(root);
+        foreach (Control child in root.Controls) Repaint(child);
+    }
+
+    private static void Apply(Control control)
+    {
+        foreach (var (part, role) in Roles.Get(control))
+        {
+            var color = Get(role);
+            switch (part)
+            {
+                case ColorPart.Back: control.BackColor = color; break;
+                case ColorPart.Fore: control.ForeColor = color; break;
+                case ColorPart.Border when control is Button button: button.FlatAppearance.BorderColor = color; break;
+                case ColorPart.HoverBack when control is Button button: button.FlatAppearance.MouseOverBackColor = color; break;
+            }
+        }
+    }
 
     /// <summary>
     /// Picks the palette for the Theme setting and reads high contrast mode again.
