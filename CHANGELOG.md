@@ -28,6 +28,8 @@
 - **Beta update channel:** set **Get updates from** to Beta in Settings to also get pre-releases. If you go back to Stable, a downloaded beta is not installed. After an update, a notification links to what is new.
 - **Settings** has four tabs (Watch, Runners, Notifications, General), so the window fits on small screens. Ctrl+Tab moves between them.
 - **ARM64 build:** `RunnerTray-win-arm64-Setup.exe` and a portable zip run natively on ARM64 PCs and update from their own channel.
+- **My pull requests:** a section below Recent runs shows your open pull requests with their checks (failing, running or ready to merge, with the failing check's name) and the pull requests that wait for your review. Enter opens a pull request, Ctrl+Enter its failing check. RunnerTray notifies you when your checks fail or turn green and when someone asks for your review. Turn both off in **Settings > Watch**.
+- My pull requests needs the "Pull requests: read" and "Checks: read" permissions. Without them, the panel says so once and RunnerTray stops reading pull requests; runs are not affected.
 
 ## 0.9.9 (beta)
 

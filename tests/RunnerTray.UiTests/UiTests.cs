@@ -297,6 +297,67 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
+    // ---------- pull requests ----------
+
+    [Fact]
+    public void Panel_shows_my_pull_requests_with_checks_in_words_and_hides_them()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var header = panel.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(
+            "My pull requests. 1 failing, 1 running, 1 waits for your review")));
+        Assert.NotNull(header);
+        var rows = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Hyperlink)).Select(e => e).Where(e => e.Name.Contains(". #", StringComparison.Ordinal)).ToList();
+        foreach (var r in rows) _output.WriteLine($"{r.Name} | {r.HelpText}");
+        Assert.Equal(3, rows.Count);
+        var failing = rows.Single(r => r.Name.StartsWith("Checks failing. #482", StringComparison.Ordinal));
+        Assert.Contains("Integration tests (Postgres 17) failed", failing.Name, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+Enter to open the failing check", failing.HelpText, StringComparison.Ordinal);
+        Assert.Contains(rows, r => r.Name.StartsWith("Checks running. #1290", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.Name.StartsWith("Review requested. #377", StringComparison.Ordinal) && r.Name.Contains("waiting for your review", StringComparison.Ordinal));
+
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors).ToList();
+        foreach (var e in errors) _output.WriteLine($"{e.Rule.ID}: {e.Element.Properties?.GetValueOrDefault("Name")}");
+        Assert.Empty(errors);
+
+        // The header hides the rows, as a screen reader's default action would (demo mode does not save it).
+        header.Patterns.LegacyIAccessible.Pattern.DoDefaultAction();
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var left = rows.Count;
+        while (left > 0 && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+            left = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Hyperlink)).Count(e => e.Name.Contains(". #", StringComparison.Ordinal));
+        }
+
+        Assert.Equal(0, left);
+        Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByControlType(ControlType.Button).And(cf.ByName(
+            "My pull requests. 1 failing, 1 running, 1 waits for your review"))));
+    }
+
+    [Fact]
+    public void Settings_offers_my_pull_requests_on_the_watch_tab()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "Watch");
+        var show = Find(settings, "Show my pull requests", ControlType.CheckBox);
+        var notify = Find(settings, "Notify about my pull requests", ControlType.CheckBox);
+        Assert.NotNull(show);
+        Assert.NotNull(notify);
+        Assert.Equal(ToggleState.On, show.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal(ToggleState.On, notify.Patterns.Toggle.Pattern.ToggleState.Value);
+
+        show.Patterns.Toggle.Pattern.Toggle();
+        Thread.Sleep(300);
+        Assert.False(notify.IsEnabled); // notifications need the section
+
+        var height = settings.BoundingRectangle.Height / (settings.Properties.NativeWindowHandle.IsSupported ? Dpi(settings.Properties.NativeWindowHandle.Value) / 96.0 : 1.0);
+        _output.WriteLine($"Settings height at 100 %: {height:F0} px");
+        Assert.True(height <= 700, $"Settings is {height:F0} px high at 100 % scaling.");
+    }
+
     [Fact]
     public void Settings_offers_an_update_channel()
     {

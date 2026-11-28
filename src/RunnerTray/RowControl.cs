@@ -27,6 +27,16 @@ internal sealed class RowControl : Control
     /// <summary>Second right-aligned line under <see cref="RightText"/>, for example "about 4 min left". Empty: none.</summary>
     public Func<string> RightDetail { get; init; } = () => "";
     public string? Url { get; init; }
+
+    /// <summary>A second page that Ctrl+Enter opens, for example a pull request's failing check. Null: none.</summary>
+    public string? AltUrl { get; init; }
+
+    /// <summary>Keyboard help for screen readers when the row has its own keys. Null: the default help.</summary>
+    public string? KeyHelp { get; init; }
+
+    /// <summary>What an expandable row shows and hides, for screen readers: "jobs" (default) or, for example, "pull requests".</summary>
+    public string ToggleWords { get; init; } = "jobs";
+
     public bool Compact { get; init; }
 
     /// <summary>Click, Enter or Space show or hide details under the row instead of opening <see cref="Url"/>.</summary>
@@ -50,7 +60,7 @@ internal sealed class RowControl : Control
 
     private bool Interactive => Url is not null || Expandable;
 
-    private string? ActionWords => Expandable ? (Expanded ? "Hide jobs" : "Show jobs") : Url is null ? null : "Open on GitHub";
+    private string? ActionWords => Expandable ? (Expanded ? $"Hide {ToggleWords}" : $"Show {ToggleWords}") : Url is null ? null : "Open on GitHub";
 
     private AccessibleRole RowRole => Expandable ? AccessibleRole.PushButton : Url is null ? AccessibleRole.StaticText : AccessibleRole.Link;
 
@@ -114,6 +124,12 @@ internal sealed class RowControl : Control
             Proc.Open(Url);
             e.Handled = true;
         }
+        else if (e.KeyCode == Keys.Enter && e.Control && AltUrl is not null)
+        {
+            // Ctrl+Enter opens the second page, for example the failing check of a pull request.
+            Proc.Open(AltUrl);
+            e.Handled = true;
+        }
         else if (e.KeyCode is Keys.Enter or Keys.Space && !e.Control)
         {
             Activate();
@@ -122,9 +138,9 @@ internal sealed class RowControl : Control
     }
 
     /// <summary>Keyboard help for screen readers. Null: none.</summary>
-    public string? HelpText => Expandable && Url is not null
+    public string? HelpText => KeyHelp ?? (Expandable && Url is not null
         ? "Press Enter to show or hide the jobs. Press Ctrl+Enter to open the run on GitHub."
-        : null;
+        : null);
 
     public void Activate()
     {

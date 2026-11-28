@@ -45,6 +45,11 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
   live timer and the estimated time left. Hover a run to see its commit message or pull request
   title and, for a failing workflow, who broke it. Click a run to see its jobs, the failed step,
   and links to the logs and to the run on GitHub. You can hide passing runs in **Settings**.
+- **My pull requests** below Recent runs: your open pull requests with the state of their checks
+  (failing, running, ready to merge) and the name of the failing check, and the pull requests that
+  wait for your review. Click one, or press Enter, to open it; Ctrl+Enter opens the failing check.
+  RunnerTray notifies you when your pull request's checks fail or turn green, and when someone
+  asks for your review. Turn it off in **Settings > Watch**.
 - **Self-hosted runners** of an organization: online, busy, or offline, with
   their labels.
 - **This machine:** if your runners run in Docker containers on this PC,
@@ -164,6 +169,13 @@ read, never change anything:
 | Actions | Read | Workflow runs |
 | Metadata | Read | Repository names (required by GitHub) |
 | Self-hosted runners (organization) | Read | Runner status; organization admins only |
+| Pull requests | Read | **My pull requests**: the head commit of your pull requests |
+| Checks | Read | **My pull requests**: the checks of that commit |
+
+If your sign-in or token does not have "Pull requests: read" or "Checks: read", the panel says so
+once ("Pull requests need the ... permission") and RunnerTray stops reading pull requests until you
+change a setting. Runs are not affected. With a fine-grained token, add both permissions to it; or
+turn off **Show my pull requests** in Settings.
 
 Your sign-in is saved in Windows Credential Manager (encrypted for your Windows user) and
 renewed automatically for up to 6 months. To sign out, right-click the icon, then
@@ -195,6 +207,7 @@ found an installation on the owner, and if single sign-on is needed.
 |---|---|
 | Left-click the tray icon | Open or close the panel (keyboard: see [Keyboard](#keyboard)) |
 | Click a run | Open the run on GitHub |
+| Click a pull request in **My pull requests**, or press Enter | Open the pull request. Ctrl+Enter opens its failing check. Click the section header to show or hide the section; RunnerTray remembers it. |
 | Click a busy runner on this machine | Open the repository's Actions page |
 | **Refresh** (circle arrow) in the panel, or F5 | Refresh now |
 | **⚙** in the panel | Open Settings |
@@ -232,6 +245,8 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Branches | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. At most 50. |
 | Only my runs | off | Only runs you started. Applies to the list, the tray icon and notifications. With this setting or one exact branch name, GitHub filters the runs, so the list stays full. |
 | Pinned repositories | none | Runs of these repositories come first in the list. Nothing is hidden. At most 50. |
+| Show my pull requests | on | Show **My pull requests** below Recent runs: your open pull requests with their checks, and the ones that wait for your review. Read at most every 2 minutes. |
+| Notify about my pull requests | on | Notify when your pull request's checks fail or turn green ("Ready to merge"), and when someone asks for your review. Once per change. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
 | Self-hosted runners | on | Show the organization's runners (organization admins only). |
 | Runner name contains | all | Only show runners whose name contains this text. |
@@ -305,6 +320,9 @@ RunnerTray follows GitHub's [REST API best practices](https://docs.github.com/en
   which does not count against your rate limit. Most refreshes cost nothing.
 - Obeys `retry-after`, `x-ratelimit-reset`, and `x-poll-interval`; backs off on errors.
 - Pauses while your screen is locked or the PC sleeps.
+- **My pull requests** has its own timer: at most one read every 2 minutes and at most 25 requests
+  per read (2 searches, then the head commit and checks of your pull requests). The checks of a
+  commit are read again only when the head commit changed, while checks run, or after 10 minutes.
 
 **Diagnostics** (right-click the icon) shows the rate limit left, the number of requests and
 cache hits, and recent errors. **Copy** puts the report on the clipboard for a bug report; it
