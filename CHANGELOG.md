@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Team screen:** a big view of the builds for a team monitor (tray menu, **Team screen**, or `RunnerTray.exe --team-screen`). One tile per workflow, failing first, with the status in words and a shape, who broke it, the elapsed time or age, and the runner health in the header. F11 switches full screen; choose the display in Settings > General.
+- **CCTray feed:** select **Share status as a CCTray feed on this PC** in Settings > General, and build monitors such as CCTray or Nevergreen read `http://127.0.0.1:8452/cctray.xml` (and scripts read `status.json`). Off by default, on this PC only, and no extra GitHub requests.
 - **Notifications with buttons:** run notifications are Windows toasts with **Open run**, **Open logs** (the failed job's logs) and **Mute workflow**. Optional sound (Settings, **Play a sound**). If Windows cannot show toasts, RunnerTray uses the old notification.
 - **Less noise:** mute people and bots (such as dependabot) in Settings, and choose which run events notify: push, pull request, schedule, manual or other. Muted runs still show in the panel. A workflow name with a comma stays one entry in **Mute workflows** (Settings shows it in quotes).
 - **Welcome window** on the first start: sign in (or use the GitHub CLI sign-in), choose your account or one of your organizations, and see Start with Windows "on" or "off". When your organization's repositories do not show, the panel says why and opens the fix: authorize single sign-on, choose more repositories for the app, or add the missing token permission. Diagnostics shows the access state.

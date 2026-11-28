@@ -130,6 +130,7 @@ public sealed class DemoSource : IDataSource
         {
             Message = message,
             Status = state switch { RunState.Queued => "queued", RunState.Running => "in_progress", _ => "completed" },
+            Number = 1200 + id,
         };
     }
 }

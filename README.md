@@ -269,6 +269,9 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Install updates automatically | on | Installer and portable zip from a release. |
 | Get updates from | Stable releases | Update channel. **Beta** also installs pre-releases. A change applies at the next update check. Installer and portable zip only. |
 | Export settings, Import settings | | Share the watch list, filters and notification rules as a file. See [Share settings with your team](#share-settings-with-your-team). |
+| Team screen monitor | Main display | The display the [team screen](#team-screen) fills. |
+| Share status as a CCTray feed on this PC | off | Serve the status at `http://127.0.0.1:8452/cctray.xml` for other build monitors on this PC. See [CCTray feed](#cctray-feed). |
+| Port | 8452 | Port of the CCTray feed, 1024 to 65535. Select the address under it to copy it. |
 
 ### Share settings with your team
 
@@ -280,7 +283,8 @@ To give your team the same watch list, filters and notification rules:
    and asks before it imports. The new settings apply at once.
 
 The file never contains your sign-in or tokens. Personal settings stay on each PC: shortcut key,
-refresh interval, updates, a notification pause, sound, theme, grouping and compact rows. The Docker label and work folder are in the
+refresh interval, updates, a notification pause, sound, theme, grouping, compact rows, the team screen
+monitor and the CCTray feed. The Docker label and work folder are in the
 file only if you select **Include Docker settings when exporting**. Lists longer than the limits in
 the table above are cut, and the import says so first, for example "500 repositories; only the first
 100 are kept". Settings that a version of
@@ -310,6 +314,70 @@ If you run GitHub Actions runners in Docker on the same PC (for example with
 give the containers a label and enter it in **Docker label on this PC**. RunnerTray reads the
 runner log (`Running job: …`) and the checked-out folder to show the repository and job,
 every 5 seconds. Docker must be on your `PATH`.
+
+### Team screen
+
+The team screen is a big view of the builds for a monitor that the whole team can see. Right-click
+the icon, then **Team screen**. It fills the display you choose in **Settings > General > Team screen
+monitor**.
+
+- One tile for each watched workflow: the latest run on the default branch (`main`, `master` or
+  `trunk`) first, then other branches if there is room. Each tile shows the status in words and as
+  a shape, never colour alone, with the repository, workflow and branch. A failed run says who broke
+  it ("Broken by jlee"). A running run shows the elapsed time and the estimated time left. A
+  finished run shows its age.
+- Failing tiles come first, then running, then passing. The header shows the counts and the runner
+  health (busy, idle and offline).
+- The text grows with the window. The light, dark and high contrast themes apply.
+- **F11** switches full screen on and off, **Esc** leaves full screen, **Alt+F4** closes. **Tab** and
+  the arrow keys move between tiles; **Enter** opens the run on GitHub. While the team screen is full
+  screen, the display does not go to sleep.
+
+The team screen shows the data RunnerTray already has. It makes no extra GitHub requests.
+
+For a PC that drives a team monitor, start RunnerTray with `RunnerTray.exe --team-screen`. To open the
+team screen each time Windows starts, turn on **Start with Windows**, then add ` --team-screen` after
+the quoted path of the `RunnerTray` value in
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. RunnerTray keeps the argument when it
+updates the entry. If RunnerTray already runs, `RunnerTray.exe --team-screen` opens its team screen.
+
+### CCTray feed
+
+Other build monitors can show what RunnerTray sees. In **Settings > General**, select **Share status
+as a CCTray feed on this PC**. RunnerTray then serves:
+
+| Address | Content |
+|---|---|
+| `http://127.0.0.1:8452/cctray.xml` | The [CCTray format](https://cctray.org/v1/): one `Project` for each repository and workflow, with `activity` (`Sleeping` or `Building`), `lastBuildStatus` (`Success`, `Failure` or `Unknown`), `lastBuildLabel` (the run number), `lastBuildTime` and `webUrl`. |
+| `http://127.0.0.1:8452/status.json` | The same projects as JSON for scripts, with the repository, workflow, branch and the runner counts. |
+
+Example:
+
+```xml
+<Projects>
+  <Project name="northwind-labs/storefront-web: CI" activity="Sleeping" lastBuildStatus="Success"
+           lastBuildLabel="1208" lastBuildTime="2026-11-28T14:05:09+01:00"
+           webUrl="https://github.com/northwind-labs/storefront-web/actions/runs/1208" />
+</Projects>
+```
+
+To use the feed:
+
+- **CCTray** (CruiseControl.NET) on this PC: **File > Settings > Build Projects > Add > Add Server**,
+  select **Supply a custom HTTP URL**, enter `http://127.0.0.1:8452/cctray.xml`, then choose the
+  projects.
+- **Nevergreen** running on this PC: on the **Tracking** page, add the feed
+  `http://127.0.0.1:8452/cctray.xml` and select the projects.
+- **CCMenu** (macOS) and **BuildNotify** (Linux) read the same format, but the feed is on this PC
+  only, so they cannot read it from another computer.
+- Scripts: `curl http://127.0.0.1:8452/status.json`.
+
+The feed is off by default. It listens on `127.0.0.1` only, so other PCs cannot connect, and it needs
+no administrator rights. It answers only `GET` requests for these two addresses (other addresses get
+"404 Not Found") and only for the host names `127.0.0.1` and `localhost`, so a web page cannot read it.
+It uses the data RunnerTray already has and makes no GitHub requests. Choose another **Port** if 8452
+is used by another app; RunnerTray tells you when it cannot use the port. Demo mode never opens the
+feed.
 
 ## How RunnerTray uses the GitHub API
 
@@ -368,6 +436,7 @@ dotnet run --project src/RunnerTray -- --demo
 | Command | Purpose |
 |---|---|
 | `RunnerTray.exe --demo` | Made-up data, no account needed |
+| `RunnerTray.exe --team-screen` | Opens the [team screen](#team-screen) at start |
 | `RunnerTray.exe --selftest` | Opens every window once and exits; exit code 0 means OK |
 | `RunnerTray.exe --screenshot docs` | Renders the README images from demo data |
 

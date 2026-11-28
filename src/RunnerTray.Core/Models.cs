@@ -22,6 +22,9 @@ public sealed record RunInfo(
 
     /// <summary>GitHub's status word, for example "queued", or "waiting" for an approval. Empty if unknown.</summary>
     public string Status { get; init; } = "";
+
+    /// <summary>The run number GitHub shows, for example 1234 in "CI #1234". 0 if unknown.</summary>
+    public long Number { get; init; }
 }
 
 /// <summary>One job of a workflow run. <paramref name="FailedStep"/> is the name of the first failed step, or empty.</summary>

@@ -60,6 +60,11 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
     private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _exportDocker = new() { Text = "Include &Docker settings when exporting", AutoSize = true };
+    private readonly ComboBox _teamMonitor = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly List<string> _teamMonitorValues = new();
+    private readonly CheckBox _shareFeed = new() { Text = "Share status as a CCTray &feed on this PC", AutoSize = true };
+    private readonly NumericUpDown _feedPort = new() { Minimum = AppConfig.MinFeedPort, Maximum = AppConfig.MaxFeedPort, Width = 80 };
+    private readonly LinkLabel _feedUrl = new() { AutoSize = true, Margin = new Padding(8, 6, 0, 0) };
     private AppConfig? _imported;
 
     public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable, string? viewerLogin = null)
@@ -280,6 +285,25 @@ internal sealed class SettingsForm : Form
         Check(general, _exportDocker);
         Note(general, _exportDocker, "The watch list, filters and notification rules. Your sign-in is never in the file.");
 
+        // Team screen and CCTray feed: settings of this PC, never exported. No heading or hint lines, so the
+        // window stays within 700 pixels; the descriptions are read by screen readers.
+        Row(general, "Team screen &monitor:", _teamMonitor);
+        _teamMonitor.AccessibleDescription = "The display the team screen fills. Open it from the tray menu or with --team-screen.";
+        Check(general, _shareFeed);
+        _shareFeed.Margin = new Padding(0, 2, 0, 0);
+        _shareFeed.AccessibleDescription = "Other build monitors on this PC, for example CCMenu or Nevergreen, can read the status. Other PCs cannot.";
+        var portLabel = new Label { Text = "P&ort:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(20, 3, 12, 3) };
+        var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, Dock = DockStyle.Fill };
+        _feedPort.AccessibleName = "Port";
+        _feedPort.AccessibleDescription = "The feed listens on 127.0.0.1 only, at this port.";
+        _feedUrl.AccessibleDescription = "Copies the feed address. Paste it into your build monitor.";
+        _feedUrl.LinkClicked += (_, _) => CopyFeedUrl();
+        portRow.Controls.AddRange(new Control[] { _feedPort, _feedUrl });
+        general.Controls.Add(portLabel);
+        general.Controls.Add(portRow);
+        _shareFeed.CheckedChanged += (_, _) => SyncFeed();
+        _feedPort.ValueChanged += (_, _) => SyncFeed();
+
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
         var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -345,6 +369,54 @@ internal sealed class SettingsForm : Form
         _autoUpdate.Checked = _config.AutoUpdate;
         _channel.Items.AddRange(new object[] { "Stable releases", "Beta: stable and pre-releases" });
         _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
+        FillTeamMonitors();
+        _shareFeed.Checked = _config.ShareCcTrayFeed;
+        _feedPort.Value = Math.Clamp(_config.FeedPort, AppConfig.MinFeedPort, AppConfig.MaxFeedPort);
+        SyncFeed();
+    }
+
+    /// <summary>The displays for the team screen. A display that is not connected now stays in the list.</summary>
+    private void FillTeamMonitors()
+    {
+        _teamMonitorValues.Add("");
+        _teamMonitor.Items.Add("Main display");
+        foreach (var (device, text) in TeamScreenForm.Displays())
+        {
+            _teamMonitorValues.Add(device);
+            _teamMonitor.Items.Add(text);
+        }
+
+        var index = _teamMonitorValues.FindIndex(v => string.Equals(v, _config.TeamScreenMonitor, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            _teamMonitorValues.Add(_config.TeamScreenMonitor);
+            _teamMonitor.Items.Add($"{_config.TeamScreenMonitor} (not connected)");
+            index = _teamMonitorValues.Count - 1;
+        }
+
+        _teamMonitor.SelectedIndex = index;
+    }
+
+    /// <summary>The feed address follows the port; the port and the address are only usable while the feed is on.</summary>
+    private void SyncFeed()
+    {
+        _feedPort.Enabled = _shareFeed.Checked;
+        _feedUrl.Enabled = _shareFeed.Checked;
+        _feedUrl.Text = FeedRoutes.Url((int)_feedPort.Value);
+        _feedUrl.AccessibleName = $"Copy feed address {_feedUrl.Text}";
+    }
+
+    private void CopyFeedUrl()
+    {
+        try
+        {
+            Clipboard.SetText(_feedUrl.Text);
+            _feedUrl.LinkVisited = true;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            // Another app holds the clipboard; the address stays visible to copy by hand.
+        }
     }
 
     public bool StartWithWindows => _startup.Checked;
@@ -392,6 +464,9 @@ internal sealed class SettingsForm : Form
             _config.NotifyEvents = NotificationPolicy.EventGroups.Where((_, i) => _events[i].Checked).ToList();
             _config.AutoUpdate = _autoUpdate.Checked;
             _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
+            _config.TeamScreenMonitor = _teamMonitorValues[Math.Max(0, _teamMonitor.SelectedIndex)];
+            _config.ShareCcTrayFeed = _shareFeed.Checked;
+            _config.FeedPort = (int)_feedPort.Value;
             _config.Normalize();
             return _config;
         }

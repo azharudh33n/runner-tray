@@ -44,8 +44,24 @@ public sealed class StartupEntry
 
     public static StartupEntry CurrentUser { get; } = new(Registry.CurrentUser, RunKeyPath, ApprovedKeyPath);
 
-    /// <summary>The command written to the Run key for <paramref name="launchPath"/>.</summary>
-    public static string CommandFor(string launchPath) => $"\"{launchPath}\"";
+    /// <summary>The command written to the Run key for <paramref name="launchPath"/>, with optional arguments.</summary>
+    public static string CommandFor(string launchPath, string arguments = "") =>
+        arguments.Length == 0 ? $"\"{launchPath}\"" : $"\"{launchPath}\" {arguments}";
+
+    /// <summary>
+    /// The arguments after the quoted program in a Run key command, for example "--team-screen". Empty when
+    /// there are none or the program is not in quotes.
+    /// </summary>
+    public static string Arguments(string? command)
+    {
+        if (command is null || !command.StartsWith('"'))
+        {
+            return "";
+        }
+
+        var end = command.IndexOf('"', 1);
+        return end < 0 ? "" : command[(end + 1)..].Trim();
+    }
 
     /// <summary>The command in the Run key, or null.</summary>
     public string? Command => Read(() =>
@@ -89,8 +105,10 @@ public sealed class StartupEntry
             if (enabled)
             {
                 // The Run key can be missing on new or cleaned-up Windows profiles: create it.
+                // Arguments the user added (for example --team-screen) are kept.
+                var arguments = Arguments(Command);
                 using var key = _root.CreateSubKey(_runKeyPath, writable: true);
-                key.SetValue(_valueName, CommandFor(launchPath));
+                key.SetValue(_valueName, CommandFor(launchPath, arguments));
                 DeleteValue(_approvedKeyPath);
             }
             else
@@ -110,12 +128,13 @@ public sealed class StartupEntry
 
     /// <summary>
     /// If the entry exists but runs another copy (old version, moved folder), points it at
-    /// <paramref name="launchPath"/>. Keeps a "turned off in Task Manager" mark. Returns true when it changed.
+    /// <paramref name="launchPath"/>. Keeps a "turned off in Task Manager" mark and arguments the user added,
+    /// for example --team-screen. Returns true when it changed.
     /// </summary>
     public bool Repair(string launchPath)
     {
         var command = Command;
-        var expected = CommandFor(launchPath);
+        var expected = CommandFor(launchPath, Arguments(command));
         if (command is null || string.Equals(command, expected, StringComparison.OrdinalIgnoreCase))
         {
             return false;
