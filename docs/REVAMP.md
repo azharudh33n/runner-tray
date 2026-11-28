@@ -66,6 +66,9 @@ runners before anyone opens GitHub, and lets you act in one click.
 
 ### 1.2 "Runner health and one-click actions" (about 6 weeks)
 
+Status 28 November 2026: A, B, C (except settings per workflow), D, E and F are built on branch
+`release/1.2`, reviewed, and tested. Not yet released.
+
 | Workstream | What ships | Demand # |
 |---|---|---|
 | A. Runner health | Alerts: runner offline for more than N minutes; a job queued for more than N minutes (per label); a local runner container exits. A "Runners" summary per label: busy, idle, offline, queued. | 4, 5 |

@@ -64,7 +64,8 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
 - **Sign in with GitHub** in under a minute: no terminal, no token to create.
 - **Settings** and **Diagnostics** windows, automatic updates, and **Start with Windows**.
 
-<img src="docs/popup.png" alt="The RunnerTray panel: summary, jobs on this machine, and recent runs" width="400">
+<img src="docs/popup.png" alt="The RunnerTray panel in the dark theme: summary, jobs on this machine, and recent runs" width="400">
+<img src="docs/popup-light.png" alt="The RunnerTray panel in the light theme, with runs grouped by repository" width="400">
 
 ## Accessibility
 
