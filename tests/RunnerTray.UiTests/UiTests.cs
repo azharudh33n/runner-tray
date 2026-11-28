@@ -35,6 +35,21 @@ public sealed class UiTests : IDisposable
         return Path.Combine(root, "src", "RunnerTray", "bin", config, "net8.0-windows10.0.17763.0", "RunnerTray.exe");
     }
 
+    /// <summary>The window to test. A window that closes while it is checked (a tooltip, a shadow) is skipped.</summary>
+    private static bool IsTarget(Window w, string titleContains)
+    {
+        try
+        {
+            return w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false
+                && w.ClassName != "SysShadow" // the shadow of the tray menu is a window of its own
+                && (titleContains.Length > 0 || w.ControlType == ControlType.Menu); // the menu has no title; its submenus are panes
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return false;
+        }
+    }
+
     private Window Start(string window, string titleContains, string? policyJson = null)
     {
         var start = new ProcessStartInfo(ExePath(), $"--test-ui {window}") { UseShellExecute = false };
@@ -45,11 +60,8 @@ public sealed class UiTests : IDisposable
         {
             var desktop = _automation.GetDesktop();
             var found = desktop.FindAllChildren(cf => cf.ByProcessId(_process.Id))
-                .Where(e => e.ClassName != "SysShadow") // the drop shadow of a menu: a window with no name and no content
                 .Select(e => e.AsWindow())
-                .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false
-                                     && w.ClassName != "SysShadow" // the shadow of the tray menu is a window of its own
-                                     && (titleContains.Length > 0 || w.ControlType == ControlType.Menu)); // the menu has no title; its submenus are panes
+                .FirstOrDefault(w => IsTarget(w, titleContains));
             if (found is not null)
             {
                 Thread.Sleep(800); // let the first layout finish
