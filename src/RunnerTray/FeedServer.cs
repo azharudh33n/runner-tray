@@ -15,17 +15,28 @@ internal sealed class FeedServer : IDisposable
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(5);
     private const int MaxConnections = 8;
 
+    private readonly object _gate = new(); // _listener, _stop and Port change on the UI thread and when the listener fails
     private int _open; // connections being answered
     private TcpListener? _listener;
     private CancellationTokenSource? _stop;
     private volatile Feed _feed = new("", "");
+    private volatile string? _problem;
 
     private sealed record Feed(string Xml, string Json);
 
     /// <summary>The port it listens on, or 0 when stopped.</summary>
     public int Port { get; private set; }
 
-    public bool Running => _listener is not null;
+    public bool Running
+    {
+        get
+        {
+            lock (_gate) return _listener is not null;
+        }
+    }
+
+    /// <summary>Why the feed stopped by itself, in words for Diagnostics. Null while it runs or after a normal stop.</summary>
+    public string? Problem => _problem;
 
     /// <summary>The feed for the next requests. Called on the UI thread after each refresh.</summary>
     public void Publish(Snapshot snapshot)
@@ -46,11 +57,17 @@ internal sealed class FeedServer : IDisposable
             var listener = new TcpListener(IPAddress.Loopback, port);
             listener.Server.ExclusiveAddressUse = true; // another app cannot take the same port while it is ours
             listener.Start();
-            _listener = listener;
-            Port = ((IPEndPoint)listener.LocalEndpoint).Port;
-            _stop = new CancellationTokenSource();
-            var token = _stop.Token;
-            _ = Task.Run(() => AcceptAsync(listener, token), CancellationToken.None); // off the UI thread: requests never wait for it
+            CancellationToken token;
+            lock (_gate)
+            {
+                _listener = listener;
+                Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                _stop = new CancellationTokenSource();
+                token = _stop.Token;
+                _problem = null;
+            }
+
+            _ = Task.Run(() => AcceptAsync(listener, Port, token), CancellationToken.None); // off the UI thread: requests never wait for it
             Log.Info($"CCTray feed listening on {FeedRoutes.Url(Port)}.");
             return null;
         }
@@ -66,43 +83,68 @@ internal sealed class FeedServer : IDisposable
 
     public void Stop()
     {
-        if (_listener is null)
+        _problem = null;
+        StopListener(null);
+    }
+
+    /// <summary>Stops <paramref name="only"/> (null: whichever listens now). False when that one already stopped.</summary>
+    private bool StopListener(TcpListener? only)
+    {
+        lock (_gate)
         {
+            if (_listener is null || (only is not null && !ReferenceEquals(_listener, only)))
+            {
+                return false;
+            }
+
+            _stop?.Cancel();
+            _listener.Stop();
+            _listener = null;
+            _stop?.Dispose();
+            _stop = null;
+            Port = 0;
+        }
+
+        Log.Info("CCTray feed stopped.");
+        return true;
+    }
+
+    private async Task AcceptAsync(TcpListener listener, int port, CancellationToken ct)
+    {
+        Exception? failure;
+        try
+        {
+            failure = await FeedAcceptLoop.RunAsync(token => listener.AcceptTcpClientAsync(token), client => Serve(client, listener, ct), ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            failure = ex; // never let the loop end unseen
+        }
+
+        if (failure is null)
+        {
+            return; // stopped on purpose
+        }
+
+        // The listener does not work any more: stop it, so Running and Diagnostics tell the truth.
+        if (StopListener(listener))
+        {
+            _problem = $"Stopped after an error on port {port}: {failure.Message}";
+            Log.Error("CCTray feed stopped after an error", failure);
+        }
+    }
+
+    private void Serve(TcpClient client, TcpListener listener, CancellationToken ct)
+    {
+        if (Interlocked.Increment(ref _open) > MaxConnections)
+        {
+            Interlocked.Decrement(ref _open);
+            client.Dispose(); // too many at once: a feed reader tries again at its next poll
             return;
         }
 
-        _stop?.Cancel();
-        _listener.Stop();
-        _listener = null;
-        _stop?.Dispose();
-        _stop = null;
-        Log.Info("CCTray feed stopped.");
-        Port = 0;
-    }
-
-    private async Task AcceptAsync(TcpListener listener, CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            TcpClient client;
-            try
-            {
-                client = await listener.AcceptTcpClientAsync(ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or SocketException)
-            {
-                return; // stopped
-            }
-
-            if (Interlocked.Increment(ref _open) > MaxConnections)
-            {
-                Interlocked.Decrement(ref _open);
-                client.Dispose(); // too many at once: a feed reader tries again at its next poll
-                continue;
-            }
-
-            _ = Task.Run(() => ServeAsync(client, listener, ct), CancellationToken.None);
-        }
+        _ = Task.Run(() => ServeAsync(client, listener, ct), CancellationToken.None);
     }
 
     private async Task ServeAsync(TcpClient client, TcpListener listener, CancellationToken ct)
