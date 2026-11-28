@@ -16,13 +16,19 @@ internal sealed class AccountForm : Form
     private readonly CheckBox _onlyMine = new() { Text = "Only &my runs", AutoSize = true };
     private readonly TextBox _pinned = new();
     private readonly TextBox _clientId = new();
+    private readonly PolicySettings _policy;
 
     /// <param name="account">The account to edit, or a new one (<see cref="AccountConfig.Create"/>).</param>
     /// <param name="adding">True for a new account: the title says "Add account".</param>
     /// <param name="viewerLogin">The signed-in user of this account, for the Only my runs note. Null: not known.</param>
-    public AccountForm(AccountConfig account, bool adding, string? viewerLogin = null)
+    /// <param name="policy">The organization's policies: AllowedHosts limits the servers.</param>
+    /// <param name="policyAccount">True for the first github.com account, whose owner and repositories the Owner and Repos policies set.</param>
+    public AccountForm(AccountConfig account, bool adding, string? viewerLogin = null, PolicySettings? policy = null, bool policyAccount = false)
     {
         _account = account.Clone();
+        _policy = policy ?? PolicySettings.None;
+        var ownerSet = policyAccount && _policy.Owner is not null;
+        var reposSet = policyAccount && _policy.Repos is not null;
 
         Text = adding ? "Add account - RunnerTray" : "Edit account - RunnerTray";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -57,9 +63,13 @@ internal sealed class AccountForm : Form
         }
 
         Row("&Name:", _name, "Shown in the panel and in notifications, for example Work. Empty: the owner.");
-        Row("&Server:", _host, "github.com, or the address of your GitHub Enterprise Server, for example github.example.com.");
-        Row("&Owner:", _owner, "User or organization. Empty: your own account.");
-        Row("&Repositories:", _repos, "Comma-separated names. Empty: all with recent pushes.");
+        Row("&Server:", _host, _policy.AllowedHosts is { } allowed
+            ? $"Your organization allows only these servers: {string.Join(", ", allowed)}."
+            : "github.com, or the address of your GitHub Enterprise Server, for example github.example.com.");
+        Row("&Owner:", _owner, ownerSet ? PolicySettings.Note : "User or organization. Empty: your own account.");
+        Row("&Repositories:", _repos, reposSet ? PolicySettings.Note : "Comma-separated names. Empty: all with recent pushes.");
+        _owner.Enabled = !ownerSet;
+        _repos.Enabled = !reposSet;
         Row("&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
         _onlyMine.Margin = new Padding(0, 4, 0, 4);
         grid.Controls.Add(_onlyMine);
@@ -113,6 +123,13 @@ internal sealed class AccountForm : Form
         {
             MessageBox.Show(this, "Type github.com, or the address of your GitHub Enterprise Server, for example github.example.com.",
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _host.Focus();
+            return;
+        }
+
+        if (AppConfig.HostRefused(_policy, host) is { } refused)
+        {
+            MessageBox.Show(this, refused, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _host.Focus();
             return;
         }

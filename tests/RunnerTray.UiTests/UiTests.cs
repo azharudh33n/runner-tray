@@ -35,14 +35,17 @@ public sealed class UiTests : IDisposable
         return Path.Combine(root, "src", "RunnerTray", "bin", config, "net8.0-windows10.0.17763.0", "RunnerTray.exe");
     }
 
-    private Window Start(string window, string titleContains)
+    private Window Start(string window, string titleContains, string? policyJson = null)
     {
-        _process = Process.Start(new ProcessStartInfo(ExePath(), $"--test-ui {window}") { UseShellExecute = false })!;
+        var start = new ProcessStartInfo(ExePath(), $"--test-ui {window}") { UseShellExecute = false };
+        if (policyJson is not null) start.Environment["RUNNERTRAY_TEST_POLICY"] = policyJson; // demo mode never reads the real registry
+        _process = Process.Start(start)!;
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (DateTime.UtcNow < deadline)
         {
             var desktop = _automation.GetDesktop();
             var found = desktop.FindAllChildren(cf => cf.ByProcessId(_process.Id))
+                .Where(e => e.ClassName != "SysShadow") // the drop shadow of a menu: a window with no name and no content
                 .Select(e => e.AsWindow())
                 .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false
                                      && w.ClassName != "SysShadow" // the shadow of the tray menu is a window of its own
@@ -757,6 +760,7 @@ public sealed class UiTests : IDisposable
     [InlineData("account", "Edit account - RunnerTray")]
     [InlineData("enterprise-signin", "Sign in to GitHub Enterprise Server - RunnerTray")]
     [InlineData("team-screen", "Team screen - RunnerTray")]
+    [InlineData("workflow-rules", "Rules per workflow - RunnerTray")]
     public void Window_has_no_accessibility_errors(string window, string title)
     {
         Start(window, title);
@@ -906,6 +910,177 @@ public sealed class UiTests : IDisposable
         }
 
         Assert.NotNull(panel);
+    }
+
+    /// <summary>A window of RunnerTray whose title has the text, or null after 5 seconds.</summary>
+    private Window? WaitForWindow(string titleContains)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            // A dialog is a top-level window or, with an owner, a child of its owner's window.
+            var tops = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id));
+            var found = tops.Concat(tops.SelectMany(t => t.FindAllChildren(cf => cf.ByControlType(ControlType.Window))))
+                .Select(e => e.AsWindow())
+                .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && !w.IsOffscreen);
+            if (found is not null)
+            {
+                Thread.Sleep(500);
+                return found;
+            }
+
+            Thread.Sleep(250);
+        }
+
+        return null;
+    }
+
+    private List<string> AxeErrors()
+    {
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors)
+            .Select(e => $"{e.Rule.ID}: {e.Rule.Description} | element: {e.Element.Properties?.GetValueOrDefault("Name")} ({e.Element.Properties?.GetValueOrDefault("ControlType")})")
+            .ToList();
+        foreach (var e in errors) _output.WriteLine(e);
+        return errors;
+    }
+
+    private static List<string> ListItems(AutomationElement list) =>
+        list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem)).Select(i => i.Name).ToList();
+
+    [Fact]
+    public void Rules_per_workflow_edit_the_list_and_have_no_accessibility_errors()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+        SelectTab(settings, "Notifications");
+        var open = Find(settings, "Rules per workflow…", ControlType.Button);
+        Assert.NotNull(open);
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("3 rules"))); // the demo rules
+
+        // Invoke waits for the click to finish, and the click shows a modal dialog, which blocks UI Automation.
+        // A posted click returns at once.
+        Assert.True(PostMessage(open.Properties.NativeWindowHandle.Value, BmClick, IntPtr.Zero, IntPtr.Zero));
+        var rules = WaitForWindow("Rules per workflow - RunnerTray");
+        Assert.NotNull(rules);
+
+        // The demo rules in list order; the first is selected and its choice is in words.
+        var list = rules.FindFirstDescendant(cf => cf.ByName("Rules").And(cf.ByControlType(ControlType.List)));
+        Assert.NotNull(list);
+        Assert.Equal(new[] { "atlas-mobile/Android release", "payments-api", "*/Link check" }, ListItems(list));
+        var notify = rules.FindFirstDescendant(cf => cf.ByName("Notify").And(cf.ByControlType(ControlType.ComboBox)))!.AsComboBox();
+        Assert.Equal("Every result", notify.Value);
+
+        // Add a rule, type its pattern and choose Failures only: the list shows it at once.
+        Find(rules, "Add", ControlType.Button)!.AsButton().Invoke();
+        var pattern = rules.FindFirstDescendant(cf => cf.ByName("Pattern").And(cf.ByControlType(ControlType.Edit)))!.AsTextBox();
+        FlaUI.Core.Tools.Retry.WhileFalse(() => pattern.IsEnabled, TimeSpan.FromSeconds(3));
+        pattern.Text = "storefront-web/CI";
+        notify.Select("Failures only");
+        FlaUI.Core.Tools.Retry.WhileFalse(() => ListItems(list).Contains("storefront-web/CI"), TimeSpan.FromSeconds(3));
+        Assert.Equal("storefront-web/CI", ListItems(list)[^1]);
+
+        // Move it to the top: the place decides between equally specific patterns.
+        var up = Find(rules, "Move up", ControlType.Button)!.AsButton();
+        for (var i = 0; i < 3 && up.IsEnabled; i++)
+        {
+            up.Invoke();
+            Thread.Sleep(200);
+        }
+
+        FlaUI.Core.Tools.Retry.WhileFalse(() => ListItems(list)[0] == "storefront-web/CI", TimeSpan.FromSeconds(3));
+        Assert.Equal("storefront-web/CI", ListItems(list)[0]);
+        Assert.False(up.IsEnabled, "Move up stays on at the top of the list.");
+
+        Assert.Empty(AxeErrors());
+
+        Find(rules, "OK", ControlType.Button)!.AsButton().Invoke();
+        FlaUI.Core.Tools.Retry.WhileNull(() => settings.FindFirstDescendant(cf => cf.ByName("4 rules")), TimeSpan.FromSeconds(3));
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("4 rules")));
+    }
+
+    private const string PolicyNote = "Set by your organization.";
+
+    private const uint BmClick = 0x00F5;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
+
+    // Demo mode reads these instead of HKLM\Software\Policies\RunnerTray.
+    private const string TestPolicy =
+        "{\"Owner\":\"northwind-labs\",\"Repos\":\"storefront-web, payments-api\",\"Hotkey\":\"\","
+        + "\"ForceStartWithWindows\":1,\"AutoUpdate\":0,\"UpdateChannel\":\"stable\",\"FeedAllowed\":0}";
+
+    [Fact]
+    public void Settings_set_by_the_organization_are_turned_off_with_a_note()
+    {
+        var settings = Start("settings", "Settings - RunnerTray", TestPolicy);
+
+        // Owner and Repos set the first github.com account: its Edit window.
+        var account = EditFirstAccount(settings);
+        var owner = Find(account, "Owner", ControlType.Edit);
+        Assert.NotNull(owner);
+        Assert.False(owner.IsEnabled, "Owner can be changed although a policy sets it.");
+        Assert.Equal("northwind-labs", owner.AsTextBox().Text);
+        Assert.Equal(PolicyNote, owner.Patterns.LegacyIAccessible.Pattern.Description.Value);
+        Assert.False(Find(account, "Repositories", ControlType.Edit)!.IsEnabled);
+        Assert.NotNull(account.FindFirstDescendant(cf => cf.ByName(PolicyNote).And(cf.ByControlType(ControlType.Text))));
+        Assert.True(Find(account, "Branches", ControlType.Edit)!.IsEnabled, "A setting without a policy stays on.");
+        Find(account, "Cancel", ControlType.Button)!.AsButton().Invoke();
+        FlaUI.Core.Tools.Retry.WhileTrue(() => settings.ModalWindows.Length > 0, TimeSpan.FromSeconds(5)); // closed before the scans
+
+        SelectTab(settings, "General");
+        var hotkey = Find(settings, "Shortcut key", ControlType.ComboBox);
+        Assert.NotNull(hotkey);
+        Assert.False(hotkey.IsEnabled);
+        Assert.Equal("Off", hotkey.AsComboBox().Value);
+        var startup = Find(settings, "Start with Windows", ControlType.CheckBox);
+        Assert.NotNull(startup);
+        Assert.False(startup.IsEnabled);
+        Assert.Equal(ToggleState.On, startup.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal(PolicyNote, startup.Patterns.LegacyIAccessible.Pattern.Description.Value);
+        Assert.False(Find(settings, "Get updates from", ControlType.ComboBox)!.IsEnabled);
+        var feed = Find(settings, "Share status as a CCTray feed on this PC", ControlType.CheckBox);
+        Assert.NotNull(feed);
+        Assert.False(feed.IsEnabled);
+        Assert.Equal(PolicyNote, feed.Patterns.LegacyIAccessible.Pattern.Description.Value);
+
+        // The notes still fit a 768-pixel-high screen.
+        var height = settings.BoundingRectangle.Height / (settings.Properties.NativeWindowHandle.IsSupported ? Dpi(settings.Properties.NativeWindowHandle.Value) / 96.0 : 1.0);
+        _output.WriteLine($"Settings height at 100 % with policies: {height:F0} px");
+        Assert.True(height <= 700, $"Settings is {height:F0} px high at 100 % scaling.");
+
+        // Turned-off controls with a note pass the accessibility scan on every tab.
+        foreach (var name in SettingsTabs)
+        {
+            SelectTab(settings, name);
+            Assert.Empty(AxeErrors());
+        }
+    }
+
+    [Fact]
+    public void Account_on_a_server_the_organization_does_not_allow_is_not_used_and_says_why()
+    {
+        var panel = Start("panel", "RunnerTray", "{\"AllowedHosts\":[\"github.com\"]}");
+
+        var names = panel.FindAllDescendants().Select(e => e.Name).Where(n => !string.IsNullOrEmpty(n)).ToList();
+        Assert.Contains(names, n => n.Contains("Work: Set by your organization: only these servers are allowed: github.com.", StringComparison.Ordinal));
+        Assert.DoesNotContain(RunRows(panel), n => n.Contains("billing-core", StringComparison.Ordinal)); // nothing read from the server
+        Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal)); // github.com still works
+    }
+
+    [Fact]
+    public void Diagnostics_lists_the_policies_set_by_the_organization()
+    {
+        var diagnostics = Start("diagnostics", "Diagnostics - RunnerTray", TestPolicy);
+
+        var report = diagnostics.FindFirstDescendant(cf => cf.ByName("Diagnostics report"))!.AsTextBox().Text;
+        _output.WriteLine(report);
+        Assert.Contains("Policies:            7 set by your organization", report, StringComparison.Ordinal);
+        Assert.Contains("  CCTray feed allowed: no", report, StringComparison.Ordinal);
+        Assert.Contains("  Owner: northwind-labs", report, StringComparison.Ordinal);
+        Assert.Contains("  Shortcut key: off", report, StringComparison.Ordinal);
+        Assert.Contains("  Start with Windows: on", report, StringComparison.Ordinal);
     }
 
     public void Dispose()

@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English (United States) text for RunnerTray.admx. -->
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                           revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>RunnerTray</displayName>
+  <description>Settings that an organization sets for RunnerTray, the GitHub Actions tray app.</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_RunnerTray_1_3">RunnerTray 1.3 and later</string>
+      <string id="RunnerTray">RunnerTray</string>
+      <string id="Watch">What to watch</string>
+      <string id="Updates">Updates</string>
+
+      <string id="AutoUpdate">Install updates automatically</string>
+      <string id="AutoUpdate_Explain">Enabled: RunnerTray downloads and installs new versions from GitHub Releases by itself.
+
+Disabled: RunnerTray does not install updates by itself. When a new version is ready, the tray menu offers it, and the user can still choose to install it.
+
+Not configured: the user chooses in Settings.
+
+When this policy is set, the setting in RunnerTray is turned off and shows "Set by your organization".</string>
+
+      <string id="UpdateChannel">Update channel</string>
+      <string id="UpdateChannel_Explain">Enabled: RunnerTray gets updates from the channel you choose. Stable: only stable releases. Beta: stable releases and pre-releases.
+
+Disabled or not configured: the user chooses in Settings.</string>
+      <string id="UpdateChannel_Stable">Stable releases</string>
+      <string id="UpdateChannel_Beta">Beta: stable and pre-releases</string>
+
+      <string id="DisableStartWithWindows">Do not start RunnerTray with Windows</string>
+      <string id="DisableStartWithWindows_Explain">Enabled: RunnerTray removes its Start with Windows entry when it starts, and the user cannot turn Start with Windows on.
+
+Disabled or not configured: the user chooses.
+
+When this policy and "Always start RunnerTray with Windows" are both enabled, this policy wins.</string>
+
+      <string id="ForceStartWithWindows">Always start RunnerTray with Windows</string>
+      <string id="ForceStartWithWindows_Explain">Enabled: RunnerTray adds its Start with Windows entry when it starts, and the user cannot turn Start with Windows off. RunnerTray must run once (for example after the install) to add the entry.
+
+Disabled or not configured: the user chooses.</string>
+
+      <string id="Owner">Owner to watch</string>
+      <string id="Owner_Explain">Enabled: RunnerTray watches this GitHub user or organization, for example "contoso". Leave the box empty to watch the account each user signs in with.
+
+Disabled or not configured: the user chooses in Settings.</string>
+
+      <string id="Repos">Repositories to watch</string>
+      <string id="Repos_Explain">Enabled: RunnerTray watches these repositories of the owner. Separate names with commas, for example "web, api, mobile". At most 100 names. Leave the box empty to watch every repository with recent pushes.
+
+Disabled or not configured: the user chooses in Settings.</string>
+
+      <string id="AllowedHosts">Allowed GitHub servers</string>
+      <string id="AllowedHosts_Explain">Enabled: RunnerTray connects only to the servers in this list. Type one host name per line, for example "github.com" and "github.contoso.com" for a GitHub Enterprise Server.
+
+Disabled or not configured: RunnerTray can connect to every server the user adds.</string>
+
+      <string id="FeedAllowed">Allow the CCTray feed</string>
+      <string id="FeedAllowed_Explain">Enabled: the user can turn on the local CCTray feed. The feed listens on this PC only (loopback).
+
+Disabled: the feed stays off and the user cannot turn it on.
+
+Not configured: the user chooses.</string>
+
+      <string id="Hotkey">Shortcut key</string>
+      <string id="Hotkey_Explain">Enabled: the shortcut that opens or closes the RunnerTray panel, for example "Ctrl+Alt+Shift+R". Leave the box empty to turn the shortcut off.
+
+Disabled or not configured: the user chooses in Settings.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="UpdateChannel">
+        <dropdownList refId="UpdateChannel_Enum" defaultItem="0">Channel:</dropdownList>
+      </presentation>
+      <presentation id="Owner">
+        <textBox refId="Owner_Text">
+          <label>User or organization (empty: the signed-in account):</label>
+        </textBox>
+      </presentation>
+      <presentation id="Repos">
+        <textBox refId="Repos_Text">
+          <label>Repositories, comma-separated (empty: all with recent pushes):</label>
+        </textBox>
+      </presentation>
+      <presentation id="AllowedHosts">
+        <multiTextBox refId="AllowedHosts_List">Host names, one per line:</multiTextBox>
+      </presentation>
+      <presentation id="Hotkey">
+        <textBox refId="Hotkey_Text">
+          <label>Shortcut (empty: off):</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

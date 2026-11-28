@@ -200,9 +200,9 @@ public static class GitHubHosts
     /// <summary>Where the user makes a personal access token.</summary>
     public static string NewTokenPage(string? host) => $"{Web(host)}settings/tokens/new?description=RunnerTray&scopes=repo,read:org";
 
-    /// <summary>The servers of the GitHub Enterprise Server accounts in the settings.</summary>
+    /// <summary>The servers of the GitHub Enterprise Server accounts in the settings that the AllowedHosts policy allows.</summary>
     public static IReadOnlyList<string> Enterprise(AppConfig config) =>
-        config.Accounts.Where(a => !a.IsDotCom).Select(a => a.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        config.Accounts.Where(a => !a.IsDotCom && config.Policy.IsHostAllowed(a.Host)).Select(a => a.Host).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 
     /// <summary>
     /// True for an https page on github.com or on one of <paramref name="hosts"/> (the configured GitHub Enterprise
@@ -270,6 +270,35 @@ public static class AccountTokens
         TokenKind.GitHubCli => "GitHub CLI sign-in (gh)",
         _ => "not signed in",
     };
+}
+
+/// <summary>
+/// An account whose server the organization does not allow (AllowedHosts policy). It is never used: no sign-in,
+/// no request. The panel shows why, in its section.
+/// </summary>
+public sealed class BlockedSource : IDataSource
+{
+    private readonly AccountConfig _account;
+    private readonly string _reason;
+
+    /// <param name="account">The account.</param>
+    /// <param name="reason">Why, for example "Set by your organization: only these servers are allowed: github.com."</param>
+    public BlockedSource(AccountConfig account, string reason)
+    {
+        _account = account;
+        _reason = reason;
+    }
+
+    public Task<Snapshot> FetchAsync(CancellationToken ct) => Task.FromResult(Snapshot.Empty(_account.Owner) with
+    {
+        Failure = FailureKind.Forbidden,
+        Error = _reason,
+        Host = _account.Host,
+    });
+
+    public Task<IReadOnlyList<LocalJob>> FetchLocalAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<LocalJob>>(Array.Empty<LocalJob>());
+
+    public Task<JobsResult> FetchJobsAsync(RunInfo run, CancellationToken ct) => Task.FromResult(JobsResult.Failed(_reason));
 }
 
 /// <summary>Every account's data in one snapshot, for the team screen and the CCTray feed.</summary>

@@ -105,8 +105,8 @@ internal sealed class Services : IDisposable
     /// <summary>One entry per account, in the order of the settings.</summary>
     public IReadOnlyList<AccountServices> Accounts => _accounts;
 
-    /// <summary>The first account. Runner containers on this PC are read through it.</summary>
-    public AccountServices First => _accounts[0];
+    /// <summary>The first account that may be used. Null when the AllowedHosts policy allows none of them.</summary>
+    public AccountServices? First => _accounts.FirstOrDefault();
 
     /// <summary>Raised after an account signed in or out. The argument is the account.</summary>
     public event EventHandler<AccountServices>? SignInChanged;
@@ -118,12 +118,13 @@ internal sealed class Services : IDisposable
     /// <summary>
     /// Matches the services to the accounts in the settings: keeps the ones that still fit (their cache and
     /// sign-in stay), creates new ones, and disposes the removed ones. Returns true when the list changed.
+    /// An account on a server the AllowedHosts policy does not allow gets no services: nothing is sent there.
     /// </summary>
     public bool Sync(AppConfig config)
     {
         var changed = false;
         var next = new List<AccountServices>();
-        foreach (var account in config.Accounts)
+        foreach (var account in config.Accounts.Where(a => config.Policy.IsHostAllowed(a.Host)))
         {
             var kept = _accounts.FirstOrDefault(s => s.Fits(account, config));
             if (kept is not null)

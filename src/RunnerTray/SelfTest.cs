@@ -36,6 +36,7 @@ internal static class SelfTest
             using (var account = new AccountForm(demoConfig.Accounts[1], adding: false)) Render(account);
             using (var enterprise = new EnterpriseSignInForm(demoConfig.Accounts[1], canUseApp: false)) Render(enterprise);
             using (var diagnostics = new DiagnosticsForm(() => "self-test")) Render(diagnostics);
+            using (var rules = new WorkflowRulesForm(new[] { new WorkflowRule("web/Deploy", WorkflowNotify.All) }, new[] { "docs" })) Render(rules);
             using (var welcome = new WelcomeForm(new WelcomeOptions(
                 _ => Task.FromResult(TokenKind.None), _ => false, _ => Task.FromException<OwnerList>(new OperationCanceledException()), true, "")))
             {

@@ -55,7 +55,12 @@ internal sealed class TrayApp : ApplicationContext
         _options = options;
         // Checked before Load, which creates the file. Covers the portable zip, where Velopack reports no first run.
         var showWelcome = FirstStart.ShowWelcome(options.Demo, options.FirstRun, File.Exists(AppConfig.FilePath));
-        _config = options.Demo ? DemoConfig() : AppConfig.Load();
+        if (!options.Demo)
+        {
+            PresetConfig.CopyOnFirstStart(PresetConfig.DefaultPath, AppConfig.FilePath); // the IT department's defaults for a new user
+        }
+
+        _config = options.Demo ? DemoConfig(ReadPolicy()) : AppConfig.Load(policy: ReadPolicy());
 
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
         _popup.RefreshRequested += (_, _) => RefreshNow();
@@ -76,6 +81,8 @@ internal sealed class TrayApp : ApplicationContext
             _configWatcher = WatchConfig();
             Uninstall.RepairStartup();
         }
+
+        ApplyStartupPolicy();
 
         _icon = new NotifyIcon
         {
@@ -132,6 +139,7 @@ internal sealed class TrayApp : ApplicationContext
             case "settings-then-panel": Post(() => { OpenSettings(); OpenPopup(); }); break;
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
+            case "workflow-rules": Post(() => { using var f = new WorkflowRulesForm(_config.WorkflowRules, new[] { "docs-portal" }); f.ShowDialog(); }); break;
             case "welcome": Post(ShowWelcome); break;
             case "account": Post(() => { using var f = new AccountForm(_config.Accounts[^1], adding: false); f.ShowDialog(); }); break;
             case "enterprise-signin": Post(() => { using var f = new EnterpriseSignInForm(_config.Accounts[^1], canUseApp: false); f.ShowDialog(); }); break;
@@ -194,14 +202,6 @@ internal sealed class TrayApp : ApplicationContext
 
     // ---------- accounts ----------
 
-    /// <summary>Demo mode: two made-up accounts, one on github.com and one on a GitHub Enterprise Server.</summary>
-    private static AppConfig DemoConfig()
-    {
-        var config = new AppConfig { Accounts = DemoSource.Accounts() };
-        config.Normalize();
-        return config;
-    }
-
     /// <summary>
     /// One watch per account in the settings. A watch whose account is still there keeps its data and memory;
     /// a new one shows the data saved in the last session until its first refresh.
@@ -213,10 +213,14 @@ internal sealed class TrayApp : ApplicationContext
         foreach (var account in _config.Accounts)
         {
             var services = _services?.Find(account.Id);
-            var watch = old.FirstOrDefault(w => w.Account.Id == account.Id && ReferenceEquals(w.Services, services));
+            // A server the organization does not allow (AllowedHosts policy): never used, the section says why.
+            var refused = AppConfig.HostRefused(_config.Policy, account.Host);
+            var watch = old.FirstOrDefault(w => w.Account.Id == account.Id && ReferenceEquals(w.Services, services) && (w.Source is BlockedSource) == (refused is not null));
             if (watch is null)
             {
-                watch = new Watch(account, services?.Source ?? (IDataSource)new DemoSource(enterprise: !account.IsDotCom), services);
+                IDataSource source = refused is not null ? new BlockedSource(account, refused)
+                    : services?.Source ?? (IDataSource)new DemoSource(enterprise: !account.IsDotCom);
+                watch = new Watch(account, source, services);
                 if (services is not null && SnapshotStore.Load(AccountPaths.SnapshotPath(account.Id)) is { } saved)
                 {
                     services.Source.Seed(saved);
@@ -963,7 +967,7 @@ internal sealed class TrayApp : ApplicationContext
         _signInItem.Enabled = _services is not null || _watches.Count > 1;
         if (_watches.Count <= 1)
         {
-            var signedIn = _services?.First.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
+            var signedIn = _services?.First?.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
             _signInItem.Text = signedIn ? "Sign ou&t" : "&Sign in with GitHub…";
             _signInItem.Enabled = _services is not null;
             return;
@@ -1030,6 +1034,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var updated = form.Result;
+        updated.ApplyPolicy(_config.Policy); // imported settings too: a value the organization sets stays set
         NotificationPolicy.KeepNewMutes(mutedAtOpen, _config.MutedWorkflows, updated);
         if (form.StartWithWindows != (startup == StartupState.On))
         {
@@ -1071,6 +1076,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _config = config;
+        ApplyStartupPolicy(); // a reload reads the policies again
         _popup.ConfigError = config.LoadError;
         _popup.HidePassingRuns = config.HidePassingRuns;
         ApplyAppearance();
@@ -1156,7 +1162,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
 
                 Log.Info("config.json changed; reloading.");
-                ApplyConfig(AppConfig.Load());
+                ApplyConfig(AppConfig.Load(policy: ReadPolicy()));
             };
             void Changed(object s, FileSystemEventArgs e) => Post(() =>
             {
@@ -1219,6 +1225,10 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
         sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}" : "off")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
+        sb.AppendLine($"Preset file:         {PresetConfig.DefaultPath}{(!_options.Demo && File.Exists(PresetConfig.DefaultPath) ? "" : " (none)")}");
+        var policies = _config.Policy.Lines;
+        sb.AppendLine($"Policies:            {(policies.Count == 0 ? "none" : $"{policies.Count} set by your organization")}");
+        foreach (var line in policies) sb.AppendLine("  " + line);
         sb.AppendLine($"Log folder:          {Log.Dir}");
         sb.AppendLine();
         sb.AppendLine("Recent warnings and errors:");
@@ -1400,6 +1410,7 @@ internal sealed class TrayApp : ApplicationContext
         updated.Accounts[0].Owner = form.ChosenOwner; // the welcome window sets up the first account
         updated.Accounts[0].Repos = form.Repos.ToList();
         updated.Normalize();
+        updated.ApplyPolicy(_config.Policy); // an owner or repositories the organization sets stay set
         if (!_options.Demo && _config.LoadError is null) // demo mode never writes; a broken file is kept for the user to fix
         {
             try
@@ -1430,7 +1441,7 @@ internal sealed class TrayApp : ApplicationContext
             return false;
         }
 
-        using var form = new AccountForm(AccountConfig.Create(""), adding: true);
+        using var form = new AccountForm(AccountConfig.Create(""), adding: true, policy: _config.Policy);
         if (form.ShowDialog(owner) != DialogResult.OK)
         {
             return false;
@@ -1472,8 +1483,13 @@ internal sealed class TrayApp : ApplicationContext
             return TokenKind.GitHubCli; // demo: shows both sign-in choices
         }
 
-        await _services.First.Tokens.GetTokenAsync(ct);
-        return _services.First.Tokens.Kind;
+        if (_services.First is not { } first)
+        {
+            return TokenKind.None; // the organization allows none of the servers
+        }
+
+        await first.Tokens.GetTokenAsync(ct);
+        return first.Tokens.Kind;
     }
 
     private async Task<OwnerList> LoadOwnersAsync(CancellationToken ct)
@@ -1488,7 +1504,9 @@ internal sealed class TrayApp : ApplicationContext
             });
         }
 
-        return await OwnerChoices.LoadAsync(_services.First.Api, ct);
+        return _services.First is { } account
+            ? await OwnerChoices.LoadAsync(account.Api, ct)
+            : throw new InvalidOperationException("No account may be used.");
     }
 
     // ---------- menu ----------
@@ -1503,7 +1521,8 @@ internal sealed class TrayApp : ApplicationContext
         _signInItem.Click += (_, _) =>
         {
             if (_signInItem.HasDropDownItems || _services is null) return; // several accounts: each has its own item
-            if (_services.First.SignedIn.IsSignedIn) SignOut(_services.First);
+            if (_services.First is not { } first) return;
+            if (first.SignedIn.IsSignedIn) SignOut(first);
             else SignIn();
         };
         SyncSignInItem();
@@ -1596,6 +1615,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void SetStartup(bool enabled)
     {
+        enabled = _config.Policy.StartWithWindows ?? enabled; // the organization's choice wins
         if (_options.Demo)
         {
             _demoStartup = enabled;
@@ -1616,12 +1636,67 @@ internal sealed class TrayApp : ApplicationContext
         var state = CurrentStartup;
         _startupItem.Checked = state == StartupState.On;
         _startupItem.Text = StartupText(state);
-        _startupItem.ToolTipText = state switch
+        _startupItem.Enabled = _config.Policy.StartWithWindows is null;
+        _startupItem.ToolTipText = _config.Policy.StartWithWindows is not null ? PolicySettings.Note : state switch
         {
             StartupState.On => "RunnerTray starts when you sign in to Windows. Select to turn it off.",
             StartupState.DisabledInWindows => "Turned off in Task Manager's Startup tab. Select to turn it back on.",
             _ => "RunnerTray does not start with Windows. Select to turn it on.",
         };
+    }
+
+    /// <summary>
+    /// The DisableStartWithWindows or ForceStartWithWindows policy: sets Start with Windows to the policy's value
+    /// without a notification. Demo mode changes only its own pretend state.
+    /// </summary>
+    private void ApplyStartupPolicy()
+    {
+        if (_config.Policy.StartWithWindows is not { } wanted || (CurrentStartup == StartupState.On) == wanted)
+        {
+            return;
+        }
+
+        if (_options.Demo)
+        {
+            _demoStartup = wanted;
+        }
+        else if (StartupEntry.CurrentUser.Set(wanted, Uninstall.LaunchPath))
+        {
+            Log.Info($"Start with Windows turned {(wanted ? "on" : "off")} by a policy.");
+        }
+
+        if (_startupItem.Owner is not null) SyncStartupItem();
+    }
+
+    // ---------- organization policies and demo settings ----------
+
+    /// <summary>
+    /// The organization's policies: HKLM\Software\Policies\RunnerTray, then HKCU. Demo mode and UI tests never
+    /// read the registry; UI tests give policy values as JSON in RUNNERTRAY_TEST_POLICY instead.
+    /// </summary>
+    private PolicySettings ReadPolicy() => _options.Demo
+        ? PolicySettings.Read(DictionaryPolicyStore.FromJson(Environment.GetEnvironmentVariable("RUNNERTRAY_TEST_POLICY")))
+        : PolicySettings.Read(RegistryPolicyStore.Machine, RegistryPolicyStore.User);
+
+    /// <summary>
+    /// Default settings with two made-up accounts (one on github.com, one on a GitHub Enterprise Server) and a few
+    /// rules per workflow for the demo runs, so screenshots and UI tests show them.
+    /// </summary>
+    private static AppConfig DemoConfig(PolicySettings policy)
+    {
+        var config = new AppConfig
+        {
+            Accounts = DemoSource.Accounts(),
+            WorkflowRules = new List<WorkflowRule>
+            {
+                new("atlas-mobile/Android release", WorkflowNotify.All),
+                new("payments-api", WorkflowNotify.Failures),
+                new("*/Link check", WorkflowNotify.Off),
+            },
+        };
+        config.Normalize();
+        config.ApplyPolicy(policy);
+        return config;
     }
 
     /// <summary>The menu text says the state in words too; the check mark alone is easy to miss.</summary>

@@ -138,6 +138,10 @@ source code.
 
 Try it without a GitHub account: `RunnerTray.exe --demo`.
 
+**IT administrators:** see the [admin guide](docs/ADMIN.md) for a silent install, deployment with
+Intune, Configuration Manager or winget, default settings for new users (`preset.json`), and Group Policy
+templates for settings that users cannot change.
+
 ## First start
 
 After a new install, and on the first start of a portable copy, a small welcome window opens:
@@ -314,6 +318,7 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Run events | all | Which run events notify: Push, Pull request, Schedule, Manual (`workflow_dispatch`) and Other (every other event). |
 | Play a sound | off | Play the Windows notification sound with a notification. |
 | Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Put a name that has a comma in double quotes, for example `"web/Build, test"`; Settings does this for you. Case does not matter. **Mute workflow** on a notification adds to this list. At most 100. |
+| Rules per workflow | none | **Rules per workflow…** on the Notifications tab. Each rule has a pattern (`owner/repo/Workflow name`, `repo/Workflow name`, `*/Workflow name`, `owner/repo` or `repo`) and **Use my settings**, **Every result** (started, failed, failed again, fixed and passed), **Failures only** (failed, failed again and fixed) or **Off**. The most specific pattern wins; for equal patterns, the first in the list (a muted workflow wins over a rule of the same pattern type). Mute people, Mute bots, Run events, a pause and Windows Do Not Disturb still apply. **Add muted workflows as rules** in the dialog moves the Mute workflows list into rules. At most 100. |
 | Mute people | none | No notifications for runs started by these GitHub logins, comma-separated. Their runs still show in the panel. At most 50. |
 | Mute bots | off | No notifications for runs started by bot accounts (logins that end in `[bot]`, for example `dependabot[bot]`). |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
@@ -327,6 +332,9 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Team screen monitor | Main display | The display the [team screen](#team-screen) fills. |
 | Share status as a CCTray feed on this PC | off | Serve the status at `http://127.0.0.1:8452/cctray.xml` for other build monitors on this PC. See [CCTray feed](#cctray-feed). |
 | Port | 8452 | Port of the CCTray feed, 1024 to 65535. Select the address under it to copy it. |
+
+If your organization sets a setting with a policy, Settings shows it turned off with "Set by your
+organization", and **Diagnostics** lists the policies. See the [admin guide](docs/ADMIN.md#policies-group-policy-and-intune).
 
 ### Share settings with your team
 

@@ -36,8 +36,8 @@ public sealed record NotificationResult(NotificationMemory Memory, IReadOnlyList
 
 /// <summary>
 /// Decides which run notifications to show after a refresh: started, failed, fixed, still failing and
-/// passed. Applies the settings, the mute rules (workflows, people, bots, events), the pause and Windows
-/// "do not disturb". No UI.
+/// passed. Applies the settings, the rules per workflow, the mute rules (workflows, people, bots, events),
+/// the pause and Windows "do not disturb". No UI.
 /// </summary>
 public static class NotificationPolicy
 {
@@ -73,6 +73,7 @@ public static class NotificationPolicy
             var known = previous.Runs.TryGetValue(run.Id, out var before);
             var changed = !known || before != run.State;
             var key = (run.Repo, run.Workflow, run.Branch);
+            var choice = WorkflowRules.Choice(run, snapshot.Owner, config);
 
             if (run.State is RunState.Success or RunState.Failure)
             {
@@ -85,12 +86,12 @@ public static class NotificationPolicy
 
                 // An older run (for example a re-run, or a slow push that finishes last) is told as a
                 // plain failed or passed: it cannot fix the workflow or keep it failing.
-                if (previous.Loaded && changed && Kind(run.State, older ? null : last?.State, config) is { } kind)
+                if (previous.Loaded && changed && Kind(run.State, older ? null : last?.State, choice) is { } kind)
                 {
                     events.Add(new RunNotification(kind, run));
                 }
             }
-            else if (run.State == RunState.Running && previous.Loaded && changed && config.NotifyOnStart)
+            else if (run.State == RunState.Running && previous.Loaded && changed && choice.Started)
             {
                 events.Add(new RunNotification(NotificationKind.Started, run));
             }
@@ -125,9 +126,12 @@ public static class NotificationPolicy
     public static bool CanNotifyNow(AppConfig config, DateTimeOffset now, bool windowsQuiet) =>
         !windowsQuiet && !IsPaused(config, now);
 
-    /// <summary>True when the mute rules allow a notification about this run: workflow, people, bots and events.</summary>
+    /// <summary>
+    /// True when the mute rules allow a notification about this run: workflow rules and mutes, people, bots
+    /// and events. A rule per workflow never turns on a muted person, a bot or a run event that is off.
+    /// </summary>
     public static bool Allows(RunInfo run, string owner, AppConfig config) =>
-        !IsMuted(run, owner, config.MutedWorkflows)
+        WorkflowRules.For(run, owner, config.WorkflowRules, config.MutedWorkflows) != WorkflowNotify.Off
         && !IsMutedActor(run.Actor, config)
         && config.NotifyEvents.Contains(EventGroup(run.Event), StringComparer.OrdinalIgnoreCase);
 
@@ -218,24 +222,24 @@ public static class NotificationPolicy
         return failed?.Url ?? run.Url;
     }
 
-    private static NotificationKind? Kind(RunState state, RunState? last, AppConfig config)
+    private static NotificationKind? Kind(RunState state, RunState? last, NotifyChoice choice)
     {
         if (state == RunState.Failure)
         {
             if (last == RunState.Failure)
             {
-                return config.NotifyOnFailure && config.NotifyStillFailing ? NotificationKind.StillFailing : null;
+                return choice.StillFailing ? NotificationKind.StillFailing : null;
             }
 
-            return config.NotifyOnFailure ? NotificationKind.Failed : null;
+            return choice.Failed ? NotificationKind.Failed : null;
         }
 
-        if (last == RunState.Failure && config.NotifyOnFixed)
+        if (last == RunState.Failure && choice.Fixed)
         {
             return NotificationKind.Fixed;
         }
 
-        return config.NotifyOnSuccess ? NotificationKind.Passed : null;
+        return choice.Passed ? NotificationKind.Passed : null;
     }
 
     /// <summary>True while the user paused notifications.</summary>

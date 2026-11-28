@@ -71,6 +71,8 @@ internal sealed class SettingsForm : Form
     private readonly NumericUpDown _feedPort = new() { Minimum = AppConfig.MinFeedPort, Maximum = AppConfig.MaxFeedPort, Width = 80 };
     private readonly LinkLabel _feedUrl = new() { AutoSize = true, Margin = new Padding(8, 6, 0, 0) };
     private AppConfig? _imported;
+    private List<WorkflowRule> _rules;
+    private readonly Label _rulesSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Anchor = AnchorStyles.Left, Margin = new Padding(8, 7, 0, 4) };
 
     /// <param name="config">The settings now.</param>
     /// <param name="accountState">The sign-in of an account in words, for example "Signed in as octo-dev."</param>
@@ -85,6 +87,8 @@ internal sealed class SettingsForm : Form
         _accountState = accountState;
         _viewerLogin = viewerLogin ?? (_ => null);
         _accountList = _config.Accounts.Select(a => a.Clone()).ToList();
+        _rules = _config.WorkflowRules.Select(r => new WorkflowRule(r.Pattern, r.Notify)).ToList();
+        var policy = _config.Policy;
 
         Text = "Settings - RunnerTray";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -149,6 +153,23 @@ internal sealed class SettingsForm : Form
             var note = new Label { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
             grid.Controls.Add(note);
             grid.SetColumnSpan(note, 2);
+        }
+
+        // A check box that the organization sets: turned off, with the note on the same line, so the window
+        // stays within 700 pixels.
+        static void Enforced(TableLayoutPanel grid, CheckBox box)
+        {
+            box.Enabled = false;
+            box.AccessibleDescription = PolicySettings.Note;
+            var index = grid.Controls.GetChildIndex(box);
+            var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = box.Margin };
+            grid.Controls.Remove(box);
+            box.Margin = new Padding(0, 0, 8, 0);
+            line.Controls.Add(box);
+            line.Controls.Add(new Label { Text = PolicySettings.Note, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 1, 0, 0) });
+            grid.Controls.Add(line);
+            grid.Controls.SetChildIndex(line, index);
+            grid.SetColumnSpan(line, 2);
         }
 
         // Accounts: a list with its buttons. The owner, repositories and filters of an account are in Edit.
@@ -272,6 +293,16 @@ internal sealed class SettingsForm : Form
         _events[3].AccessibleDescription = "Notify for runs started by hand (workflow_dispatch).";
         _events[4].AccessibleDescription = "Notify for runs started by any other event, for example release.";
         Check(notifications, _sound);
+
+        // Rules per workflow: a small dialog, so this tab stays short.
+        var rulesLine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 2) };
+        var rulesButton = new Button { Text = "Rules per &workflow…", AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+        rulesButton.AccessibleDescription = "Every result, failures only or off for one workflow or repository.";
+        rulesButton.Click += (_, _) => EditRules();
+        rulesLine.Controls.AddRange(new Control[] { rulesButton, _rulesSummary });
+        notifications.Controls.Add(rulesLine);
+        notifications.SetColumnSpan(rulesLine, 2);
+        SyncRulesSummary();
         Heading(notifications, "Mute");
         Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name. Put a name with a comma in quotes: \"web/Build, test\".");
         Row(notifications, "Mute pe&ople:", _mutedActors, "Comma-separated GitHub logins. Their runs still show in the panel.");
@@ -282,7 +313,8 @@ internal sealed class SettingsForm : Form
         notifications.SetColumnSpan(quiet, 2);
 
         var general = Page("General");
-        Row(general, "Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
+        Row(general, "Shortcut &key:", _hotkey, policy.Hotkey is null ? "Opens or closes the panel from anywhere." : PolicySettings.Note);
+        _hotkey.Enabled = policy.Hotkey is null;
 
         // Appearance: a small group, so the General tab stays short.
         var appearance = new GroupBox { Text = "Appearance", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4), Margin = new Padding(0, 6, 0, 6) };
@@ -296,21 +328,32 @@ internal sealed class SettingsForm : Form
         general.Controls.Add(appearance);
         general.SetColumnSpan(appearance, 2);
         Check(general, _startup);
-        if (startup == StartupState.DisabledInWindows)
+        if (policy.StartWithWindows is not null)
+        {
+            Enforced(general, _startup);
+        }
+        else if (startup == StartupState.DisabledInWindows)
         {
             Note(general, _startup, "Turned off in Task Manager. Select it to turn it back on.");
         }
 
         Heading(general, "Updates");
         Check(general, _autoUpdate);
-        _autoUpdate.Enabled = updatesAvailable;
+        _autoUpdate.Enabled = updatesAvailable && policy.AutoUpdate is null;
         if (!updatesAvailable)
         {
             _autoUpdate.Text += " (release version only)";
         }
 
-        Row(general, "&Get updates from:", _channel, "Update channel. Beta also installs pre-releases. A change applies at the next update check.");
-        _channel.Enabled = updatesAvailable;
+        if (policy.AutoUpdate is not null)
+        {
+            Enforced(general, _autoUpdate);
+        }
+
+        Row(general, "&Get updates from:", _channel, policy.UpdateChannel is null
+            ? "Update channel. Beta also installs pre-releases. A change applies at the next update check."
+            : PolicySettings.Note);
+        _channel.Enabled = updatesAvailable && policy.UpdateChannel is null;
 
         // Share settings with a team: the watch list, filters and notification rules, never the sign-in.
         Heading(general, "Share settings");
@@ -334,6 +377,10 @@ internal sealed class SettingsForm : Form
         Check(general, _shareFeed);
         _shareFeed.Margin = new Padding(0, 2, 0, 0);
         _shareFeed.AccessibleDescription = "Other build monitors on this PC, for example CCMenu or Nevergreen, can read the status. Other PCs cannot.";
+        if (policy.FeedAllowed == false)
+        {
+            Enforced(general, _shareFeed);
+        }
         var portLabel = new Label { Text = "P&ort:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(20, 3, 12, 3) };
         var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, Dock = DockStyle.Fill };
         _feedPort.AccessibleName = "Port";
@@ -403,7 +450,7 @@ internal sealed class SettingsForm : Form
         {
             _events[i].Checked = _config.NotifyEvents.Contains(NotificationPolicy.EventGroups[i], StringComparer.OrdinalIgnoreCase);
         }
-        _startup.Checked = startup == StartupState.On;
+        _startup.Checked = policy.StartWithWindows ?? startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
         _channel.Items.AddRange(new object[] { "Stable releases", "Beta: stable and pre-releases" });
         _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
@@ -496,12 +543,14 @@ internal sealed class SettingsForm : Form
             _config.MuteBots = _muteBots.Checked;
             _config.PlaySound = _sound.Checked;
             _config.NotifyEvents = NotificationPolicy.EventGroups.Where((_, i) => _events[i].Checked).ToList();
+            _config.WorkflowRules = _rules.Select(r => new WorkflowRule(r.Pattern, r.Notify)).ToList();
             _config.AutoUpdate = _autoUpdate.Checked;
             _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
             _config.TeamScreenMonitor = _teamMonitorValues[Math.Max(0, _teamMonitor.SelectedIndex)];
             _config.ShareCcTrayFeed = _shareFeed.Checked;
             _config.FeedPort = (int)_feedPort.Value;
             _config.Normalize();
+            _config.ApplyPolicy(_config.Policy); // a value the organization sets stays set
             return _config;
         }
     }
@@ -576,6 +625,31 @@ internal sealed class SettingsForm : Form
         }
     }
 
+    /// <summary>Opens Rules per workflow. "Add muted workflows as rules" there empties the Mute workflows box.</summary>
+    private void EditRules()
+    {
+        using var form = new WorkflowRulesForm(_rules, ListText.Parse(_muted.Text));
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        _rules = form.Rules;
+        if (form.MutesAdded)
+        {
+            _muted.Text = "";
+        }
+
+        SyncRulesSummary();
+    }
+
+    private void SyncRulesSummary() => _rulesSummary.Text = _rules.Count switch
+    {
+        0 => "No rules",
+        1 => "1 rule",
+        var n => $"{n} rules",
+    };
+
     // ---------- accounts ----------
 
     /// <summary>Fills the account list and selects one.</summary>
@@ -636,7 +710,9 @@ internal sealed class SettingsForm : Form
 
     private AccountConfig? ShowAccountForm(AccountConfig account, bool adding)
     {
-        using var form = new AccountForm(account, adding, _viewerLogin(account));
+        // The Owner and Repos policies set the first github.com account; the AllowedHosts policy limits the servers.
+        var policyAccount = _accountList.FirstOrDefault(a => a.IsDotCom)?.Id == account.Id;
+        using var form = new AccountForm(account, adding, _viewerLogin(account), _config.Policy, policyAccount);
         return form.ShowDialog(this) == DialogResult.OK ? form.Result : null;
     }
 

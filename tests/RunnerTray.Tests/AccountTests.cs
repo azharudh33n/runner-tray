@@ -698,6 +698,124 @@ public class AccountTests
         Assert.Equal(Now.AddMinutes(-30), all.DataAt);
     }
 
+    // ---------- organization policies ----------
+
+    private static PolicySettings Policy(params (string Name, object Value)[] values) =>
+        PolicySettings.Read(new DictionaryPolicyStore(values.ToDictionary(v => v.Name, v => v.Value)));
+
+    private static AppConfig TwoAccounts() => new()
+    {
+        Accounts =
+        {
+            new AccountConfig { Id = "w", Host = Ghes, Owner = "contoso", Repos = { "billing" } },
+            new AccountConfig { Id = "github", Owner = "me", Repos = { "mine" } },
+            new AccountConfig { Id = "p2", Owner = "side-project" },
+        },
+    };
+
+    [Fact]
+    public void Owner_and_repos_policies_set_the_first_github_com_account_only()
+    {
+        var config = TwoAccounts();
+        config.Normalize();
+
+        config.ApplyPolicy(Policy(("Owner", "acme"), ("Repos", "web, api")));
+
+        Assert.Equal("github", config.PolicyAccount!.Id);
+        Assert.Equal("acme", config.Accounts[1].Owner);
+        Assert.Equal(new[] { "web", "api" }, config.Accounts[1].Repos);
+        Assert.Equal("contoso", config.Accounts[0].Owner); // GitHub Enterprise Server: the user's
+        Assert.Equal(new[] { "billing" }, config.Accounts[0].Repos);
+        Assert.Equal("side-project", config.Accounts[2].Owner); // another github.com account: the user's
+    }
+
+    [Fact]
+    public void Account_policy_keeps_the_users_own_values_in_the_file_and_gives_them_back()
+    {
+        var path = TempFile(JsonSerializer.Serialize(new
+        {
+            accounts = new object[] { new { id = "github", owner = "me", repos = new[] { "mine" } }, new { id = "w", host = Ghes, owner = "contoso" } },
+        }));
+        var policy = Policy(("Owner", "acme"), ("Repos", "web"));
+
+        var config = AppConfig.Load(path, policy);
+        Assert.Equal("acme", config.Accounts[0].Owner);
+        var copy = config.Clone(); // like the Settings window
+        Assert.Equal("acme", copy.Accounts[0].Owner);
+        copy.RunCount = 25;
+        copy.Save(path);
+
+        var written = JsonNode.Parse(File.ReadAllText(path))!["accounts"]![0]!;
+        Assert.Equal("me", written["owner"]!.GetValue<string>());
+        Assert.Equal("mine", written["repos"]![0]!.GetValue<string>());
+        var without = AppConfig.Load(path);
+        Assert.Equal("me", without.Accounts[0].Owner);
+        Assert.Equal(25, without.RunCount);
+
+        config.ApplyPolicy(PolicySettings.None);
+        Assert.Equal("me", config.Accounts[0].Owner); // at once, when the policy is removed
+        Assert.Equal(new[] { "mine" }, config.Accounts[0].Repos);
+    }
+
+    [Fact]
+    public void Account_policy_moves_with_the_first_github_com_account()
+    {
+        var config = TwoAccounts();
+        config.Normalize();
+        var policy = Policy(("Owner", "acme"));
+        config.ApplyPolicy(policy);
+
+        // The user moves the other github.com account above it (Settings, Move up), then saves.
+        (config.Accounts[1], config.Accounts[2]) = (config.Accounts[2], config.Accounts[1]);
+        config.ApplyPolicy(policy);
+
+        Assert.Equal("p2", config.PolicyAccount!.Id);
+        Assert.Equal("acme", config.Accounts[1].Owner);
+        Assert.Equal("me", config.Accounts[2].Owner); // its own value is back
+        config.ApplyPolicy(PolicySettings.None);
+        Assert.Equal("side-project", config.Accounts[1].Owner);
+    }
+
+    [Fact]
+    public void Allowed_hosts_policy_refuses_other_servers_in_words()
+    {
+        var policy = Policy(("AllowedHosts", new[] { "github.com", "ghe.contoso.com" }));
+
+        Assert.Null(AppConfig.HostRefused(policy, "github.com"));
+        Assert.Null(AppConfig.HostRefused(policy, "GHE.contoso.com"));
+        Assert.Equal("Set by your organization: only these servers are allowed: github.com, ghe.contoso.com.", AppConfig.HostRefused(policy, Ghes));
+        Assert.Null(AppConfig.HostRefused(PolicySettings.None, Ghes));
+    }
+
+    [Fact]
+    public void A_refused_server_is_not_opened_from_notifications()
+    {
+        var config = TwoAccounts();
+        config.Normalize();
+        config.ApplyPolicy(Policy(("AllowedHosts", new[] { "github.com" })));
+
+        Assert.Empty(GitHubHosts.Enterprise(config));
+        var text = new ToastCommand(ToastAction.Open, "https://ghes.example.com/x").Format();
+        Assert.Null(ToastCommand.Parse(text, GitHubHosts.Enterprise(config))!.Url);
+    }
+
+    [Fact]
+    public async Task An_account_on_a_refused_server_is_never_used_and_says_why()
+    {
+        var account = new AccountConfig { Id = "w", Host = Ghes, Owner = "contoso" };
+        var reason = AppConfig.HostRefused(Policy(("AllowedHosts", "github.com")), Ghes)!;
+        var source = new BlockedSource(account, reason);
+
+        var snapshot = await source.FetchAsync(CancellationToken.None);
+        var jobs = await source.FetchJobsAsync(Snap(RunState.Failure).Runs[0], CancellationToken.None);
+
+        Assert.Equal(FailureKind.Forbidden, snapshot.Failure);
+        Assert.Equal(reason, snapshot.Error);
+        Assert.Equal(Ghes, snapshot.Host);
+        Assert.Equal(reason, jobs.Error);
+        Assert.Equal(TrayState.Error, TrayStatus.For(snapshot).State);
+    }
+
     // ---------- demo ----------
 
     [Fact]

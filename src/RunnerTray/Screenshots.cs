@@ -15,7 +15,7 @@ internal static class Screenshots
         Directory.CreateDirectory(folder);
         _assets = Path.GetFullPath(Path.Combine(folder, "..", "assets"));
         using var services = live ? Services.Create(AppConfig.Load()) : null;
-        IDataSource source = services is not null ? services.First.Source : new DemoSource();
+        IDataSource source = services?.First is { } first ? first.Source : new DemoSource();
         var snapshot = Task.Run(() => source.FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
         var local = Task.Run(() => source.FetchLocalAsync(CancellationToken.None)).GetAwaiter().GetResult();
 
