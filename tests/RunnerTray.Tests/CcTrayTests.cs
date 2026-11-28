@@ -98,6 +98,27 @@ public class CcTrayTests
     }
 
     [Fact]
+    public void Emoji_in_names_are_kept_so_names_stay_apart()
+    {
+        var rocket = Run(1, "web", RunState.Success, workflow: "\U0001F680 Deploy");
+        var testTube = Run(2, "web", RunState.Success, workflow: "\U0001F9EA Deploy");
+
+        var names = XDocument.Parse(CcTrayWriter.Xml(CcTrayWriter.Projects(Snap(rocket, testTube)))).Root!
+            .Elements("Project").Select(p => (string)p.Attribute("name")!).ToList();
+
+        Assert.Contains("acme/web: \U0001F680 Deploy", names);
+        Assert.Contains("acme/web: \U0001F9EA Deploy", names);
+    }
+
+    [Fact]
+    public void Half_surrogate_pairs_and_control_characters_are_removed()
+    {
+        Assert.Equal("ab", CcTrayWriter.Clean("a\uD83Db\u0001"));
+        Assert.Equal("a\U0001F680", CcTrayWriter.Clean("a\U0001F680\uDE80"));
+        Assert.Equal("tab\tline\n", CcTrayWriter.Clean("tab\tline\n"));
+    }
+
+    [Fact]
     public void Times_are_iso_8601_with_the_offset()
     {
         Assert.Equal("2026-01-02T03:04:05-05:00", CcTrayWriter.Time(new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.FromHours(-5))));
@@ -200,6 +221,15 @@ public class CcTrayTests
     public void Other_host_names_are_refused_so_web_pages_cannot_read_the_feed(string host)
     {
         Assert.Equal(403, Handle($"GET /cctray.xml HTTP/1.1\r\nHost: {host}\r\n").Status);
+    }
+
+    [Theory]
+    [InlineData("GET /cctray.xml HTTP/1.1\r\n")]
+    [InlineData("GET /cctray.xml HTTP/1.0\r\nUser-Agent: old\r\n")]
+    [InlineData("GET /cctray.xml HTTP/1.1\r\nHost:\r\n")]
+    public void A_request_without_a_host_is_refused(string head)
+    {
+        Assert.Equal(403, Handle(head).Status);
     }
 
     [Theory]
