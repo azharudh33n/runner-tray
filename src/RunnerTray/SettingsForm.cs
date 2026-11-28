@@ -208,7 +208,7 @@ internal sealed class SettingsForm : Form
         _events[4].AccessibleDescription = "Notify for runs started by any other event, for example release.";
         Check(notifications, _sound);
         Heading(notifications, "Mute");
-        Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
+        Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name. Put a name with a comma in quotes: \"web/Build, test\".");
         Row(notifications, "Mute pe&ople:", _mutedActors, "Comma-separated GitHub logins. Their runs still show in the panel.");
         Check(notifications, _muteBots);
         Note(notifications, _muteBots, "Accounts whose login ends in [bot], for example dependabot[bot].");
@@ -295,7 +295,7 @@ internal sealed class SettingsForm : Form
         _notifyFixed.Checked = _config.NotifyOnFixed;
         _notifyStill.Checked = _config.NotifyStillFailing;
         _notifyStill.Enabled = _config.NotifyOnFailure;
-        _muted.Text = string.Join(", ", _config.MutedWorkflows);
+        _muted.Text = ListText.Format(_config.MutedWorkflows);
         _mutedActors.Text = string.Join(", ", _config.MutedActors);
         _muteBots.Checked = _config.MuteBots;
         _sound.Checked = _config.PlaySound;
@@ -342,7 +342,7 @@ internal sealed class SettingsForm : Form
             _config.NotifyOnStart = _notifyStart.Checked;
             _config.NotifyOnFixed = _notifyFixed.Checked;
             _config.NotifyStillFailing = _notifyStill.Checked;
-            _config.MutedWorkflows = _muted.Text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            _config.MutedWorkflows = ListText.Parse(_muted.Text);
             _config.MutedActors = SplitList(_mutedActors.Text);
             _config.MuteBots = _muteBots.Checked;
             _config.PlaySound = _sound.Checked;

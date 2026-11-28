@@ -240,7 +240,7 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
 | Run events | all | Which run events notify: Push, Pull request, Schedule, Manual (`workflow_dispatch`) and Other (every other event). |
 | Play a sound | off | Play the Windows notification sound with a notification. |
-| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. **Mute workflow** on a notification adds to this list. |
+| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Put a name that has a comma in double quotes, for example `"web/Build, test"`; Settings does this for you. Case does not matter. **Mute workflow** on a notification adds to this list. |
 | Mute people | none | No notifications for runs started by these GitHub logins, comma-separated. Their runs still show in the panel. |
 | Mute bots | off | No notifications for runs started by bot accounts (logins that end in `[bot]`, for example `dependabot[bot]`). |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
