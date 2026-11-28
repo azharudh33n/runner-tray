@@ -157,8 +157,8 @@ public static class TeamScreenView
             for (var columns = 1; columns <= shown; columns++)
             {
                 var rows = (shown + columns - 1) / columns;
-                var tileWidth = (width - gap * (columns - 1)) / (double)columns;
-                var tileHeight = (height - gap * (rows - 1)) / (double)rows;
+                var tileWidth = (width - ((double)gap * (columns - 1))) / columns;
+                var tileHeight = (height - ((double)gap * (rows - 1))) / rows;
                 var size = Math.Min(tileHeight, tileWidth / MinAspect);
                 if (size > best.Size)
                 {

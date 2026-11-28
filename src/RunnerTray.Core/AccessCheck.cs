@@ -28,12 +28,7 @@ public sealed record AccessState(string? Login, string Owner, bool? Installation
     {
         var who = Login is null ? "signed-in user not known yet" : $"signed in as {Login}";
         var owner = Owner.Length == 0 ? "your account" : Owner;
-        var installation = InstallationFound switch
-        {
-            true => "yes",
-            false => "no",
-            null => "not checked",
-        };
+        var installation = InstallationFound is not { } found ? "not checked" : found ? "yes" : "no";
         return $"{who}; {owner}: installation found {installation}, SSO needed {(SsoRequired ? "yes" : "no")}";
     }
 }

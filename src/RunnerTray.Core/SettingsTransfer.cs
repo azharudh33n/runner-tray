@@ -277,7 +277,7 @@ public static class SettingsTransfer
     /// What changes in the accounts, in words. The same number of accounts on the same servers: each changed
     /// setting, with the account's name first when there are several. Otherwise one line with both lists.
     /// </summary>
-    private static IEnumerable<string> AccountChanges(IReadOnlyList<AccountConfig> before, IReadOnlyList<AccountConfig> after)
+    private static IEnumerable<string> AccountChanges(List<AccountConfig> before, List<AccountConfig> after)
     {
         var sameShape = before.Count == after.Count
             && before.Zip(after).All(p => p.First.Host.Equals(p.Second.Host, StringComparison.OrdinalIgnoreCase));

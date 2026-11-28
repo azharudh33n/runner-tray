@@ -14,12 +14,7 @@ public sealed record OwnerChoice(string Login, bool IsOrg, bool? Installed)
             ? Lang.Format(Strings.OwnerYourAccount, Login, Installation)
             : Lang.Format(Strings.OwnerOrganization, Login, Installation);
 
-    private string Installation => Installed switch
-    {
-        true => Strings.OwnerInstalled,
-        false => Strings.OwnerNotInstalled,
-        null => "",
-    };
+    private string Installation => Installed is not { } installed ? "" : installed ? Strings.OwnerInstalled : Strings.OwnerNotInstalled;
 }
 
 /// <summary>The signed-in user and the owners they can watch, for the welcome window.</summary>
