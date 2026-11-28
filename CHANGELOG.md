@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Notifications with buttons:** run notifications are Windows toasts with **Open run**, **Open logs** (the failed job's logs) and **Mute workflow**. Optional sound (Settings, **Play a sound**). If Windows cannot show toasts, RunnerTray uses the old notification.
+- **Less noise:** mute people and bots (such as dependabot) in Settings, and choose which run events notify: push, pull request, schedule, manual or other. Muted runs still show in the panel.
 - **Start with Windows** says its state in words: the tray menu shows "Start with Windows: on" with a check mark, or "Start with Windows: off". The menu stays open after you select it, a notification confirms the change, and screen readers say "checked" or "not checked". (Before, on and off looked the same.)
 - After a new install, a notification says RunnerTray is running, where its icon is, and that it starts with Windows.
 - A **Settings** button (⚙) in the panel header. In Settings, runner fields that do not apply are turned off, and notification options are in the order a run goes through them.

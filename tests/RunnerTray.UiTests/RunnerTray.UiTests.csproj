@@ -16,8 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Build the app first; the tests start its exe. -->
-    <ProjectReference Include="..\..\src\RunnerTray\RunnerTray.csproj" ReferenceOutputAssembly="false" />
+    <!-- Build the app first; the tests start its exe. The app targets a newer Windows version (toasts), so only build it. -->
+    <ProjectReference Include="..\..\src\RunnerTray\RunnerTray.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
   </ItemGroup>
 
 </Project>

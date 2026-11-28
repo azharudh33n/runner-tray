@@ -51,10 +51,13 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
   RunnerTray shows which repository and job each container is running, with a
   live timer.
 - **Notifications** when a run fails, is fixed, or is still failing (optional: when a run starts or
-  passes). Several events in one refresh come as one notification. Click it to open the run. Mute
-  a repository or workflow in **Settings**. Right-click the icon, then **Notifications** to pause
-  for 1 hour or until tomorrow. RunnerTray stays quiet while a full-screen app or presentation
-  runs; Windows Do Not Disturb also applies.
+  passes). Several events in one refresh come as one notification. Click it to open the run, or
+  use its buttons: **Open run**, **Open logs** (the failed job's logs) and **Mute workflow**. Mute
+  workflows, people and bots (such as dependabot), or choose which run events notify, in
+  **Settings**. Right-click the icon, then **Notifications** to pause for 1 hour or until
+  tomorrow. RunnerTray stays quiet while a full-screen app or presentation runs; Windows Do Not
+  Disturb also applies. If RunnerTray is closed when you click a button, Windows starts it and
+  RunnerTray then does what you clicked.
 
   ![Notification for a failed run](docs/notification.png)
 
@@ -202,7 +205,11 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Docker label on this PC | off | Label of runner containers on this PC, for example `ci-job=build-box`. Turns on **This machine**. |
 | Runner work folder | `/actions-runner/_work` | Work folder inside those containers. |
 | Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
-| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. |
+| Run events | all | Which run events notify: Push, Pull request, Schedule, Manual (`workflow_dispatch`) and Other (every other event). |
+| Play a sound | off | Play the Windows notification sound with a notification. |
+| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. **Mute workflow** on a notification adds to this list. |
+| Mute people | none | No notifications for runs started by these GitHub logins, comma-separated. Their runs still show in the panel. |
+| Mute bots | off | No notifications for runs started by bot accounts (logins that end in `[bot]`, for example `dependabot[bot]`). |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |

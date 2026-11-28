@@ -16,6 +16,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly IDataSource _source;
     private readonly Updater _updater = new();
     private readonly NotifyIcon _icon;
+    private readonly Toasts? _toasts; // null in demo mode and UI tests, or when Windows has no toasts: balloons then
     private readonly PopupForm _popup;
     private readonly System.Windows.Forms.Timer _pollTimer = new();
     private readonly System.Windows.Forms.Timer _localTimer = new() { Interval = 5000 };
@@ -93,6 +94,13 @@ internal sealed class TrayApp : ApplicationContext
         {
             if (_balloonUrl is not null) Proc.Open(_balloonUrl);
         };
+
+        // Toasts register RunnerTray with Windows (registry), so demo mode and UI tests never use them.
+        _toasts = options.Demo ? null : Toasts.TryCreate();
+        if (_toasts is not null)
+        {
+            _toasts.Activated += (_, command) => Post(() => OnToastActivated(command));
+        }
         _hotkey.Pressed += (_, _) => TogglePopup(fromKeyboard: true);
         ApplyHotkey();
 
@@ -341,9 +349,87 @@ internal sealed class TrayApp : ApplicationContext
     {
         var result = NotificationPolicy.Evaluate(_notified, snapshot, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
         _notified = result.Memory;
-        if (NotificationPolicy.Message(result.Notifications) is { } message)
+        if (NotificationPolicy.Message(result.Notifications, snapshot.Owner) is { } message)
         {
-            Balloon(message.Title, message.Text, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info, message.Url);
+            Show(message, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info);
+        }
+    }
+
+    /// <summary>A click on a toast or one of its buttons. Runs on the UI thread.</summary>
+    private void OnToastActivated(ToastCommand command)
+    {
+        Log.Info($"Toast clicked: {command.Action}.");
+        switch (command.Action)
+        {
+            case ToastAction.Open when command.Url is not null: Proc.Open(command.Url); break;
+            case ToastAction.Open: OpenPopup(); break;
+            case ToastAction.OpenLogs: _ = OpenLogsAsync(command); break;
+            case ToastAction.Mute when command.Mute is not null: MuteWorkflow(command.Mute); break;
+        }
+    }
+
+    /// <summary>Opens the failed job's logs. Reads the run's jobs once (one request, on click); else opens the run.</summary>
+    private async Task OpenLogsAsync(ToastCommand command)
+    {
+        var run = _last?.Runs.FirstOrDefault(r => r.Id == command.RunId);
+        JobsResult? jobs = null;
+        if (run is not null && run.State == RunState.Failure)
+        {
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                jobs = await _source.FetchJobsAsync(run, timeout.Token);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Could not read the jobs for Open logs: {ex.Message}");
+            }
+        }
+
+        var url = run is not null ? NotificationPolicy.LogsUrl(run, jobs) : command.Url;
+        if (url is not null)
+        {
+            Proc.Open(url);
+        }
+        else
+        {
+            OpenPopup();
+        }
+    }
+
+    /// <summary>"Mute workflow" on a toast: adds it to the mute list and saves the settings.</summary>
+    private void MuteWorkflow(string pattern)
+    {
+        if (!NotificationPolicy.AddMute(_config, pattern))
+        {
+            return;
+        }
+
+        Log.Info($"Muted from a notification: {pattern}.");
+        var saved = TrySaveConfig();
+        Balloon("Workflow muted", saved
+            ? $"{pattern} does not notify any more. Change this in Settings, Notifications."
+            : $"{pattern} does not notify until RunnerTray closes. The settings could not be saved.", saved ? ToolTipIcon.Info : ToolTipIcon.Warning, null);
+    }
+
+    /// <summary>Saves the settings after a change outside the Settings window. False when it failed.</summary>
+    private bool TrySaveConfig()
+    {
+        // Demo mode never writes the settings file; a broken file is kept for the user to fix.
+        if (_options.Demo || _config.LoadError is not null)
+        {
+            return true;
+        }
+
+        try
+        {
+            _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
+            _config.Save();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -361,19 +447,9 @@ internal sealed class TrayApp : ApplicationContext
     private void PauseNotifications(DateTimeOffset? until)
     {
         _config.NotificationsPausedUntil = until;
-
-        // Demo mode never writes the settings file; a broken file is kept for the user to fix.
-        if (!_options.Demo && _config.LoadError is null)
+        if (!TrySaveConfig())
         {
-            try
-            {
-                _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
-                _config.Save();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                Balloon("RunnerTray", "The pause could not be saved. It ends when RunnerTray closes.", ToolTipIcon.Warning, null);
-            }
+            Balloon("RunnerTray", "The pause could not be saved. It ends when RunnerTray closes.", ToolTipIcon.Warning, null);
         }
 
         Log.Info(until is null ? "Notifications resumed." : $"Notifications paused until {until.Value.ToLocalTime():g}.");
@@ -387,15 +463,28 @@ internal sealed class TrayApp : ApplicationContext
         _resumeItem.Enabled = paused is not null;
     }
 
-    private void Balloon(string title, string text, ToolTipIcon icon, string? url)
+    /// <summary>
+    /// Shows a notification: a toast when Windows can, otherwise a balloon. Every notification goes
+    /// through here. A click opens <paramref name="url"/> when it is set.
+    /// </summary>
+    private void Balloon(string title, string text, ToolTipIcon icon, string? url) =>
+        Show(new NotificationMessage(title, text, icon == ToolTipIcon.Error, url), icon);
+
+    /// <summary>Shows a message as a toast (with buttons when it is about a run), or as a balloon when toasts fail.</summary>
+    private void Show(NotificationMessage message, ToolTipIcon icon)
     {
         if (_options.TestUi is not null)
         {
             return; // UI tests start many copies; they must not fill the user's screen with notifications
         }
 
-        _balloonUrl = url;
-        _icon.ShowBalloonTip(8000, title, text, icon);
+        if (_toasts?.Show(message, _config.PlaySound) == true)
+        {
+            return;
+        }
+
+        _balloonUrl = message.Url;
+        _icon.ShowBalloonTip(8000, message.Title, message.Text, icon);
     }
 
     private void OnProblem(object? sender, string message) => Post(() =>

@@ -60,7 +60,8 @@ internal static class Program
         using var mutex = new Mutex(true, SingleInstance.MutexName, out var firstInstance);
         if (!firstInstance && options.TestUi is null)
         {
-            SingleInstance.SignalFirst(); // the running copy opens its panel
+            // The running copy opens its panel. A toast click reaches the running copy through Windows itself.
+            if (!Toasts.StartedByClick(args)) SingleInstance.SignalFirst();
             return 0;
         }
 

@@ -12,8 +12,9 @@ namespace RunnerTray;
 /// Portable: wherever the user extracted the zip.
 ///
 /// Outside the install folder RunnerTray creates: the sign-in in Windows Credential Manager,
-/// the Start with Windows registry values (<see cref="StartupEntry"/>), %LOCALAPPDATA%\RunnerTray-data (cache, logs, last data)
-/// and %APPDATA%\RunnerTray (settings). <see cref="CleanUp"/> removes them.
+/// the Start with Windows registry values (<see cref="StartupEntry"/>), %LOCALAPPDATA%\RunnerTray-data (cache, logs, last data),
+/// %APPDATA%\RunnerTray (settings) and the toast notification registration (<see cref="ToastRegistration"/>).
+/// <see cref="CleanUp"/> removes them.
 /// </summary>
 internal static class Uninstall
 {
@@ -33,6 +34,9 @@ internal static class Uninstall
     }
 
     public static bool Installed => InstallRoot is not null;
+
+    /// <summary>The folder with RunnerTray's programs: the install folder, or the portable folder.</summary>
+    public static string AppFolder => InstallRoot ?? AppContext.BaseDirectory;
 
     /// <summary>The program Start with Windows should run: the stable launcher when installed.</summary>
     public static string LaunchPath =>
@@ -60,6 +64,7 @@ internal static class Uninstall
     {
         Try(StartupEntry.CurrentUser.Remove);
         Try(() => new CredentialManagerStore().Delete("github"));
+        Try(() => Toasts.Uninstall(AppFolder));
         Try(() =>
         {
             if (Directory.Exists(DataFolder.Path)) Directory.Delete(DataFolder.Path, recursive: true);

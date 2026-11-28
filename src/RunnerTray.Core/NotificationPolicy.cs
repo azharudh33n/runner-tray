@@ -6,8 +6,15 @@ public enum NotificationKind { Failed, StillFailing, Fixed, Passed, Started }
 /// <summary>One run event to tell the user about.</summary>
 public sealed record RunNotification(NotificationKind Kind, RunInfo Run);
 
-/// <summary>Text for one balloon. Url is the run to open when the user clicks it.</summary>
-public sealed record NotificationMessage(string Title, string Text, bool IsError, string? Url);
+/// <summary>Text for one notification. Url is the page to open when the user clicks it.</summary>
+public sealed record NotificationMessage(string Title, string Text, bool IsError, string? Url)
+{
+    /// <summary>The run that the buttons act on (Open run, Open logs). Null for app messages: no buttons.</summary>
+    public RunInfo? Run { get; init; }
+
+    /// <summary>Pattern that "Mute workflow" adds to the mute list. Null when the message is about more than one workflow.</summary>
+    public string? MutePattern { get; init; }
+}
 
 /// <summary>The latest finished result of one workflow on one branch.</summary>
 public sealed record WorkflowResult(RunState State, DateTimeOffset Created);
@@ -29,10 +36,14 @@ public sealed record NotificationResult(NotificationMemory Memory, IReadOnlyList
 
 /// <summary>
 /// Decides which run notifications to show after a refresh: started, failed, fixed, still failing and
-/// passed. Applies the settings, the mute list, the pause and Windows "do not disturb". No UI.
+/// passed. Applies the settings, the mute rules (workflows, people, bots, events), the pause and Windows
+/// "do not disturb". No UI.
 /// </summary>
 public static class NotificationPolicy
 {
+    /// <summary>The run event groups a user can choose in <see cref="AppConfig.NotifyEvents"/>.</summary>
+    public static readonly IReadOnlyList<string> EventGroups = new[] { "push", "pull_request", "schedule", "workflow_dispatch", "other" };
+
     /// <summary>Most results to remember. Above this, results for runs no longer listed are forgotten.</summary>
     public const int MaxResults = 1000;
 
@@ -95,13 +106,79 @@ public static class NotificationPolicy
         }
 
         var memory = new NotificationMemory(runs, results, true);
-        if (windowsQuiet || IsPaused(config, now))
+        if (!CanNotifyNow(config, now, windowsQuiet))
         {
             return new NotificationResult(memory, Array.Empty<RunNotification>());
         }
 
-        var shown = events.Where(e => !IsMuted(e.Run, snapshot.Owner, config.MutedWorkflows)).ToList();
+        var shown = events.Where(e => Allows(e.Run, snapshot.Owner, config)).ToList();
         return new NotificationResult(memory, shown);
+    }
+
+    /// <summary>
+    /// True when any notification may be shown now: not paused, and no full-screen app or presentation runs.
+    /// Use it for every notification about runs or runners.
+    /// </summary>
+    /// <param name="config">The settings with the pause.</param>
+    /// <param name="now">Current time.</param>
+    /// <param name="windowsQuiet">True while a full-screen app or a presentation runs.</param>
+    public static bool CanNotifyNow(AppConfig config, DateTimeOffset now, bool windowsQuiet) =>
+        !windowsQuiet && !IsPaused(config, now);
+
+    /// <summary>True when the mute rules allow a notification about this run: workflow, people, bots and events.</summary>
+    public static bool Allows(RunInfo run, string owner, AppConfig config) =>
+        !IsMuted(run, owner, config.MutedWorkflows)
+        && !IsMutedActor(run.Actor, config)
+        && config.NotifyEvents.Contains(EventGroup(run.Event), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>True when the login is in the muted people list, or is a bot and bots are muted. Case does not matter.</summary>
+    public static bool IsMutedActor(string actor, AppConfig config)
+    {
+        var login = (actor ?? "").Trim();
+        if (login.Length == 0)
+        {
+            return false;
+        }
+
+        return (config.MuteBots && login.EndsWith("[bot]", StringComparison.OrdinalIgnoreCase))
+            || config.MutedActors.Any(a => a.Equals(login, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The group of a GitHub run event for <see cref="AppConfig.NotifyEvents"/>: push, pull_request (also
+    /// pull_request_target), schedule, workflow_dispatch, or other for every other event.
+    /// </summary>
+    public static string EventGroup(string runEvent) => (runEvent ?? "").Trim().ToLowerInvariant() switch
+    {
+        "push" => "push",
+        "pull_request" or "pull_request_target" => "pull_request",
+        "schedule" => "schedule",
+        "workflow_dispatch" => "workflow_dispatch",
+        _ => "other",
+    };
+
+    /// <summary>The mute pattern for one workflow: "owner/repo/Workflow name", or "repo/Workflow name" without an owner.</summary>
+    public static string MutePattern(RunInfo run, string owner) =>
+        owner.Length > 0 ? $"{owner}/{run.Repo}/{run.Workflow}" : $"{run.Repo}/{run.Workflow}";
+
+    /// <summary>Adds a pattern to the workflow mute list. False when the list has it already (case does not matter).</summary>
+    public static bool AddMute(AppConfig config, string pattern)
+    {
+        var p = (pattern ?? "").Trim().Trim('/').Trim();
+        if (p.Length == 0 || config.MutedWorkflows.Contains(p, StringComparer.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        config.MutedWorkflows.Add(p);
+        return true;
+    }
+
+    /// <summary>The logs page for "Open logs": the first failed job, or the run page when no job failed or jobs are unknown.</summary>
+    public static string LogsUrl(RunInfo run, JobsResult? jobs)
+    {
+        var failed = jobs?.Jobs.FirstOrDefault(j => j.State == RunState.Failure && !j.Skipped && j.Url.Length > 0);
+        return failed?.Url ?? run.Url;
     }
 
     private static NotificationKind? Kind(RunState state, RunState? last, AppConfig config)
@@ -186,8 +263,10 @@ public static class NotificationPolicy
         return $"paused until {day}{until:t}";
     }
 
-    /// <summary>One balloon for the events of one refresh, or null when there are none.</summary>
-    public static NotificationMessage? Message(IReadOnlyList<RunNotification> notifications)
+    /// <summary>One notification for the events of one refresh, or null when there are none.</summary>
+    /// <param name="notifications">The events to tell.</param>
+    /// <param name="owner">The watched owner, for the "Mute workflow" pattern. Empty: unknown.</param>
+    public static NotificationMessage? Message(IReadOnlyList<RunNotification> notifications, string owner = "")
     {
         if (notifications.Count == 0)
         {
@@ -200,7 +279,11 @@ public static class NotificationPolicy
         {
             var run = notifications[0].Run;
             var actor = notifications[0].Kind == NotificationKind.Passed ? "" : $" ({run.Actor})";
-            return new NotificationMessage($"{run.Repo} {Verb(notifications[0].Kind)}", $"{run.Workflow} on {run.Branch}{actor}", isError, run.Url);
+            return new NotificationMessage($"{run.Repo} {Verb(notifications[0].Kind)}", $"{run.Workflow} on {run.Branch}{actor}", isError, run.Url)
+            {
+                Run = run,
+                MutePattern = MutePattern(run, owner),
+            };
         }
 
         var groups = notifications.GroupBy(n => n.Kind).OrderBy(g => g.Key).ToList();
@@ -217,7 +300,13 @@ public static class NotificationPolicy
             lines.Add($"and {ordered.Count - MaxLines} more");
         }
 
-        return new NotificationMessage(title, string.Join(Environment.NewLine, lines), isError, latest.Run.Url);
+        // "Mute workflow" only when every run is of the same workflow; otherwise it is not clear what it mutes.
+        var oneWorkflow = notifications.Select(n => (n.Run.Repo, n.Run.Workflow)).Distinct().Count() == 1;
+        return new NotificationMessage(title, string.Join(Environment.NewLine, lines), isError, latest.Run.Url)
+        {
+            Run = latest.Run,
+            MutePattern = oneWorkflow ? MutePattern(latest.Run, owner) : null,
+        };
     }
 
     private static string Verb(NotificationKind kind) => kind switch
