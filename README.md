@@ -224,13 +224,13 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Setting | Default | Meaning |
 |---|---|---|
 | Owner | you | GitHub user or organization to watch. |
-| Repositories | all | Names to watch. Empty: every repository with a push in the last *Look back* days (at most 40). |
+| Repositories | all | Names to watch. At most 100: each repository costs one request per refresh. Empty: every repository with a push in the last *Look back* days (at most 40). |
 | Look back (days) | 2 | How far back to look for active repositories. |
 | Runs shown | 15 | Number of runs in the panel. |
 | Hide passing runs | off | Leave passing runs out of the list. The summary line still counts them. |
-| Branches | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. |
+| Branches | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. At most 50. |
 | Only my runs | off | Only runs you started. Applies to the list, the tray icon and notifications. With this setting or one exact branch name, GitHub filters the runs, so the list stays full. |
-| Pinned repositories | none | Runs of these repositories come first in the list. Nothing is hidden. |
+| Pinned repositories | none | Runs of these repositories come first in the list. Nothing is hidden. At most 50. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
 | Self-hosted runners | on | Show the organization's runners (organization admins only). |
 | Runner name contains | all | Only show runners whose name contains this text. |
@@ -242,8 +242,8 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
 | Run events | all | Which run events notify: Push, Pull request, Schedule, Manual (`workflow_dispatch`) and Other (every other event). |
 | Play a sound | off | Play the Windows notification sound with a notification. |
-| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Put a name that has a comma in double quotes, for example `"web/Build, test"`; Settings does this for you. Case does not matter. **Mute workflow** on a notification adds to this list. |
-| Mute people | none | No notifications for runs started by these GitHub logins, comma-separated. Their runs still show in the panel. |
+| Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Put a name that has a comma in double quotes, for example `"web/Build, test"`; Settings does this for you. Case does not matter. **Mute workflow** on a notification adds to this list. At most 100. |
+| Mute people | none | No notifications for runs started by these GitHub logins, comma-separated. Their runs still show in the panel. At most 50. |
 | Mute bots | off | No notifications for runs started by bot accounts (logins that end in `[bot]`, for example `dependabot[bot]`). |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
 | Theme | System | Panel colours. **System** follows **Settings > Personalization > Colors > Choose your app mode** and changes when Windows does; or **Light** or **Dark**. High contrast mode always uses your system colours. |
@@ -265,7 +265,9 @@ To give your team the same watch list, filters and notification rules:
 
 The file never contains your sign-in or tokens. Personal settings stay on each PC: shortcut key,
 refresh interval, updates, a notification pause, sound, theme, grouping and compact rows. The Docker label and work folder are in the
-file only if you select **Include Docker settings when exporting**. Settings that a version of
+file only if you select **Include Docker settings when exporting**. Lists longer than the limits in
+the table above are cut, and the import says so first, for example "500 repositories; only the first
+100 are kept". Settings that a version of
 RunnerTray does not know are ignored, so the file also works across versions.
 
 ### Runner health

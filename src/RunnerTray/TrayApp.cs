@@ -50,7 +50,8 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp(StartOptions options)
     {
         _options = options;
-        var portableFirstStart = !options.Demo && !Uninstall.Installed && !File.Exists(AppConfig.FilePath); // Load creates the file
+        // Checked before Load, which creates the file. Covers the portable zip, where Velopack reports no first run.
+        var showWelcome = FirstStart.ShowWelcome(options.Demo, options.FirstRun, File.Exists(AppConfig.FilePath));
         _config = options.Demo ? new AppConfig() : AppConfig.Load();
 
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
@@ -124,7 +125,7 @@ internal sealed class TrayApp : ApplicationContext
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
         if (!options.Demo) _ = ShowWhatsNewAsync();
-        if (options.FirstRun || portableFirstStart) _ = ShowWelcomeAsync();
+        if (showWelcome) _ = ShowWelcomeAsync();
 
         switch (options.TestUi)
         {
