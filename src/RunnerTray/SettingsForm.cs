@@ -397,7 +397,7 @@ internal sealed class SettingsForm : Form
         var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         var file = new LinkLabel { Text = "Open settings file", AutoSize = true, Margin = new Padding(0, 8, 24, 0) };
-        file.LinkClicked += (_, _) => Proc.Open(AppConfig.FilePath);
+        file.LinkClicked += (_, _) => Proc.OpenLocal(AppConfig.FilePath);
         buttons.Controls.AddRange(new Control[] { cancel, save, file });
         AcceptButton = save;
         CancelButton = cancel;

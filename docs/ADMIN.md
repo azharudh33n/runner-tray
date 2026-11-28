@@ -132,7 +132,7 @@ own value stays in `config.json`; when you remove the policy, the user's value c
 | `ForceStartWithWindows` | DWORD | `1`: RunnerTray adds its Start with Windows entry and the user cannot turn it off. RunnerTray must run once to add the entry. |
 | `Owner` | String | The GitHub user or organization to watch, for example `contoso`. Empty: the account each user signs in with. Applies to the first github.com account only (see below). |
 | `Repos` | String | Repositories to watch, comma-separated, for example `web, api, mobile`. At most 100. Empty: every repository with recent pushes. Applies to the first github.com account only. |
-| `AllowedHosts` | Multi-string | The GitHub servers RunnerTray may connect to, one host name per line, for example `github.com` and `github.contoso.com` (GitHub Enterprise Server). Include `github.com` if users may watch github.com accounts. |
+| `AllowedHosts` | Multi-string | The GitHub servers that accounts may use, one host name per line, for example `github.com` and `github.contoso.com` (GitHub Enterprise Server). `https://github.contoso.com/` and a port (`github.contoso.com:8443`) are accepted. Include `github.com` if users may watch github.com accounts. Update checks still go to GitHub Releases on github.com (turn them off with `AutoUpdate`). |
 | `FeedAllowed` | DWORD | `1`: the user may turn on the local CCTray feed. `0`: the feed stays off. |
 | `Hotkey` | String | The shortcut key that opens the panel, for example `Ctrl+Alt+Shift+R`. Empty: no shortcut. |
 
@@ -202,7 +202,7 @@ folder and the data folders below.
 | Program (installed) | `%LOCALAPPDATA%\RunnerTray` |
 | Settings | `%APPDATA%\RunnerTray\config.json` (roams with the user profile) |
 | Cache, last runs, logs | `%LOCALAPPDATA%\RunnerTray-data` (logs in `logs`) |
-| Sign-in | Windows Credential Manager, generic credential `RunnerTray:github`, for the user only |
+| Sign-in | Windows Credential Manager, generic credentials for the user only: `RunnerTray:github` (the first account) and `RunnerTray:account-<id>` (each other account) |
 | Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `RunnerTray` |
 | Notification registration | `HKCU\Software\Classes\AppUserModelId` and `HKCU\Software\Classes\CLSID` (Windows toasts) |
 | Preset for new users | `%ProgramData%\RunnerTray\preset.json` (you create it) |

@@ -11,6 +11,9 @@ public sealed record TokenSet(string AccessToken, string? RefreshToken, DateTime
 {
     /// <summary>True for a personal access token the user pasted. It is never refreshed.</summary>
     public bool Pasted { get; init; }
+
+    /// <summary>The server the token was saved for. Null in tokens saved before 1.3: github.com.</summary>
+    public string? Host { get; init; }
 }
 
 public enum DeviceFlowError { Expired, Denied, BadRefreshToken, Disabled, Network, Other }

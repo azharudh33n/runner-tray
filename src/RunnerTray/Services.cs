@@ -10,7 +10,7 @@ internal sealed class AccountServices : IDisposable
     {
         Account = account;
         Flow = FlowFor(account);
-        SignedIn = new SignedInTokenSource(store, RefreshAsync, key: account.SecretKey);
+        SignedIn = new SignedInTokenSource(store, RefreshAsync, key: account.SecretKey, host: account.Host);
         var sources = new List<ITokenSource>();
         foreach (var kind in AccountTokens.Plan(account, config.Accounts))
         {

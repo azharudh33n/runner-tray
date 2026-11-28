@@ -590,6 +590,12 @@ internal sealed class PopupForm : Form
         var s = section.Snapshot;
         var filterNote = section.FilterNote;
         RunInfo? reload = null;
+        if (s.Blocked)
+        {
+            // An account on a server the organization does not allow: never read. Its section says so.
+            AddRow(new RowControl { Compact = true, Dot = Theme.Gray, Glyph = Glyph.Dash, StateWords = "Not used", Title = s.Error ?? PolicySettings.Note });
+            return null;
+        }
 
         // 2. Recent runs.
         var visible = RunLogic.Visible(s.Runs, _hidePassing);
@@ -830,6 +836,11 @@ internal sealed class PopupForm : Form
     /// <summary>The banner for one account's refresh: text (null: none), action and whether it is urgent.</summary>
     private static (string? Text, BannerAction? Action, bool Urgent) BannerFor(Snapshot s)
     {
+        if (s.Blocked)
+        {
+            return (null, null, true); // said in the account's section, not as a problem to fix
+        }
+
         if (s.Access is { } access && s.Failure is FailureKind.None or FailureKind.Forbidden or FailureKind.NotFound)
         {
             // Organization access problems (R4): each names the cause and opens the page that fixes it.

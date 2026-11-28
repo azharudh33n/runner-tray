@@ -19,8 +19,14 @@ Once a fix is released, the advisory is published and you are credited, unless y
 - **No secret in the app.** Sign-in uses GitHub's device flow, which needs only the public client ID.
 - **Tokens stay on your PC.** They are stored in Windows Credential Manager, encrypted for your Windows
   user, and refreshed automatically. Logs never contain tokens.
-- **Only GitHub.** RunnerTray talks to `github.com` and `api.github.com` (and to Docker on your PC if
-  you turn that on). It sends no telemetry.
+- **Only GitHub.** RunnerTray talks to `github.com` and `api.github.com`, to the GitHub Enterprise
+  Servers you add as accounts, and to Docker on your PC if you turn that on. The optional CCTray feed
+  listens on `127.0.0.1` only. It sends no telemetry.
+- **Each token stays with its server.** A saved token is used only on the server it was made for. If
+  the settings give an account another server, RunnerTray treats it as signed out. The GitHub CLI token
+  is always read for one named server (`gh auth token --hostname`).
+- **Links open only GitHub pages.** Links from GitHub's answers open only https pages on github.com and
+  on your accounts' servers, never a file, a network share or another program.
 - **Verifiable builds.** Releases are built from this repository by GitHub Actions. Each release has
   SHA-256 checksums (`SHA256SUMS.txt`) and a
   [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations).

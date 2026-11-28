@@ -81,7 +81,7 @@ internal sealed class AccountForm : Form
         var note = new Label { Text = mineNote, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
         grid.Controls.Add(note);
         grid.SetColumnSpan(note, 2);
-        Row("Pi&nned repositories:", _pinned, "Comma-separated names. Their runs come first.");
+        Row("Pinn&ed repositories:", _pinned, "Comma-separated names. Their runs come first.");
         Row("&Client ID:", _clientId, "GitHub Enterprise Server only, optional: the client ID of a GitHub App or OAuth app your administrator registered, for Sign in with GitHub. Without it, use the GitHub CLI or a token.");
         _host.TextChanged += (_, _) => SyncClientId();
 

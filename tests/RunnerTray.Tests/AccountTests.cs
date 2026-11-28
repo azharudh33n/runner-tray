@@ -140,9 +140,172 @@ public class AccountTests
     [Fact]
     public void GitHub_cli_asks_for_the_token_of_the_server()
     {
-        Assert.Equal(new[] { "auth", "token" }, GitHubCliTokenSource.Arguments(null));
-        Assert.Equal(new[] { "auth", "token" }, GitHubCliTokenSource.Arguments("github.com"));
+        // Always with --hostname: GH_HOST or a server-only gh login must never give a server's token for api.github.com.
+        Assert.Equal(new[] { "auth", "token", "--hostname", "github.com" }, GitHubCliTokenSource.Arguments(null));
+        Assert.Equal(new[] { "auth", "token", "--hostname", "github.com" }, GitHubCliTokenSource.Arguments("GitHub.com"));
         Assert.Equal(new[] { "auth", "token", "--hostname", Ghes }, GitHubCliTokenSource.Arguments(Ghes));
+    }
+
+    // ---------- links (round 2) ----------
+
+    [Theory]
+    [InlineData("https://github.com/acme/web/actions/runs/1", true)]
+    [InlineData("https://ghes.example.com/acme/web/pull/7", true)]
+    [InlineData("https://www.githubstatus.com/", true)]
+    [InlineData("file:///C:/Windows/System32/calc.exe", false)]
+    [InlineData(@"\\evil.example\share\x.exe", false)]
+    [InlineData("search-ms:query=x&crumb=location:\\\\evil.example\\share", false)]
+    [InlineData("http://ghes.example.com/acme/web", false)]
+    [InlineData("https://other.example.com/acme/web", false)]
+    [InlineData("https://ghes.example.com.evil.example/x", false)]
+    [InlineData("C:\\Windows\\System32\\calc.exe", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Only_github_and_configured_server_pages_are_opened(string? url, bool allowed) =>
+        Assert.Equal(allowed, Proc.IsAllowedPage(url, new[] { Ghes }));
+
+    [Fact]
+    public void A_server_page_is_not_opened_when_the_server_is_not_an_account()
+    {
+        Assert.False(Proc.IsAllowedPage("https://ghes.example.com/acme/web/pull/7", Array.Empty<string>()));
+        Assert.False(Proc.IsAllowedPage("https://ghes.example.com/login/device", null));
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\me\AppData\Local\RunnerTray-data\logs", true)]
+    [InlineData(@"C:\Users\me\AppData\Roaming\RunnerTray\config.json", true)]
+    [InlineData(@"\\evil.example\share\x.exe", false)]
+    [InlineData("https://github.com/", false)]
+    [InlineData(@"C:\Users\me\..\..\Windows\x.exe", false)]
+    [InlineData("search-ms:query=x", false)]
+    public void Local_paths_are_only_full_paths_on_this_pc(string path, bool allowed) =>
+        Assert.Equal(allowed, Proc.IsLocalPath(path));
+
+    // ---------- tokens bound to their server (round 2) ----------
+
+    [Fact]
+    public async Task A_saved_token_is_not_used_for_another_server()
+    {
+        var store = new MemorySecretStore();
+        using (var dotcom = new SignedInTokenSource(store, (_, _) => throw new InvalidOperationException(), key: "github", host: "github.com"))
+        {
+            dotcom.Save(new TokenSet("dotcom-token", null, null, null));
+        }
+
+        // config.json now says {"id":"github","host":"evil.example"}: the github.com token must not go there.
+        using var moved = new SignedInTokenSource(store, (_, _) => throw new InvalidOperationException(), key: "github", host: "evil.example");
+
+        Assert.Null(await moved.GetTokenAsync(CancellationToken.None));
+        Assert.False(moved.IsSignedIn);
+        Assert.False(await moved.TryRefreshAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_token_from_1_2_without_a_server_is_for_github_com_only()
+    {
+        var store = new MemorySecretStore();
+        store.Write("github", """{"AccessToken":"old","RefreshToken":null,"AccessExpires":null,"RefreshExpires":null}""");
+        using var dotcom = new SignedInTokenSource(store, (_, _) => throw new InvalidOperationException(), key: "github");
+        using var server = new SignedInTokenSource(store, (_, _) => throw new InvalidOperationException(), key: "github", host: Ghes);
+
+        Assert.Equal("old", await dotcom.GetTokenAsync(CancellationToken.None));
+        Assert.Null(await server.GetTokenAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_saved_token_remembers_its_server()
+    {
+        var store = new MemorySecretStore();
+        using var source = new SignedInTokenSource(store, (_, _) => throw new InvalidOperationException(), key: "account-w", host: Ghes);
+
+        source.SavePasted("ghp_x");
+
+        Assert.Contains("\"Host\":\"ghes.example.com\"", store.Read("account-w"), StringComparison.Ordinal);
+        Assert.Equal("ghp_x", await source.GetTokenAsync(CancellationToken.None));
+    }
+
+    // ---------- generated account IDs (round 2) ----------
+
+    [Fact]
+    public void Generated_account_ids_are_saved_right_after_loading()
+    {
+        var path = TempFile($$"""{"accounts":[{"id":"w","host":"{{Ghes}}"},{"id":"w","owner":"dup"},{"owner":"noid"}]}""");
+
+        var first = AppConfig.Load(path);
+        var second = AppConfig.Load(path);
+
+        Assert.Equal(first.Accounts.Select(a => a.Id), second.Accounts.Select(a => a.Id)); // the same IDs: the sign-ins stay
+        Assert.Equal(3, first.Accounts.Select(a => a.Id).Distinct().Count());
+        Assert.Empty(first.UnsavedIds);
+        var written = JsonNode.Parse(File.ReadAllText(path))!["accounts"]!.AsArray();
+        Assert.All(written, a => Assert.False(string.IsNullOrEmpty(a!["id"]?.GetValue<string>())));
+    }
+
+    [Fact]
+    public void A_made_up_id_that_was_never_saved_keeps_its_sign_in()
+    {
+        var before = new[] { new AccountConfig { Id = "github" }, new AccountConfig { Id = "made-up" } };
+        var after = new[] { new AccountConfig { Id = "github" }, new AccountConfig { Id = "made-up-again" } };
+
+        Assert.Equal(new[] { "made-up" }, AccountSecrets.Obsolete(before, after));
+        Assert.Empty(AccountSecrets.Obsolete(before, after, new[] { "made-up" }));
+    }
+
+    [Fact]
+    public void A_config_with_made_up_ids_lists_them_until_it_is_saved()
+    {
+        var config = new AppConfig { Accounts = { new AccountConfig { Owner = "a" } } };
+        config.Normalize();
+        Assert.Single(config.UnsavedIds);
+
+        var path = Path.Combine(Path.GetTempPath(), $"runnertray-accounts-{Guid.NewGuid():N}.json");
+        config.Save(path);
+        Assert.Empty(config.UnsavedIds);
+    }
+
+    [Fact]
+    public void Forgetting_an_account_removes_its_sign_in_cache_and_last_data()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"runnertray-forget-{Guid.NewGuid():N}");
+        var store = new MemorySecretStore();
+        store.Write("account-w", "x");
+        store.Write("github", "y");
+        Directory.CreateDirectory(AccountPaths.CacheDir("w", root));
+        File.WriteAllText(Path.Combine(AccountPaths.CacheDir("w", root), "entry"), "{}");
+        File.WriteAllText(AccountPaths.SnapshotPath("w", root), "{}");
+
+        AccountSecrets.Forget("w", store, root);
+
+        Assert.Null(store.Read("account-w"));
+        Assert.NotNull(store.Read("github"));
+        Assert.False(Directory.Exists(AccountPaths.CacheDir("w", root)));
+        Assert.False(File.Exists(AccountPaths.SnapshotPath("w", root)));
+        Directory.Delete(root, recursive: true);
+    }
+
+    [Theory]
+    [InlineData("https://GHE.acme.com/", "ghe.acme.com")]
+    [InlineData("ghe.acme.com:8443", "ghe.acme.com:8443")]
+    [InlineData("GitHub.com", "github.com")]
+    public void Allowed_hosts_policy_values_are_server_addresses(string value, string expected)
+    {
+        var policy = PolicySettings.Read(new DictionaryPolicyStore(new Dictionary<string, object> { ["AllowedHosts"] = new[] { value, "not a host" } }));
+
+        Assert.Equal(new[] { expected }, policy.AllowedHosts);
+        Assert.True(policy.IsHostAllowed(expected));
+    }
+
+    [Fact]
+    public void A_blocked_account_does_not_turn_the_icon_red()
+    {
+        var blocked = TrayStatus.For(Snapshot.Empty("contoso") with { Failure = FailureKind.Forbidden, Blocked = true, Error = "Set by your organization." });
+        var idle = TrayStatus.For(Snap(RunState.Success));
+
+        var worst = TrayStatus.Worst(new[] { ("Work", blocked), ("Personal", idle) });
+
+        Assert.Equal(TrayState.Idle, worst.State);
+        Assert.EndsWith("Work: not used (set by your organization)", worst.Tip, StringComparison.Ordinal);
+        Assert.Equal(TrayState.Unknown, blocked.State);
     }
 
     [Fact]
@@ -813,7 +976,8 @@ public class AccountTests
         Assert.Equal(reason, snapshot.Error);
         Assert.Equal(Ghes, snapshot.Host);
         Assert.Equal(reason, jobs.Error);
-        Assert.Equal(TrayState.Error, TrayStatus.For(snapshot).State);
+        Assert.True(snapshot.Blocked);
+        Assert.NotEqual(TrayState.Error, TrayStatus.For(snapshot).State); // not a problem the user can fix: not red
     }
 
     // ---------- demo ----------

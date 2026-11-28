@@ -442,6 +442,21 @@ public sealed class UiTests : IDisposable
     }
 
     [Fact]
+    public void Account_window_access_keys_are_unique()
+    {
+        var window = Start("account", "Edit account - RunnerTray");
+
+        var keys = window.FindAllDescendants().Select(e => (e.Name, Key: e.Properties.AccessKey.ValueOrDefault ?? ""))
+            .Where(k => k.Key.Length > 0).ToList();
+        foreach (var (name, key) in keys) _output.WriteLine($"{name}: {key}");
+
+        Assert.True(keys.Count >= 7, "Expected access keys on the account fields.");
+        // A label and its field share the key ("Name:" and "Name"): count each field once.
+        Assert.Empty(keys.GroupBy(k => k.Key, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Select(k => k.Name.TrimEnd(':')).Distinct(StringComparer.Ordinal).Count() > 1).Select(g => g.Key));
+    }
+
+    [Fact]
     public void Welcome_window_offers_a_github_enterprise_server_account()
     {
         var welcome = Start("welcome", "Welcome to RunnerTray");
@@ -459,6 +474,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(token);
         Assert.True(token.Properties.IsPassword.ValueOrDefault, "The token box must hide the token.");
         Assert.Contains("Actions (read)", token.HelpText + token.Patterns.LegacyIAccessible.Pattern.Description.ValueOrDefault, StringComparison.Ordinal);
+        Assert.Contains("Pull requests (read) and Checks (read)", token.HelpText + token.Patterns.LegacyIAccessible.Pattern.Description.ValueOrDefault, StringComparison.Ordinal);
         Assert.NotNull(Find(window, "Copy the command", ControlType.Button));
         Assert.False(Find(window, "Sign in with GitHub…", ControlType.Button)!.IsEnabled); // no client ID in the demo account
     }
@@ -1076,7 +1092,10 @@ public sealed class UiTests : IDisposable
         var panel = Start("panel", "RunnerTray", "{\"AllowedHosts\":[\"github.com\"]}");
 
         var names = panel.FindAllDescendants().Select(e => e.Name).Where(n => !string.IsNullOrEmpty(n)).ToList();
-        Assert.Contains(names, n => n.Contains("Work: Set by your organization: only these servers are allowed: github.com.", StringComparison.Ordinal));
+        // Said in the work account's own section, not as a problem banner; the icon is not red for it.
+        Assert.Contains(names, n => n.StartsWith("Not used. Set by your organization: only these servers are allowed: github.com.", StringComparison.Ordinal));
+        Assert.Contains("Account Work, contoso, ghes.contoso.example", names);
+        Assert.DoesNotContain(names, n => n.StartsWith("Work: Set by your organization", StringComparison.Ordinal));
         Assert.DoesNotContain(RunRows(panel), n => n.Contains("billing-core", StringComparison.Ordinal)); // nothing read from the server
         Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal)); // github.com still works
     }

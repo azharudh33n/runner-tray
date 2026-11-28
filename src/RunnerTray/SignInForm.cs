@@ -131,7 +131,7 @@ internal sealed class SignInForm : Form
             SetStatus("Could not copy the code. Type it on the GitHub page.");
         }
 
-        Proc.Open(_deviceCode.VerificationUri);
+        Proc.OpenPage(_deviceCode.VerificationUri);
     }
 
     private void SetStatus(string text)
