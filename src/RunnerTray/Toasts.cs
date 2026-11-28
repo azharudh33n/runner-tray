@@ -82,11 +82,11 @@ internal sealed class Toasts
                 .AddText(message.Text);
             if (message.Run is { } run)
             {
-                builder.AddButton(new ToastButton("Open run", new ToastCommand(ToastAction.Open, run.Url).Format()));
-                builder.AddButton(new ToastButton("Open logs", new ToastCommand(ToastAction.OpenLogs, run.Url, run.Id).Format()));
+                builder.AddButton(new ToastButton(Strings.ToastOpenRun, new ToastCommand(ToastAction.Open, run.Url).Format()));
+                builder.AddButton(new ToastButton(Strings.ToastOpenLogs, new ToastCommand(ToastAction.OpenLogs, run.Url, run.Id).Format()));
                 if (message.MutePattern is { } pattern)
                 {
-                    builder.AddButton(new ToastButton("Mute workflow", new ToastCommand(ToastAction.Mute, Mute: pattern).Format()));
+                    builder.AddButton(new ToastButton(Strings.ToastMuteWorkflow, new ToastCommand(ToastAction.Mute, Mute: pattern).Format()));
                 }
             }
 

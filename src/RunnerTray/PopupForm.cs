@@ -136,7 +136,7 @@ internal sealed class PopupForm : Form
         Font = Theme.Body;
         ClientSize = new Size(Theme.Scaled(480), Theme.Scaled(640));
         Text = "RunnerTray";
-        AccessibleName = "RunnerTray, GitHub Actions status";
+        AccessibleName = Strings.PanelName;
 
         // Header: title and refresh button, then status line, then summary. Sizes follow the text.
         var header = new TableLayoutPanel
@@ -167,7 +167,7 @@ internal sealed class PopupForm : Form
             _brand = new PictureBox
             {
                 Image = mark, SizeMode = PictureBoxSizeMode.AutoSize, Margin = new Padding(0, 4, 8, 0),
-                AccessibleRole = AccessibleRole.Graphic, AccessibleName = "RunnerTray logo",
+                AccessibleRole = AccessibleRole.Graphic, AccessibleName = Strings.LogoName,
             };
             titleRow.Controls.Add(_brand, 0, 0);
         }
@@ -175,12 +175,12 @@ internal sealed class PopupForm : Form
         titleRow.Controls.Add(_title, 1, 0);
         // Three square icon buttons, so a long owner name keeps as much room as it can.
         var buttonSize = LogicalToDeviceUnits(Theme.Scaled(30));
-        _searchButton = IconButton("", "Search runs (Ctrl+F)", buttonSize);
+        _searchButton = IconButton("", Strings.SearchRunsTip, buttonSize);
         _searchButton.Click += (_, _) => OpenSearch();
-        var settings = IconButton("", "Settings", buttonSize);
+        var settings = IconButton("", Strings.SettingsButton, buttonSize);
         settings.Click += (_, _) => BannerActionRequested?.Invoke(this, BannerAction.Settings);
-        _refresh = IconButton("", "Refresh now (F5)", buttonSize);
-        _refresh.AccessibleName = "Refresh now";
+        _refresh = IconButton("", Strings.RefreshTip, buttonSize);
+        _refresh.AccessibleName = Strings.RefreshName;
         _refresh.Margin = new Padding(0, 3, 0, 3);
         _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
         var buttons = new FlowLayoutPanel
@@ -208,8 +208,8 @@ internal sealed class PopupForm : Form
         _search = new TextBox
         {
             BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Fg, Font = Theme.Body, Dock = DockStyle.Top,
-            AccessibleName = "Search runs",
-            AccessibleDescription = "Filters the recent runs by repository, workflow, branch, actor or commit text. Esc clears the search.",
+            AccessibleName = Strings.SearchRunsName,
+            AccessibleDescription = Strings.SearchDescription,
         };
         _search.TextChanged += (_, _) => OnSearchChanged();
         var searchInner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Padding = new Padding(6, 4, 6, 4), Margin = Padding.Empty };
@@ -227,10 +227,10 @@ internal sealed class PopupForm : Form
 
         var searchLabel = new Label
         {
-            Text = "Search:", AutoSize = true, UseMnemonic = false, ForeColor = Theme.Muted, Font = Theme.Small,
+            Text = Strings.SearchLabel, AutoSize = true, UseMnemonic = false, ForeColor = Theme.Muted, Font = Theme.Small,
             Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 6, 0),
         };
-        var closeSearch = IconButton("", "Close search (Esc)", _search.PreferredHeight + 10);
+        var closeSearch = IconButton("", Strings.CloseSearchTip, _search.PreferredHeight + 10);
         closeSearch.Margin = Padding.Empty;
         closeSearch.Click += (_, _) => CloseSearch();
         _searchBar = new TableLayoutPanel
@@ -252,7 +252,7 @@ internal sealed class PopupForm : Form
         {
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Location = Point.Empty,
             AutoScroll = true, BackColor = Theme.Bg, Padding = new Padding(8, 0, 8, 10),
-            AccessibleRole = AccessibleRole.List, AccessibleName = "Runs and runners",
+            AccessibleRole = AccessibleRole.List, AccessibleName = Strings.RunsListName,
         };
         _viewport.Controls.Add(_list);
         _viewport.Resize += (_, _) => FitRows();
@@ -469,14 +469,14 @@ internal sealed class PopupForm : Form
         {
             var first = sections.Count > 0 ? sections[0].Snapshot : null;
             var busy = _local.Where(j => j.Busy).ToList();
-            AddSection($"THIS MACHINE   {busy.Count} of {_local.Count} busy");
+            AddSection(Lang.Format(Strings.SectionThisMachine, busy.Count, _local.Count));
             foreach (var j in busy)
             {
                 var started = j.Started;
                 AddRow(new RowControl
                 {
-                    Dot = Theme.Blue, Glyph = Glyph.Play, Live = true, Compact = _compactRows, StateWords = "Running on this machine",
-                    Title = j.Repo ?? "(checking out)", Subtitle = j.Job ?? "",
+                    Dot = Theme.Blue, Glyph = Glyph.Play, Live = true, Compact = _compactRows, StateWords = Strings.RunningOnThisMachine,
+                    Title = j.Repo ?? Strings.CheckingOut, Subtitle = j.Job ?? "",
                     RightText = () => started is null ? "" : Theme.Elapsed(started.Value),
                     RightWords = () => started is null ? "" : Theme.ElapsedWords(started.Value),
                     Url = j.Repo is null || first is null ? null : $"{GitHubHosts.Web(first.Host)}{first.Owner}/{j.Repo}/actions",
@@ -488,8 +488,8 @@ internal sealed class PopupForm : Form
             {
                 AddRow(new RowControl
                 {
-                    Dot = Theme.Green, Glyph = Glyph.Check, Compact = true, StateWords = "Idle",
-                    Title = $"{idle} idle", Subtitle = "waiting for a job",
+                    Dot = Theme.Green, Glyph = Glyph.Check, Compact = true, StateWords = Strings.StateIdle,
+                    Title = Lang.Format(Strings.IdleCount, idle), Subtitle = Strings.WaitingForJob,
                 });
             }
         }
@@ -540,18 +540,18 @@ internal sealed class PopupForm : Form
         var culprits = RunInsights.Culprits(failingRuns.Select(r => s.Insights.BrokenBy(r)).OfType<RunBreak>());
         var parts = new List<SummaryPart>
         {
-            running > 0 ? new($"{running} running", Theme.Blue, Glyph.Play) : new("nothing running", Theme.Gray, Glyph.Dash),
+            running > 0 ? new(Lang.Format(Strings.SummaryRunning, running), Theme.Blue, Glyph.Play) : new(Strings.SummaryNothingRunning, Theme.Gray, Glyph.Dash),
         };
-        if (queued > 0) parts.Add(new($"{queued} queued", Theme.Yellow, Glyph.Clock));
+        if (queued > 0) parts.Add(new(Lang.Format(Strings.SummaryQueued, queued), Theme.Yellow, Glyph.Clock));
         parts.Add(failing > 0
-            ? new(culprits is null ? $"{failing} failing" : $"{failing} failing, {culprits}", Theme.Red, Glyph.Cross)
-            : new("no failures", Theme.Green, Glyph.Check));
+            ? new(culprits is null ? Lang.Format(Strings.SummaryFailing, failing) : Lang.Format(Strings.SummaryFailingBy, failing, culprits), Theme.Red, Glyph.Cross)
+            : new(Strings.SummaryNoFailures, Theme.Green, Glyph.Check));
         if (s.Runners.Count > 0)
         {
             var online = s.Runners.Count(r => r.Online);
             parts.Add(online == s.Runners.Count
-                ? new($"{online}/{s.Runners.Count} runners online", Theme.Green, Glyph.Check)
-                : new($"{online}/{s.Runners.Count} runners online", Theme.Yellow, Glyph.Bang));
+                ? new(Lang.Format(Strings.SummaryRunnersOnline, online, s.Runners.Count), Theme.Green, Glyph.Check)
+                : new(Lang.Format(Strings.SummaryRunnersOnline, online, s.Runners.Count), Theme.Yellow, Glyph.Bang));
         }
 
         return parts;
@@ -563,7 +563,7 @@ internal sealed class PopupForm : Form
         {
             _noticeRows.Add(new RowControl
             {
-                Compact = true, Dot = Theme.Yellow, Glyph = Glyph.Bang, StateWords = "Note", Title = notice,
+                Compact = true, Dot = Theme.Yellow, Glyph = Glyph.Bang, StateWords = Strings.StateNote, Title = notice,
             });
         }
     }
@@ -580,7 +580,7 @@ internal sealed class PopupForm : Form
             Text = text, Font = Theme.Strong, ForeColor = Theme.Fg, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
             Height = LogicalToDeviceUnits(Theme.Scaled(34)), TextAlign = ContentAlignment.BottomLeft,
             Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, LogicalToDeviceUnits(4)), Margin = Padding.Empty,
-            AccessibleRole = AccessibleRole.StaticText, AccessibleName = $"Account {text.Replace("  ·  ", ", ", StringComparison.Ordinal)}",
+            AccessibleRole = AccessibleRole.StaticText, AccessibleName = Lang.Format(Strings.AccountSectionName, text.Replace("  ·  ", ", ", StringComparison.Ordinal)),
         });
     }
 
@@ -593,7 +593,7 @@ internal sealed class PopupForm : Form
         if (s.Blocked)
         {
             // An account on a server the organization does not allow: never read. Its section says so.
-            AddRow(new RowControl { Compact = true, Dot = Theme.Gray, Glyph = Glyph.Dash, StateWords = "Not used", Title = s.Error ?? PolicySettings.Note });
+            AddRow(new RowControl { Compact = true, Dot = Theme.Gray, Glyph = Glyph.Dash, StateWords = Strings.StateNotUsed, Title = s.Error ?? PolicySettings.Note });
             return null;
         }
 
@@ -603,8 +603,8 @@ internal sealed class PopupForm : Form
         var query = _search.Text.Trim();
         var shown = RunView.Search(visible, query);
         _matches += shown.Count;
-        AddSection(query.Length > 0 ? $"RECENT RUNS   {shown.Count} of {visible.Count} match"
-            : hidden > 0 ? $"RECENT RUNS   {hidden} passing hidden" : "RECENT RUNS");
+        AddSection(query.Length > 0 ? Lang.Format(Strings.SectionRecentRunsMatch, shown.Count, visible.Count)
+            : hidden > 0 ? Lang.Format(Strings.SectionRecentRunsHidden, hidden) : Strings.SectionRecentRuns);
         if (filterNote is not null)
         {
             _list.Controls.Add(new Label
@@ -617,15 +617,15 @@ internal sealed class PopupForm : Form
 
         if (s.Runs.Count == 0)
         {
-            AddRow(new RowControl { Compact = true, Title = "No runs yet", Subtitle = filterNote is null ? "in the watched repositories" : "that match the filters" });
+            AddRow(new RowControl { Compact = true, Title = Strings.NoRunsYet, Subtitle = filterNote is null ? Strings.InWatchedRepos : Strings.ThatMatchFilters });
         }
         else if (shown.Count == 0 && query.Length > 0)
         {
-            AddRow(new RowControl { Compact = true, Title = $"No runs match \"{query}\"", Subtitle = "Esc clears the search" });
+            AddRow(new RowControl { Compact = true, Title = Lang.Format(Strings.NoRunsMatchQuery, query), Subtitle = Strings.EscClears });
         }
         else if (shown.Count == 0)
         {
-            AddRow(new RowControl { Compact = true, Title = "All recent runs passed", Subtitle = "passing runs are hidden" });
+            AddRow(new RowControl { Compact = true, Title = Strings.AllPassed, Subtitle = Strings.PassingHidden });
         }
 
         var insights = s.Insights;
@@ -679,20 +679,20 @@ internal sealed class PopupForm : Form
         // 3. Self-hosted runners.
         if (s.Runners.Count > 0)
         {
-            AddSection($"SELF-HOSTED RUNNERS   {s.Runners.Count(r => r.Busy)} busy · {s.Runners.Count(r => r.Online)} online");
+            AddSection(Lang.Format(Strings.SectionRunners, s.Runners.Count(r => r.Busy), s.Runners.Count(r => r.Online)));
             var runnerSummary = new RunnerSummaryControl();
             runnerSummary.SetRunners(RunnerHealth.Summarize(s.Runners), RunnerWaitingMinutes > 0
                 ? RunnerHealth.WaitingTooLong(s.Runs, RunnerWaitingMinutes, DateTimeOffset.Now) : Array.Empty<RunInfo>(), RunnerWaitingMinutes);
             _list.Controls.Add(runnerSummary);
             foreach (var r in s.Runners)
             {
-                var words = !r.Online ? "offline" : r.Busy ? "busy" : "idle";
+                var words = !r.Online ? Strings.RunnerWordOffline : r.Busy ? Strings.RunnerWordBusy : Strings.RunnerWordIdle;
                 AddRow(new RowControl
                 {
                     Compact = true,
                     Dot = !r.Online ? Theme.Gray : r.Busy ? Theme.Blue : Theme.Green,
                     Glyph = !r.Online ? Glyph.Dash : r.Busy ? Glyph.Play : Glyph.Check,
-                    StateWords = $"Runner {words}",
+                    StateWords = Lang.Format(Strings.RunnerState, words),
                     Title = r.Name,
                     Subtitle = string.Join(", ", r.Labels),
                     RightText = () => words,
@@ -712,7 +712,7 @@ internal sealed class PopupForm : Form
         if (_expandedRun == run.Id)
         {
             CloseDetails();
-            Announce(row, "Jobs hidden.");
+            Announce(row, Strings.JobsHidden);
             return;
         }
 
@@ -722,7 +722,7 @@ internal sealed class PopupForm : Form
         var details = AddDetails(run);
         _list.Controls.SetChildIndex(details, _list.Controls.GetChildIndex(row) + 1);
         FitRows();
-        Announce(row, "Loading jobs.");
+        Announce(row, Strings.LoadingJobs);
         _ = LoadJobsAsync(run);
     }
 
@@ -765,14 +765,14 @@ internal sealed class PopupForm : Form
         try
         {
             result = JobsLoader is null
-                ? JobsResult.Failed("Run details are not available here.")
+                ? JobsResult.Failed(Strings.RunDetailsNotAvailable)
                 : await JobsLoader(run, CancellationToken.None);
         }
         catch (Exception ex)
         {
             // The loader never throws by contract; if it does, the panel must keep working.
             Log.Error("Reading jobs failed", ex);
-            result = JobsResult.Failed("Something went wrong while reading the jobs. Details are in the log.");
+            result = JobsResult.Failed(Strings.JobsReadError);
         }
 
         if (IsDisposed || load != _jobsLoad || _expandedRun != run.Id)
@@ -854,15 +854,15 @@ internal sealed class PopupForm : Form
 
         return s.Failure switch
         {
-            FailureKind.SignInRequired => ("Sign in to GitHub to see your runs.", BannerAction.SignIn, false),
+            FailureKind.SignInRequired => (Strings.BannerSignIn, BannerAction.SignIn, false),
             FailureKind.RateLimited => (s.RetryAt is { } retry
-                ? $"GitHub rate limit reached. RunnerTray waits until {retry.ToLocalTime():HH:mm}."
-                : "GitHub rate limit reached. RunnerTray waits and tries again.", null, true),
-            FailureKind.Offline => (s.DataAt is { } at ? $"Offline. Showing data from {at.ToLocalTime():HH:mm}." : "Offline. No data yet.", BannerAction.Retry, true),
-            FailureKind.ServerError => ("GitHub is having problems. RunnerTray keeps trying.", BannerAction.Status, true),
-            FailureKind.None when s.InstallUrl is not null => ($"Install RunnerTray on {s.Owner} to see its repositories.", BannerAction.Install, false),
+                ? Lang.Format(Strings.BannerRateLimitUntil, retry.ToLocalTime())
+                : Strings.BannerRateLimit, null, true),
+            FailureKind.Offline => (s.DataAt is { } at ? Lang.Format(Strings.BannerOfflineData, at.ToLocalTime()) : Strings.BannerOfflineNoData, BannerAction.Retry, true),
+            FailureKind.ServerError => (Strings.BannerServerError, BannerAction.Status, true),
+            FailureKind.None when s.InstallUrl is not null => (Lang.Format(Strings.BannerInstall, s.Owner), BannerAction.Install, false),
             FailureKind.None => (null, null, true),
-            _ => (s.Error ?? "Something went wrong.", BannerAction.Diagnostics, true),
+            _ => (s.Error ?? Strings.BannerSomethingWrong, BannerAction.Diagnostics, true),
         };
     }
 
@@ -884,9 +884,9 @@ internal sealed class PopupForm : Form
         var header = new RowControl
         {
             Compact = true, Dot = Theme.Get(view.Color), Glyph = MarkGlyph(view.Mark),
-            Title = "My pull requests", Subtitle = view.Subtitle, ToggleWords = "pull requests",
+            Title = Strings.MyPullRequests, Subtitle = view.Subtitle, ToggleWords = Strings.PullRequestsWords,
             Expandable = true, Expanded = !_pullRequestsCollapsed, Tag = tag,
-            KeyHelp = "Press Enter to show or hide your pull requests.",
+            KeyHelp = Strings.PrHeaderKeyHelp,
         };
         header.ToggleRequested += (_, _) =>
         {
@@ -897,7 +897,7 @@ internal sealed class PopupForm : Form
             if (again is not null)
             {
                 again.Focus();
-                Announce(again, _pullRequestsCollapsed ? "Pull requests hidden." : $"{prs.Count} pull requests shown.");
+                Announce(again, _pullRequestsCollapsed ? Strings.PrsHidden : Lang.Format(Strings.PrsShown, prs.Count));
             }
         };
         AddRow(header);
@@ -915,8 +915,8 @@ internal sealed class PopupForm : Form
                 Dot = Theme.Get(row.Color), Glyph = MarkGlyph(row.Mark), StateWords = row.Words, Title = $"#{pr.Number} {pr.Title}", Subtitle = row.Subtitle,
                 RightText = () => Theme.Age(updated), Url = pr.Url, AltUrl = pr.FailingCheckUrl.Length > 0 ? pr.FailingCheckUrl : null,
                 KeyHelp = pr.FailingCheckUrl.Length > 0
-                    ? "Press Enter to open the pull request. Press Ctrl+Enter to open the failing check."
-                    : "Press Enter to open the pull request.",
+                    ? Strings.PrKeyHelpCheck
+                    : Strings.PrKeyHelp,
                 Compact = _compactRows, Tag = $"pr:{pr.Repo}#{pr.Number}",
             });
         }
@@ -1085,10 +1085,10 @@ internal sealed class PopupForm : Form
 
     private static string EventName(string e) => e switch
     {
-        "push" => "push",
-        "pull_request" => "pull request",
-        "workflow_dispatch" => "manual",
-        "schedule" => "scheduled",
+        "push" => Strings.EventNamePush,
+        "pull_request" => Strings.EventNamePullRequest,
+        "workflow_dispatch" => Strings.EventNameManual,
+        "schedule" => Strings.EventNameScheduled,
         _ => e.Replace('_', ' '),
     };
 
@@ -1148,7 +1148,7 @@ internal sealed class SummaryControl : Control
         set
         {
             _parts = value;
-            AccessibleName = "Summary: " + string.Join(", ", value.Select(p => p.Text));
+            AccessibleName = Lang.Format(Strings.SummaryName, string.Join(", ", value.Select(p => p.Text)));
             Height = GetPreferredSize(new Size(Width, 0)).Height;
             Invalidate();
         }
@@ -1260,15 +1260,15 @@ internal sealed class Banner : Panel
         _button.Visible = action is not null;
         _button.Text = action switch
         {
-            BannerAction.SignIn => "Sign in with GitHub",
-            BannerAction.Install => "Install",
-            BannerAction.Retry => "Try again",
-            BannerAction.Status => "GitHub status",
-            BannerAction.Settings => "Open settings",
-            BannerAction.Diagnostics => "Details",
-            BannerAction.Authorize => "Authorize",
-            BannerAction.ChooseRepositories => "Choose repositories",
-            BannerAction.FixPermission => "How to fix",
+            BannerAction.SignIn => Strings.BannerSignInButton,
+            BannerAction.Install => Strings.BannerInstallButton,
+            BannerAction.Retry => Strings.BannerRetryButton,
+            BannerAction.Status => Strings.BannerStatusButton,
+            BannerAction.Settings => Strings.BannerSettingsButton,
+            BannerAction.Diagnostics => Strings.BannerDetailsButton,
+            BannerAction.Authorize => Strings.BannerAuthorizeButton,
+            BannerAction.ChooseRepositories => Strings.BannerChooseReposButton,
+            BannerAction.FixPermission => Strings.BannerHowToFixButton,
             _ => "",
         };
         AccessibleRole = AccessibleRole.Alert;

@@ -1,0 +1,819 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ListSeparator" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="RunnerGroupBusy" xml:space="preserve">
+    <value>{0} busy</value>
+  </data>
+  <data name="RunnerGroupIdle" xml:space="preserve">
+    <value>{0} idle</value>
+  </data>
+  <data name="RunnerGroupOffline" xml:space="preserve">
+    <value>{0} offline</value>
+  </data>
+  <data name="LabelAndText" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="WaitingMinutes" xml:space="preserve">
+    <value>waiting {0} min</value>
+  </data>
+  <data name="WaitingHoursMinutes" xml:space="preserve">
+    <value>waiting {0} h {1} min</value>
+  </data>
+  <data name="HealthAndMore" xml:space="preserve">
+    <value>And {0} more.</value>
+  </data>
+  <data name="HealthAlertsOne" xml:space="preserve">
+    <value>{0} runner alert</value>
+  </data>
+  <data name="HealthAlertsOther" xml:space="preserve">
+    <value>{0} runner alerts</value>
+  </data>
+  <data name="HealthTitleOffline" xml:space="preserve">
+    <value>Runner offline</value>
+  </data>
+  <data name="HealthTitleBackOnline" xml:space="preserve">
+    <value>Runner back online</value>
+  </data>
+  <data name="HealthTitleJobWaiting" xml:space="preserve">
+    <value>Job waiting for a runner</value>
+  </data>
+  <data name="HealthTitleContainerStopped" xml:space="preserve">
+    <value>Runner container stopped</value>
+  </data>
+  <data name="HealthLabels" xml:space="preserve">
+    <value>Labels: {0}.</value>
+  </data>
+  <data name="HealthLineOffline" xml:space="preserve">
+    <value>{0} has been offline for {1}.</value>
+  </data>
+  <data name="HealthLineBackOnline" xml:space="preserve">
+    <value>{0} is back online.</value>
+  </data>
+  <data name="HealthLineJobWaiting" xml:space="preserve">
+    <value>{0} · {1} has waited {2} for a runner.</value>
+  </data>
+  <data name="HealthLineContainerStopped" xml:space="preserve">
+    <value>{0} on this PC stopped before its job finished: {1}.</value>
+  </data>
+  <data name="MinutesOne" xml:space="preserve">
+    <value>{0} minute</value>
+  </data>
+  <data name="MinutesOther" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="HoursOne" xml:space="preserve">
+    <value>{0} hour</value>
+  </data>
+  <data name="HoursOther" xml:space="preserve">
+    <value>{0} hours</value>
+  </data>
+  <data name="HoursAndMinutes" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="AJob" xml:space="preserve">
+    <value>a job</value>
+  </data>
+  <data name="StatePassed" xml:space="preserve">
+    <value>Passed</value>
+  </data>
+  <data name="StateFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="StateRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="StateQueued" xml:space="preserve">
+    <value>Queued</value>
+  </data>
+  <data name="StateCancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="StateFinished" xml:space="preserve">
+    <value>Finished</value>
+  </data>
+  <data name="StateSkipped" xml:space="preserve">
+    <value>Skipped</value>
+  </data>
+  <data name="NoRunsMatch" xml:space="preserve">
+    <value>No runs match</value>
+  </data>
+  <data name="RunsMatchOne" xml:space="preserve">
+    <value>{0} run matches</value>
+  </data>
+  <data name="RunsMatchOther" xml:space="preserve">
+    <value>{0} runs match</value>
+  </data>
+  <data name="GroupRepositoryTitle" xml:space="preserve">
+    <value>Repository {0}, {1}</value>
+  </data>
+  <data name="GroupStatusTitle" xml:space="preserve">
+    <value>{0}, {1}</value>
+  </data>
+  <data name="RunsOne" xml:space="preserve">
+    <value>{0} run</value>
+  </data>
+  <data name="RunsOther" xml:space="preserve">
+    <value>{0} runs</value>
+  </data>
+  <data name="KeyHelp" xml:space="preserve">
+    <value>Ctrl+F search, F5 refresh, Esc close</value>
+  </data>
+  <data name="StatusShowingDataFrom" xml:space="preserve">
+    <value>Showing data from {0:HH:mm}</value>
+  </data>
+  <data name="StatusUpdatedAt" xml:space="preserve">
+    <value>Updated {0:HH:mm:ss}</value>
+  </data>
+  <data name="RecentRunsOne" xml:space="preserve">
+    <value>{0} recent run</value>
+  </data>
+  <data name="RecentRunsOther" xml:space="preserve">
+    <value>{0} recent runs</value>
+  </data>
+  <data name="StatusLineText" xml:space="preserve">
+    <value>{0}  ·  {1}  ·  Ctrl+F search</value>
+  </data>
+  <data name="StatusLineSpoken" xml:space="preserve">
+    <value>{0}, {1}. Keys: {2}.</value>
+  </data>
+  <data name="Someone" xml:space="preserve">
+    <value>someone</value>
+  </data>
+  <data name="BrokenBy" xml:space="preserve">
+    <value>Broken by {0}</value>
+  </data>
+  <data name="BrokenByWithMessage" xml:space="preserve">
+    <value>Broken by {0}: {1}</value>
+  </data>
+  <data name="FailingSince" xml:space="preserve">
+    <value>Failing since a run by {0}</value>
+  </data>
+  <data name="FailingSinceWithMessage" xml:space="preserve">
+    <value>Failing since a run by {0}: {1}</value>
+  </data>
+  <data name="TakingLonger" xml:space="preserve">
+    <value>taking longer than usual</value>
+  </data>
+  <data name="AlmostDone" xml:space="preserve">
+    <value>almost done</value>
+  </data>
+  <data name="AboutLeft" xml:space="preserve">
+    <value>about {0} left</value>
+  </data>
+  <data name="ShortMinutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="ShortHours" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="BrokenBySingle" xml:space="preserve">
+    <value>broken by {0}</value>
+  </data>
+  <data name="BrokenByTwo" xml:space="preserve">
+    <value>broken by {0} and {1}</value>
+  </data>
+  <data name="BrokenByManyOne" xml:space="preserve">
+    <value>broken by {1} and {0} other</value>
+  </data>
+  <data name="BrokenByManyOther" xml:space="preserve">
+    <value>broken by {1} and {0} others</value>
+  </data>
+  <data name="NoJobsYet" xml:space="preserve">
+    <value>No jobs yet.</value>
+  </data>
+  <data name="JobsCountPassed" xml:space="preserve">
+    <value>{0} passed</value>
+  </data>
+  <data name="JobsCountFailed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="JobsCountRunning" xml:space="preserve">
+    <value>{0} running</value>
+  </data>
+  <data name="JobsCountQueued" xml:space="preserve">
+    <value>{0} queued</value>
+  </data>
+  <data name="JobsCountCancelled" xml:space="preserve">
+    <value>{0} cancelled</value>
+  </data>
+  <data name="JobsCountFinished" xml:space="preserve">
+    <value>{0} finished</value>
+  </data>
+  <data name="JobsCountSkipped" xml:space="preserve">
+    <value>{0} skipped</value>
+  </data>
+  <data name="JobsSummaryOne" xml:space="preserve">
+    <value>{0} job: {1}.</value>
+  </data>
+  <data name="JobsSummaryOther" xml:space="preserve">
+    <value>{0} jobs: {1}.</value>
+  </data>
+  <data name="JobFailedAtStep" xml:space="preserve">
+    <value>{0} failed at step {1}.</value>
+  </data>
+  <data name="JobFailed" xml:space="preserve">
+    <value>{0} failed.</value>
+  </data>
+  <data name="MoreJobsOnGitHub" xml:space="preserve">
+    <value>{0} more jobs on GitHub.</value>
+  </data>
+  <data name="RunnersNeedOwner" xml:space="preserve">
+    <value>Only organization owners can see self-hosted runners.</value>
+  </data>
+  <data name="AccessSso" xml:space="preserve">
+    <value>Your organization {0} uses single sign-on. Authorize RunnerTray for {0}.</value>
+  </data>
+  <data name="AccessSomeReposOfOne" xml:space="preserve">
+    <value>RunnerTray can see {1} of {0} repository in {2}. Choose more.</value>
+  </data>
+  <data name="AccessSomeReposOfOther" xml:space="preserve">
+    <value>RunnerTray can see {1} of {0} repositories in {2}. Choose more.</value>
+  </data>
+  <data name="AccessSomeReposOnlyOne" xml:space="preserve">
+    <value>RunnerTray can see only {0} repository in {1}. Choose more.</value>
+  </data>
+  <data name="AccessSomeReposOnlyOther" xml:space="preserve">
+    <value>RunnerTray can see only {0} repositories in {1}. Choose more.</value>
+  </data>
+  <data name="AccessGhesAppCannotRead" xml:space="preserve">
+    <value>The sign-in app cannot read {0} ("{1}"). Ask the administrator of {2} to give the app this permission.</value>
+  </data>
+  <data name="AccessGhesTokenCannotRead" xml:space="preserve">
+    <value>Your token cannot read {0} on {1}. Give it the "{2}" permission or the repo scope.</value>
+  </data>
+  <data name="AccessEnvTokenCannotRead" xml:space="preserve">
+    <value>The GITHUB_TOKEN cannot read {0}. Give it the "{1}" permission, or sign in with GitHub.</value>
+  </data>
+  <data name="AccessAppNeedsApproval" xml:space="preserve">
+    <value>RunnerTray does not have the "{0}" permission on {1}. An owner of {1} must approve it.</value>
+  </data>
+  <data name="AccessTokenCannotRead" xml:space="preserve">
+    <value>Your token cannot read {0}. Give it the "{1}" permission, or sign in with GitHub.</value>
+  </data>
+  <data name="AccessPrGhes" xml:space="preserve">
+    <value>Pull requests on {0} need the "{1}" permission. Give it to your sign-in, or turn off My pull requests in Settings.</value>
+  </data>
+  <data name="AccessPrApp" xml:space="preserve">
+    <value>Pull requests need the "{0}" permission. The RunnerTray app does not have it on this account.</value>
+  </data>
+  <data name="AccessPrEnv" xml:space="preserve">
+    <value>Pull requests need the "{0}" permission. Give it to the GITHUB_TOKEN, or turn off My pull requests in Settings.</value>
+  </data>
+  <data name="AccessPrToken" xml:space="preserve">
+    <value>Pull requests need the "{0}" permission. Give it to your token, or turn off My pull requests in Settings.</value>
+  </data>
+  <data name="YourAccount" xml:space="preserve">
+    <value>your account</value>
+  </data>
+  <data name="AccountOnHost" xml:space="preserve">
+    <value>{0} on {1}</value>
+  </data>
+  <data name="AccountNamedOnHost" xml:space="preserve">
+    <value>{0}: {1} on {2}</value>
+  </data>
+  <data name="TokenSignedIn" xml:space="preserve">
+    <value>signed in</value>
+  </data>
+  <data name="TokenPasted" xml:space="preserve">
+    <value>personal access token</value>
+  </data>
+  <data name="TokenEnvironment" xml:space="preserve">
+    <value>GITHUB_TOKEN environment variable</value>
+  </data>
+  <data name="TokenGitHubCli" xml:space="preserve">
+    <value>GitHub CLI sign-in (gh)</value>
+  </data>
+  <data name="TokenNone" xml:space="preserve">
+    <value>not signed in</value>
+  </data>
+  <data name="PausedUntil" xml:space="preserve">
+    <value>paused until {0:t}</value>
+  </data>
+  <data name="PausedUntilTomorrow" xml:space="preserve">
+    <value>paused until tomorrow {0:t}</value>
+  </data>
+  <data name="PausedUntilDay" xml:space="preserve">
+    <value>paused until {0:d} {0:t}</value>
+  </data>
+  <data name="NotifyTitleFailed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="NotifyTitleStillFailing" xml:space="preserve">
+    <value>{0} still failing</value>
+  </data>
+  <data name="NotifyTitleFixed" xml:space="preserve">
+    <value>{0} fixed</value>
+  </data>
+  <data name="NotifyTitlePassed" xml:space="preserve">
+    <value>{0} passed</value>
+  </data>
+  <data name="NotifyTitleStarted" xml:space="preserve">
+    <value>{0} started</value>
+  </data>
+  <data name="NotifyWorkflowOnBranch" xml:space="preserve">
+    <value>{0} on {1}</value>
+  </data>
+  <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
+    <value>{0} on {1} ({2})</value>
+  </data>
+  <data name="NotifyRunsFailed" xml:space="preserve">
+    <value>{0} runs failed</value>
+  </data>
+  <data name="NotifyRunsStillFailing" xml:space="preserve">
+    <value>{0} runs still failing</value>
+  </data>
+  <data name="NotifyRunsFixed" xml:space="preserve">
+    <value>{0} runs fixed</value>
+  </data>
+  <data name="NotifyRunsPassed" xml:space="preserve">
+    <value>{0} runs passed</value>
+  </data>
+  <data name="NotifyRunsStarted" xml:space="preserve">
+    <value>{0} runs started</value>
+  </data>
+  <data name="NotifyCountFailed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="NotifyCountStillFailing" xml:space="preserve">
+    <value>{0} still failing</value>
+  </data>
+  <data name="NotifyCountFixed" xml:space="preserve">
+    <value>{0} fixed</value>
+  </data>
+  <data name="NotifyCountPassed" xml:space="preserve">
+    <value>{0} passed</value>
+  </data>
+  <data name="NotifyCountStarted" xml:space="preserve">
+    <value>{0} started</value>
+  </data>
+  <data name="NotifyLineOnBranch" xml:space="preserve">
+    <value>{0}: {1} on {2}</value>
+  </data>
+  <data name="NotifyLineFailed" xml:space="preserve">
+    <value>{0}: {1} failed</value>
+  </data>
+  <data name="NotifyLineStillFailing" xml:space="preserve">
+    <value>{0}: {1} still failing</value>
+  </data>
+  <data name="NotifyLineFixed" xml:space="preserve">
+    <value>{0}: {1} fixed</value>
+  </data>
+  <data name="NotifyLinePassed" xml:space="preserve">
+    <value>{0}: {1} passed</value>
+  </data>
+  <data name="NotifyLineStarted" xml:space="preserve">
+    <value>{0}: {1} started</value>
+  </data>
+  <data name="NotifyAndMore" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="ConfigErrorOnLine" xml:space="preserve">
+    <value>The settings file has an error on line {0}. Default settings are used until it is fixed.</value>
+  </data>
+  <data name="ConfigError" xml:space="preserve">
+    <value>The settings file has an error. Default settings are used until it is fixed.</value>
+  </data>
+  <data name="ConfigUnreadable" xml:space="preserve">
+    <value>The settings file could not be read. Default settings are used.</value>
+  </data>
+  <data name="ConfigBadValue" xml:space="preserve">
+    <value>The settings file has a value RunnerTray cannot use. Default settings are used until it is fixed.</value>
+  </data>
+  <data name="PolicyNote" xml:space="preserve">
+    <value>Set by your organization.</value>
+  </data>
+  <data name="HostRefused" xml:space="preserve">
+    <value>Set by your organization: only these servers are allowed: {0}.</value>
+  </data>
+  <data name="ReposSkippedOne" xml:space="preserve">
+    <value>{0} repository skipped (Actions off or no access).</value>
+  </data>
+  <data name="ReposSkippedOther" xml:space="preserve">
+    <value>{0} repositories skipped (Actions off or no access).</value>
+  </data>
+  <data name="AppNotInstalled" xml:space="preserve">
+    <value>RunnerTray is not installed on {0}. Install it to see its repositories.</value>
+  </data>
+  <data name="ReadGitHubFailed" xml:space="preserve">
+    <value>Something went wrong while reading GitHub. Details are in the log.</value>
+  </data>
+  <data name="StillLoading" xml:space="preserve">
+    <value>RunnerTray is still loading. Try again in a moment.</value>
+  </data>
+  <data name="JobsSignIn" xml:space="preserve">
+    <value>Sign in to GitHub to see the jobs.</value>
+  </data>
+  <data name="RateLimitTryAfter" xml:space="preserve">
+    <value>GitHub rate limit reached. Try again after {0:HH:mm}.</value>
+  </data>
+  <data name="RateLimitTryLater" xml:space="preserve">
+    <value>GitHub rate limit reached. Try again later.</value>
+  </data>
+  <data name="JobsNotShown" xml:space="preserve">
+    <value>GitHub did not show the jobs of this run.</value>
+  </data>
+  <data name="JobsReadFailed" xml:space="preserve">
+    <value>Could not read the jobs from GitHub. Try again later.</value>
+  </data>
+  <data name="JobsUnexpected" xml:space="preserve">
+    <value>Something went wrong while reading the jobs. Details are in the log.</value>
+  </data>
+  <data name="ApiRateLimitPaused" xml:space="preserve">
+    <value>GitHub rate limit: paused until {0:HH:mm}.</value>
+  </data>
+  <data name="ApiNotSignedIn" xml:space="preserve">
+    <value>Not signed in to GitHub.</value>
+  </data>
+  <data name="ApiOffline" xml:space="preserve">
+    <value>Cannot reach GitHub. Check your internet connection.</value>
+  </data>
+  <data name="ApiSignInExpired" xml:space="preserve">
+    <value>Your GitHub sign-in has expired. Sign in again.</value>
+  </data>
+  <data name="ApiRateLimitReached" xml:space="preserve">
+    <value>GitHub rate limit reached. Paused until {0:HH:mm}.</value>
+  </data>
+  <data name="ApiServerError" xml:space="preserve">
+    <value>GitHub is having problems ({0}). Trying again later.</value>
+  </data>
+  <data name="ApiNotFound" xml:space="preserve">
+    <value>Not found: {0}</value>
+  </data>
+  <data name="ApiNoAccess" xml:space="preserve">
+    <value>No access: {0}</value>
+  </data>
+  <data name="ApiAnswered" xml:space="preserve">
+    <value>GitHub answered {0}: {1}</value>
+  </data>
+  <data name="DeviceCodeExpired" xml:space="preserve">
+    <value>The code expired. Start again to get a new code.</value>
+  </data>
+  <data name="DeviceNoToken" xml:space="preserve">
+    <value>GitHub returned no token.</value>
+  </data>
+  <data name="DeviceDenied" xml:space="preserve">
+    <value>Sign-in was cancelled on GitHub.</value>
+  </data>
+  <data name="DeviceBadRefresh" xml:space="preserve">
+    <value>Your sign-in expired. Sign in again.</value>
+  </data>
+  <data name="DeviceDisabled" xml:space="preserve">
+    <value>Device sign-in is turned off for this app.</value>
+  </data>
+  <data name="DeviceFailed" xml:space="preserve">
+    <value>GitHub sign-in failed: {0}</value>
+  </data>
+  <data name="DeviceAnswered" xml:space="preserve">
+    <value>GitHub answered {0}.</value>
+  </data>
+  <data name="DeviceUnexpected" xml:space="preserve">
+    <value>GitHub sent an unexpected answer.</value>
+  </data>
+  <data name="OwnerYourAccount" xml:space="preserve">
+    <value>Your account ({0}{1})</value>
+  </data>
+  <data name="OwnerOrganization" xml:space="preserve">
+    <value>{0} (organization{1})</value>
+  </data>
+  <data name="OwnerInstalled" xml:space="preserve">
+    <value>, RunnerTray installed</value>
+  </data>
+  <data name="OwnerNotInstalled" xml:space="preserve">
+    <value>, RunnerTray not installed</value>
+  </data>
+  <data name="LastSessionData" xml:space="preserve">
+    <value>Showing data from your last session.</value>
+  </data>
+  <data name="FilteredBranch" xml:space="preserve">
+    <value>branch {0}</value>
+  </data>
+  <data name="FilteredOr" xml:space="preserve">
+    <value> or </value>
+  </data>
+  <data name="FilteredMyRuns" xml:space="preserve">
+    <value>my runs</value>
+  </data>
+  <data name="Filtered" xml:space="preserve">
+    <value>Filtered: {0}</value>
+  </data>
+  <data name="StateWaiting" xml:space="preserve">
+    <value>Waiting</value>
+  </data>
+  <data name="TeamCounts" xml:space="preserve">
+    <value>{0} failing · {1} running · {2} passing</value>
+  </data>
+  <data name="TeamCountsOther" xml:space="preserve">
+    <value>{0} other</value>
+  </data>
+  <data name="TeamRunners" xml:space="preserve">
+    <value>Runners: {0} busy, {1} idle, {2} offline</value>
+  </data>
+  <data name="NoDataYet" xml:space="preserve">
+    <value>No data yet</value>
+  </data>
+  <data name="TeamUpdatedAt" xml:space="preserve">
+    <value>Updated {0:HH:mm}</value>
+  </data>
+  <data name="TeamMoreNotShown" xml:space="preserve">
+    <value>{0} more not shown</value>
+  </data>
+  <data name="AgoJustNow" xml:space="preserve">
+    <value>just now</value>
+  </data>
+  <data name="AgoMinutes" xml:space="preserve">
+    <value>{0} min ago</value>
+  </data>
+  <data name="AgoHours" xml:space="preserve">
+    <value>{0} h ago</value>
+  </data>
+  <data name="AgoOneDay" xml:space="preserve">
+    <value>1 day ago</value>
+  </data>
+  <data name="AgoDays" xml:space="preserve">
+    <value>{0} days ago</value>
+  </data>
+  <data name="RunningFor" xml:space="preserve">
+    <value>running for {0}</value>
+  </data>
+  <data name="WaitingFor" xml:space="preserve">
+    <value>waiting for {0}</value>
+  </data>
+  <data name="FinishedAgo" xml:space="preserve">
+    <value>finished {0}</value>
+  </data>
+  <data name="TileSpoken" xml:space="preserve">
+    <value>{0}. {1}, {2}, branch {3}.</value>
+  </data>
+  <data name="LastRunFailed" xml:space="preserve">
+    <value>Last run failed</value>
+  </data>
+  <data name="FailedInRunBy" xml:space="preserve">
+    <value>Failed in a run by {0}</value>
+  </data>
+  <data name="StartedBy" xml:space="preserve">
+    <value>Started by {0}</value>
+  </data>
+  <data name="PrReadError" xml:space="preserve">
+    <value>Something went wrong while reading pull requests. Details are in the log.</value>
+  </data>
+  <data name="PrCheckFailed" xml:space="preserve">
+    <value>{0} failed</value>
+  </data>
+  <data name="PrAsksForReview" xml:space="preserve">
+    <value>{0} asks for your review</value>
+  </data>
+  <data name="PrUpdates" xml:space="preserve">
+    <value>{0} pull request updates</value>
+  </data>
+  <data name="PrChecksFailed" xml:space="preserve">
+    <value>Checks failed</value>
+  </data>
+  <data name="PrChecksPassed" xml:space="preserve">
+    <value>Checks passed</value>
+  </data>
+  <data name="PrReadyToMerge" xml:space="preserve">
+    <value>Ready to merge</value>
+  </data>
+  <data name="PrReviewRequested" xml:space="preserve">
+    <value>Review requested</value>
+  </data>
+  <data name="PrChecksFailedLower" xml:space="preserve">
+    <value>checks failed</value>
+  </data>
+  <data name="PrChecksPassedLower" xml:space="preserve">
+    <value>checks passed</value>
+  </data>
+  <data name="PrReadyToMergeLower" xml:space="preserve">
+    <value>ready to merge</value>
+  </data>
+  <data name="PrReviewRequestedLower" xml:space="preserve">
+    <value>review requested</value>
+  </data>
+  <data name="PrDraft" xml:space="preserve">
+    <value>draft, {0}</value>
+  </data>
+  <data name="PrWaitingForReview" xml:space="preserve">
+    <value>waiting for your review</value>
+  </data>
+  <data name="PrChecksNotRead" xml:space="preserve">
+    <value>Checks not read yet</value>
+  </data>
+  <data name="PrChecksNotReadLower" xml:space="preserve">
+    <value>checks not read yet</value>
+  </data>
+  <data name="PrChecksFailing" xml:space="preserve">
+    <value>Checks failing</value>
+  </data>
+  <data name="PrChecksFailingLower" xml:space="preserve">
+    <value>checks failing</value>
+  </data>
+  <data name="PrChecksRunning" xml:space="preserve">
+    <value>Checks running</value>
+  </data>
+  <data name="PrChecksRunningLower" xml:space="preserve">
+    <value>checks running</value>
+  </data>
+  <data name="PrNoChecks" xml:space="preserve">
+    <value>No checks</value>
+  </data>
+  <data name="PrNoChecksLower" xml:space="preserve">
+    <value>no checks</value>
+  </data>
+  <data name="PrSummaryFailing" xml:space="preserve">
+    <value>{0} failing</value>
+  </data>
+  <data name="PrSummaryRunning" xml:space="preserve">
+    <value>{0} running</value>
+  </data>
+  <data name="PrSummaryReady" xml:space="preserve">
+    <value>{0} ready</value>
+  </data>
+  <data name="PrSummaryReviewOne" xml:space="preserve">
+    <value>{0} waits for your review</value>
+  </data>
+  <data name="PrSummaryReviewOther" xml:space="preserve">
+    <value>{0} wait for your review</value>
+  </data>
+  <data name="PrSummaryOpen" xml:space="preserve">
+    <value>{0} open</value>
+  </data>
+  <data name="LimitRepos" xml:space="preserve">
+    <value>{0} repositories; only the first {1} are kept.</value>
+  </data>
+  <data name="LimitBranches" xml:space="preserve">
+    <value>{0} branches; only the first {1} are kept.</value>
+  </data>
+  <data name="LimitPinned" xml:space="preserve">
+    <value>{0} pinned repositories; only the first {1} are kept.</value>
+  </data>
+  <data name="LimitMutedWorkflows" xml:space="preserve">
+    <value>{0} muted workflows; only the first {1} are kept.</value>
+  </data>
+  <data name="LimitMutedPeople" xml:space="preserve">
+    <value>{0} muted people; only the first {1} are kept.</value>
+  </data>
+  <data name="LimitRules" xml:space="preserve">
+    <value>{0} rules per workflow; only the first {1} are kept.</value>
+  </data>
+  <data name="LimitAccounts" xml:space="preserve">
+    <value>{0} accounts; only the first {1} are kept.</value>
+  </data>
+  <data name="SettingAccounts" xml:space="preserve">
+    <value>Accounts</value>
+  </data>
+  <data name="SettingServer" xml:space="preserve">
+    <value>Server</value>
+  </data>
+  <data name="SettingName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SettingClientId" xml:space="preserve">
+    <value>Client ID</value>
+  </data>
+  <data name="SettingOwner" xml:space="preserve">
+    <value>Owner</value>
+  </data>
+  <data name="SettingRepositories" xml:space="preserve">
+    <value>Repositories</value>
+  </data>
+  <data name="SettingLookBack" xml:space="preserve">
+    <value>Look back (days)</value>
+  </data>
+  <data name="SettingRunsShown" xml:space="preserve">
+    <value>Runs shown</value>
+  </data>
+  <data name="SettingBranches" xml:space="preserve">
+    <value>Branches</value>
+  </data>
+  <data name="SettingPinned" xml:space="preserve">
+    <value>Pinned repositories</value>
+  </data>
+  <data name="SettingShowPrs" xml:space="preserve">
+    <value>Show my pull requests</value>
+  </data>
+  <data name="SettingNotifyPrs" xml:space="preserve">
+    <value>Notify about my pull requests</value>
+  </data>
+  <data name="SettingSelfHosted" xml:space="preserve">
+    <value>Self-hosted runners</value>
+  </data>
+  <data name="SettingMuteWorkflows" xml:space="preserve">
+    <value>Mute workflows</value>
+  </data>
+  <data name="SettingMutePeople" xml:space="preserve">
+    <value>Mute people</value>
+  </data>
+  <data name="SettingMuteBots" xml:space="preserve">
+    <value>Mute bots</value>
+  </data>
+  <data name="SettingRunEvents" xml:space="preserve">
+    <value>Run events</value>
+  </data>
+  <data name="SettingRules" xml:space="preserve">
+    <value>Rules per workflow</value>
+  </data>
+  <data name="SettingNotifyFailure" xml:space="preserve">
+    <value>Notify when a run fails</value>
+  </data>
+  <data name="SettingNotifySuccess" xml:space="preserve">
+    <value>Notify when a run passes</value>
+  </data>
+  <data name="SettingNotifyStart" xml:space="preserve">
+    <value>Notify when a run starts</value>
+  </data>
+  <data name="SettingNotifyFixed" xml:space="preserve">
+    <value>Notify when a failing workflow is fixed</value>
+  </data>
+  <data name="SettingNotifyStillFailing" xml:space="preserve">
+    <value>Notify when a workflow fails again</value>
+  </data>
+  <data name="SettingDockerLabel" xml:space="preserve">
+    <value>Docker label on this PC</value>
+  </data>
+  <data name="SettingDockerWorkDir" xml:space="preserve">
+    <value>Runner work folder</value>
+  </data>
+  <data name="ImportSameSettingTwice" xml:space="preserve">
+    <value>The file has the same setting twice. It is not a RunnerTray settings file, or it was changed by hand. Nothing was changed.</value>
+  </data>
+  <data name="ImportBadValue" xml:space="preserve">
+    <value>The file has a value RunnerTray cannot use. Nothing was changed.</value>
+  </data>
+  <data name="ImportErrorOnLine" xml:space="preserve">
+    <value>The file has an error on line {0}. It is not a RunnerTray settings file, or it was changed by hand.</value>
+  </data>
+  <data name="ImportError" xml:space="preserve">
+    <value>The file has an error. It is not a RunnerTray settings file, or it was changed by hand.</value>
+  </data>
+  <data name="ImportNotSettingsFile" xml:space="preserve">
+    <value>This file is not a RunnerTray settings file. Choose a file made with Export settings.</value>
+  </data>
+  <data name="ImportCannotRead" xml:space="preserve">
+    <value>The file has a value RunnerTray cannot read ({0}). Nothing was changed.</value>
+  </data>
+  <data name="ASetting" xml:space="preserve">
+    <value>a setting</value>
+  </data>
+  <data name="ChangeLine" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+  </data>
+  <data name="ValueNone" xml:space="preserve">
+    <value>none</value>
+  </data>
+  <data name="ValueOn" xml:space="preserve">
+    <value>on</value>
+  </data>
+  <data name="ValueOff" xml:space="preserve">
+    <value>off</value>
+  </data>
+  <data name="ListAndMore" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="TipLoading" xml:space="preserve">
+    <value>loading…</value>
+  </data>
+  <data name="TipBlocked" xml:space="preserve">
+    <value>not used (set by your organization)</value>
+  </data>
+  <data name="TipSignInNeeded" xml:space="preserve">
+    <value>sign in needed</value>
+  </data>
+  <data name="TipOffline" xml:space="preserve">
+    <value>offline</value>
+  </data>
+  <data name="TipRateLimit" xml:space="preserve">
+    <value>paused (rate limit)</value>
+  </data>
+  <data name="TipGitHubProblem" xml:space="preserve">
+    <value>GitHub problem</value>
+  </data>
+  <data name="TipFailing" xml:space="preserve">
+    <value>{0} failing</value>
+  </data>
+  <data name="TipRunning" xml:space="preserve">
+    <value>{0} running</value>
+  </data>
+  <data name="TipAllPassing" xml:space="preserve">
+    <value>all passing</value>
+  </data>
+  <data name="TipNoAccount" xml:space="preserve">
+    <value>no account</value>
+  </data>
+  <data name="SecretSaveFailed" xml:space="preserve">
+    <value>Could not save the sign-in to Windows Credential Manager.</value>
+  </data>
+</root>

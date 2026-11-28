@@ -38,15 +38,15 @@ public static class RunFilter
         var parts = new List<string>();
         if (config.BranchFilter.Count > 0)
         {
-            parts.Add($"branch {string.Join(" or ", config.BranchFilter)}");
+            parts.Add(Lang.Format(Strings.FilteredBranch, string.Join(Strings.FilteredOr, config.BranchFilter)));
         }
 
         if (OnlyMine(config, viewerLogin))
         {
-            parts.Add("my runs");
+            parts.Add(Strings.FilteredMyRuns);
         }
 
-        return parts.Count == 0 ? null : $"Filtered: {string.Join(", ", parts)}";
+        return parts.Count == 0 ? null : Lang.Format(Strings.Filtered, string.Join(Strings.ListSeparator, parts));
     }
 
     /// <summary>The branch name when the filter is one name without a wildcard, so GitHub can filter by it; else null.</summary>

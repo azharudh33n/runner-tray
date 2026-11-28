@@ -153,14 +153,25 @@ public static class RunLogic
 public static class JobLogic
 {
     /// <summary>The state of a job in words, so it never depends on colour alone.</summary>
-    public static string Words(JobInfo job) => job.Skipped ? "Skipped" : job.State switch
+    public static string Words(JobInfo job) => job.Skipped ? Strings.StateSkipped : job.State switch
     {
-        RunState.Success => "Passed",
-        RunState.Failure => "Failed",
-        RunState.Running => "Running",
-        RunState.Queued => "Queued",
-        RunState.Cancelled => "Cancelled",
-        _ => "Finished",
+        RunState.Success => Strings.StatePassed,
+        RunState.Failure => Strings.StateFailed,
+        RunState.Running => Strings.StateRunning,
+        RunState.Queued => Strings.StateQueued,
+        RunState.Cancelled => Strings.StateCancelled,
+        _ => Strings.StateFinished,
+    };
+
+    /// <summary>"{0} passed" and so on: the count of jobs in one state.</summary>
+    private static string CountFormat(JobInfo job) => job.Skipped ? Strings.JobsCountSkipped : job.State switch
+    {
+        RunState.Success => Strings.JobsCountPassed,
+        RunState.Failure => Strings.JobsCountFailed,
+        RunState.Running => Strings.JobsCountRunning,
+        RunState.Queued => Strings.JobsCountQueued,
+        RunState.Cancelled => Strings.JobsCountCancelled,
+        _ => Strings.JobsCountFinished,
     };
 
     /// <summary>
@@ -199,25 +210,23 @@ public static class JobLogic
     {
         if (jobs.Count == 0)
         {
-            return "No jobs yet.";
+            return Strings.NoJobsYet;
         }
 
-        var counts = jobs.GroupBy(Words).Select(g => $"{g.Count()} {Lower(g.Key)}");
-        var text = $"{jobs.Count} job{(jobs.Count == 1 ? "" : "s")}: {string.Join(", ", counts)}.";
+        var counts = jobs.GroupBy(Words).Select(g => Lang.Format(CountFormat(g.First()), g.Count()));
+        var text = Lang.Plural(jobs.Count, Strings.JobsSummaryOne, Strings.JobsSummaryOther, string.Join(Strings.ListSeparator, counts));
         foreach (var failed in jobs.Where(j => j.State == RunState.Failure))
         {
-            text += failed.FailedStep.Length > 0 ? $" {failed.Name} failed at step {failed.FailedStep}." : $" {failed.Name} failed.";
+            text += " " + (failed.FailedStep.Length > 0 ? Lang.Format(Strings.JobFailedAtStep, failed.Name, failed.FailedStep) : Lang.Format(Strings.JobFailed, failed.Name));
         }
 
         if (total > jobs.Count)
         {
-            text += $" {total - jobs.Count} more jobs on GitHub.";
+            text += " " + Lang.Format(Strings.MoreJobsOnGitHub, total - jobs.Count);
         }
 
         return text;
     }
-
-    private static string Lower(string word) => string.Concat(char.ToLowerInvariant(word[0]).ToString(), word[1..]);
 }
 
 // ---------- pull requests ----------

@@ -61,6 +61,12 @@ public sealed class AppConfig
     /// <summary>Smaller rows: one line per run.</summary>
     public bool CompactRows { get; set; }
 
+    /// <summary>
+    /// Language of the user interface: "system" follows the Windows display language, or "en", "de", "es", "fr", "ja".
+    /// "qps-ploc" is pseudo-localization for layout tests. Applies when RunnerTray starts.
+    /// </summary>
+    public string Language { get; set; } = Lang.System;
+
     /// <summary>Refresh interval while nothing is running. Runs in progress refresh every 15 seconds.</summary>
     public int RefreshSeconds { get; set; } = 60;
 
@@ -200,6 +206,31 @@ public sealed class AppConfig
         }
     }
 
+    /// <summary>
+    /// The Language setting of the file, read before the first window opens. Changes nothing: a missing or broken
+    /// file gives "system".
+    /// </summary>
+    public static string ReadLanguage(string? path = null)
+    {
+        try
+        {
+            path ??= FilePath;
+            if (!File.Exists(path))
+            {
+                return Lang.System;
+            }
+
+            var node = JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            return node is JsonObject file && file["language"] is JsonValue value && value.TryGetValue<string>(out var language)
+                ? Lang.Normalize(language)
+                : Lang.System;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return Lang.System;
+        }
+    }
+
     /// <summary>The problem found when the file was last loaded, or null.</summary>
     [JsonIgnore]
     public string? LoadError { get; private set; }
@@ -243,18 +274,18 @@ public sealed class AppConfig
             // Keep the broken file so the user can fix it; tell them where the problem is.
             var where = ex.LineNumber is { } line ? $" on line {line + 1}" : "";
             Log.Warn($"config.json has an error{where}: {ex.Message}");
-            return Broken($"The settings file has an error{where}. Default settings are used until it is fixed.");
+            return Broken(ex.LineNumber is { } shown ? Lang.Format(Strings.ConfigErrorOnLine, shown + 1) : Strings.ConfigError);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn($"Could not read config.json: {ex.Message}");
-            return Broken("The settings file could not be read. Default settings are used.");
+            return Broken(Strings.ConfigUnreadable);
         }
         catch (Exception ex)
         {
             // Any other problem in the file (a value of an unexpected kind) must not stop RunnerTray from starting.
             Log.Error("config.json could not be used", ex);
-            return Broken("The settings file has a value RunnerTray cannot use. Default settings are used until it is fixed.");
+            return Broken(Strings.ConfigBadValue);
         }
 
         var created = new AppConfig();
@@ -403,6 +434,7 @@ public sealed class AppConfig
         UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
         Theme = ThemeModes.Normalize(Theme);
         GroupRunsBy = RunGroupings.Normalize(GroupRunsBy);
+        Language = Lang.Normalize(Language);
         FeedPort = Math.Clamp(FeedPort, MinFeedPort, MaxFeedPort);
         TeamScreenMonitor = (TeamScreenMonitor ?? "").Trim();
 
@@ -584,5 +616,5 @@ public sealed class AppConfig
     /// </summary>
     public static string? HostRefused(PolicySettings policy, string host) => policy.IsHostAllowed(host)
         ? null
-        : $"{PolicySettings.Note.TrimEnd('.')}: only these servers are allowed: {string.Join(", ", policy.AllowedHosts ?? Array.Empty<string>())}.";
+        : Lang.Format(Strings.HostRefused, string.Join(", ", policy.AllowedHosts ?? Array.Empty<string>()));
 }

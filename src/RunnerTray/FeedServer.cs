@@ -76,8 +76,8 @@ internal sealed class FeedServer : IDisposable
             Log.Warn($"CCTray feed could not listen on port {port}: {ex.SocketErrorCode}.");
             Stop();
             return ex.SocketErrorCode == SocketError.AddressAlreadyInUse
-                ? $"Port {port} is used by another app. Choose another port in Settings, General."
-                : $"Port {port} cannot be used ({ex.SocketErrorCode}). Choose another port in Settings, General.";
+                ? Lang.Format(Strings.PortInUse, port)
+                : Lang.Format(Strings.PortUnusable, port, ex.SocketErrorCode);
         }
     }
 
@@ -130,7 +130,7 @@ internal sealed class FeedServer : IDisposable
         // The listener does not work any more: stop it, so Running and Diagnostics tell the truth.
         if (StopListener(listener))
         {
-            _problem = $"Stopped after an error on port {port}: {failure.Message}";
+            _problem = Lang.Format(Strings.FeedStopped, port, failure.Message);
             Log.Error("CCTray feed stopped after an error", failure);
         }
     }

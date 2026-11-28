@@ -7,8 +7,13 @@ namespace RunnerTray;
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private const string HotkeyOff = "Off";
-    private const string QuietNote = "RunnerTray stays quiet while a full-screen app or presentation runs. Windows Do Not Disturb also applies.";
+    private static string HotkeyOff => Strings.HotkeyOff;
+
+    /// <summary>The field column. Wide enough that hints in longer languages (German, Spanish) wrap to few lines and Settings stays within 700 pixels.</summary>
+    private static int FieldWidth => Theme.Scaled(420);
+
+    /// <summary>Notes under a check box, across both columns.</summary>
+    private static int NoteWidth => Theme.Scaled(540);
 
     private readonly AppConfig _config;
     private readonly Func<AccountConfig, string> _accountState;
@@ -16,58 +21,60 @@ internal sealed class SettingsForm : Form
     private readonly List<AccountConfig> _accountList;
     private readonly AccountList _accounts = new() { IntegralHeight = false };
     private readonly Label _accountNote = new() { AutoSize = true, UseMnemonic = false };
-    private readonly Button _addAccount = new() { Text = "&Add…", AutoSize = true };
-    private readonly Button _editAccount = new() { Text = "&Edit…", AutoSize = true };
-    private readonly Button _removeAccount = new() { Text = "Re&move", AutoSize = true };
-    private readonly Button _moveUp = new() { Text = "Move &up", AutoSize = true };
-    private readonly Button _moveDown = new() { Text = "Move do&wn", AutoSize = true };
+    private readonly Button _addAccount = new() { Text = Strings.SettingsAddAccount, AutoSize = true };
+    private readonly Button _editAccount = new() { Text = Strings.SettingsEditAccount, AutoSize = true };
+    private readonly Button _removeAccount = new() { Text = Strings.SettingsRemoveAccount, AutoSize = true };
+    private readonly Button _moveUp = new() { Text = Strings.SettingsMoveUp, AutoSize = true };
+    private readonly Button _moveDown = new() { Text = Strings.SettingsMoveDown, AutoSize = true };
     private readonly NumericUpDown _lookback = new() { Minimum = 1, Maximum = 90 };
     private readonly NumericUpDown _runCount = new() { Minimum = 5, Maximum = 50 };
-    private readonly CheckBox _hidePassing = new() { Text = "&Hide passing runs", AutoSize = true };
-    private readonly CheckBox _showPullRequests = new() { Text = "Show my pull re&quests", AutoSize = true };
-    private readonly CheckBox _notifyPullRequests = new() { Text = "Noti&fy about them", AutoSize = true };
+    private readonly CheckBox _hidePassing = new() { Text = Strings.SettingsHidePassing, AutoSize = true };
+    private readonly CheckBox _showPullRequests = new() { Text = Strings.SettingsShowPrs, AutoSize = true };
+    private readonly CheckBox _notifyPullRequests = new() { Text = Strings.SettingsNotifyPrs, AutoSize = true };
     private readonly NumericUpDown _refresh = new() { Minimum = 30, Maximum = 900, Increment = 30 };
-    private readonly CheckBox _runners = new() { Text = "Show the organi&zation's self-hosted runners", AutoSize = true };
+    private readonly CheckBox _runners = new() { Text = Strings.SettingsShowRunners, AutoSize = true };
     private readonly TextBox _runnerFilter = new();
     private readonly TextBox _dockerLabel = new();
     private readonly TextBox _dockerDir = new();
-    private readonly CheckBox _alertOffline = new() { Text = "Alert when a runner is &offline for more than", AutoSize = true };
+    private readonly CheckBox _alertOffline = new() { Text = Strings.SettingsAlertOffline, AutoSize = true };
     private readonly NumericUpDown _offlineMinutes = new() { Minimum = 1, Maximum = AppConfig.MaxAlertMinutes };
-    private readonly CheckBox _alertWaiting = new() { Text = "Alert when a job &waits for a runner more than", AutoSize = true };
+    private readonly CheckBox _alertWaiting = new() { Text = Strings.SettingsAlertWaiting, AutoSize = true };
     private readonly NumericUpDown _waitingMinutes = new() { Minimum = 1, Maximum = AppConfig.MaxAlertMinutes };
-    private readonly CheckBox _alertContainer = new() { Text = "Alert when a runner container on this PC &stops", AutoSize = true };
-    private readonly CheckBox _notifyFail = new() { Text = "Notif&y when a run fails", AutoSize = true };
-    private readonly CheckBox _notifyPass = new() { Text = "Notify when a run &passes", AutoSize = true };
-    private readonly CheckBox _notifyStart = new() { Text = "Notify when a run s&tarts", AutoSize = true };
-    private readonly CheckBox _notifyFixed = new() { Text = "Notify when a failing workflow is fi&xed", AutoSize = true };
-    private readonly CheckBox _notifyStill = new() { Text = "Notify when a workflow fails &again", AutoSize = true };
+    private readonly CheckBox _alertContainer = new() { Text = Strings.SettingsAlertContainer, AutoSize = true };
+    private readonly CheckBox _notifyFail = new() { Text = Strings.SettingsNotifyFail, AutoSize = true };
+    private readonly CheckBox _notifyPass = new() { Text = Strings.SettingsNotifyPass, AutoSize = true };
+    private readonly CheckBox _notifyStart = new() { Text = Strings.SettingsNotifyStart, AutoSize = true };
+    private readonly CheckBox _notifyFixed = new() { Text = Strings.SettingsNotifyFixed, AutoSize = true };
+    private readonly CheckBox _notifyStill = new() { Text = Strings.SettingsNotifyStill, AutoSize = true };
     private readonly TextBox _muted = new();
     private readonly TextBox _mutedActors = new();
-    private readonly CheckBox _muteBots = new() { Text = "Mute &bots", AutoSize = true };
-    private readonly CheckBox _sound = new() { Text = "Play a &sound", AutoSize = true };
+    private readonly CheckBox _muteBots = new() { Text = Strings.SettingsMuteBots, AutoSize = true };
+    private readonly CheckBox _sound = new() { Text = Strings.SettingsPlaySound, AutoSize = true };
 
     // Run events that notify, in the order of NotificationPolicy.EventGroups.
     private readonly CheckBox[] _events =
     {
-        new() { Text = "P&ush", AutoSize = true },
-        new() { Text = "Pu&ll request", AutoSize = true },
-        new() { Text = "Sc&hedule", AutoSize = true },
-        new() { Text = "Ma&nual", AutoSize = true },
-        new() { Text = "Othe&r", AutoSize = true },
+        new() { Text = Strings.EventPush, AutoSize = true },
+        new() { Text = Strings.EventPullRequest, AutoSize = true },
+        new() { Text = Strings.EventSchedule, AutoSize = true },
+        new() { Text = Strings.EventManual, AutoSize = true },
+        new() { Text = Strings.EventOther, AutoSize = true },
     };
     private readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _theme = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _groupRuns = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly CheckBox _compactRows = new() { Text = "&Compact rows (one line per run)", AutoSize = true };
+    private readonly CheckBox _compactRows = new() { Text = Strings.SettingsCompactRows, AutoSize = true };
     private static readonly string[] ThemeValues = { ThemeModes.System, ThemeModes.Light, ThemeModes.Dark };
     private static readonly string[] GroupValues = { RunGroupings.None, RunGroupings.Repository, RunGroupings.Status };
-    private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
-    private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
+    private readonly ComboBox _language = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly List<string> _languageValues = new() { Lang.System };
+    private readonly CheckBox _startup = new() { Text = Strings.SettingsStartup, AutoSize = true };
+    private readonly CheckBox _autoUpdate = new() { Text = Strings.SettingsAutoUpdate, AutoSize = true };
     private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly CheckBox _exportDocker = new() { Text = "Include &Docker settings when exporting", AutoSize = true };
+    private readonly CheckBox _exportDocker = new() { Text = Strings.SettingsExportDocker, AutoSize = true };
     private readonly ComboBox _teamMonitor = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly List<string> _teamMonitorValues = new();
-    private readonly CheckBox _shareFeed = new() { Text = "Share status as a CCTray &feed on this PC", AutoSize = true };
+    private readonly CheckBox _shareFeed = new() { Text = Strings.SettingsShareFeed, AutoSize = true };
     private readonly NumericUpDown _feedPort = new() { Minimum = AppConfig.MinFeedPort, Maximum = AppConfig.MaxFeedPort, Width = 80 };
     private readonly LinkLabel _feedUrl = new() { AutoSize = true, Margin = new Padding(8, 6, 0, 0) };
     private AppConfig? _imported;
@@ -90,7 +97,7 @@ internal sealed class SettingsForm : Form
         _rules = _config.WorkflowRules.Select(r => new WorkflowRule(r.Pattern, r.Notify)).ToList();
         var policy = _config.Policy;
 
-        Text = "Settings - RunnerTray";
+        Text = Strings.SettingsTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -98,7 +105,7 @@ internal sealed class SettingsForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 9.5f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 9.5f * Theme.TextScale);
         Padding = new Padding(16);
         Icon = AppIcon.Value;
 
@@ -111,7 +118,7 @@ internal sealed class SettingsForm : Form
             var page = new TabPage(title) { Padding = new Padding(12, 4, 12, 12), UseVisualStyleBackColor = true };
             var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Top };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(300)));
+            grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, FieldWidth));
             page.Controls.Add(grid);
             tabs.TabPages.Add(page);
             return grid;
@@ -127,7 +134,7 @@ internal sealed class SettingsForm : Form
         static void Row(TableLayoutPanel grid, string label, Control field, string? hint = null)
         {
             var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) };
-            field.AccessibleName = label.Replace("&", "", StringComparison.Ordinal).TrimEnd(':');
+            field.AccessibleName = Lang.PlainLabel(label);
             field.Dock = DockStyle.Fill;
             if (hint is not null) field.AccessibleDescription = hint;
             grid.Controls.Add(l);
@@ -135,7 +142,7 @@ internal sealed class SettingsForm : Form
             if (hint is not null)
             {
                 grid.Controls.Add(new Label());
-                grid.Controls.Add(new Label { Text = hint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(300), 0), Margin = new Padding(3, 0, 0, 6) });
+                grid.Controls.Add(new Label { Text = hint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(FieldWidth - 3, 0), Margin = new Padding(3, 0, 0, 6) });
             }
         }
 
@@ -150,7 +157,7 @@ internal sealed class SettingsForm : Form
         static void Note(TableLayoutPanel grid, CheckBox box, string text)
         {
             box.AccessibleDescription = text;
-            var note = new Label { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
+            var note = new Label { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(NoteWidth, 0), Margin = new Padding(20, 0, 0, 6) };
             grid.Controls.Add(note);
             grid.SetColumnSpan(note, 2);
         }
@@ -173,10 +180,10 @@ internal sealed class SettingsForm : Form
         }
 
         // Accounts: a list with its buttons. The owner, repositories and filters of an account are in Edit.
-        var watch = Page("Watch");
-        Heading(watch, "Accounts");
-        _accounts.AccessibleName = "Accounts";
-        _accounts.AccessibleDescription = $"Up to {AppConfig.MaxAccounts} accounts, on github.com or a GitHub Enterprise Server. Each has its own section in the panel. Enter edits the selected account.";
+        var watch = Page(Strings.TabWatch);
+        Heading(watch, Strings.HeadingAccounts);
+        _accounts.AccessibleName = Strings.HeadingAccounts;
+        _accounts.AccessibleDescription = Lang.Format(Strings.AccountsDescription, AppConfig.MaxAccounts);
         _accounts.Height = Theme.Scaled(96);
         _accounts.Dock = DockStyle.Fill;
         _accounts.Margin = new Padding(0, 0, 0, 4);
@@ -186,13 +193,13 @@ internal sealed class SettingsForm : Form
         accountButtons.Controls.AddRange(new Control[] { _addAccount, _editAccount, _removeAccount, _moveUp, _moveDown });
         watch.Controls.Add(accountButtons);
         watch.SetColumnSpan(accountButtons, 2);
-        _accountNote.MaximumSize = new Size(Theme.Scaled(460), 0);
+        _accountNote.MaximumSize = new Size(NoteWidth, 0);
         _accountNote.ForeColor = SystemColors.GrayText;
         _accountNote.Margin = new Padding(0, 2, 0, 6);
         _accountNote.AccessibleRole = AccessibleRole.StaticText;
         watch.Controls.Add(_accountNote);
         watch.SetColumnSpan(_accountNote, 2);
-        _addAccount.AccessibleDescription = "Adds an account on github.com or on a GitHub Enterprise Server.";
+        _addAccount.AccessibleDescription = Strings.AddAccountDescription;
         // The account dialog opens after the click returns, so screen readers and UI Automation get the click done first.
         _addAccount.Click += (_, _) => BeginInvoke(AddAccount);
         _editAccount.Click += (_, _) => BeginInvoke(EditAccount);
@@ -210,32 +217,32 @@ internal sealed class SettingsForm : Form
             }
         };
 
-        Heading(watch, "Runs");
-        Row(watch, "&Look back (days):", _lookback);
-        Row(watch, "Runs &shown:", _runCount);
+        Heading(watch, Strings.HeadingRuns);
+        Row(watch, Strings.LabelLookBack, _lookback);
+        Row(watch, Strings.LabelRunsShown, _runCount);
         Check(watch, _hidePassing);
 
         // My pull requests: both switches on one line, so the Watch tab stays short (the window fits 700 pixels).
         var mine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         _showPullRequests.Margin = new Padding(0, 4, 8, 4);
         _notifyPullRequests.Margin = new Padding(0, 4, 0, 4);
-        _showPullRequests.AccessibleDescription = "Your open pull requests with their checks, and the ones that wait for your review, below Recent runs of each account.";
-        _notifyPullRequests.AccessibleName = "Notify about my pull requests";
-        _notifyPullRequests.AccessibleDescription = "When checks fail or turn green, and when someone asks for your review. Needs: show my pull requests.";
+        _showPullRequests.AccessibleDescription = Strings.ShowPrsDescription;
+        _notifyPullRequests.AccessibleName = Strings.NotifyPrsName;
+        _notifyPullRequests.AccessibleDescription = Strings.NotifyPrsDescription;
         _showPullRequests.CheckedChanged += (_, _) => _notifyPullRequests.Enabled = _showPullRequests.Checked;
         mine.Controls.AddRange(new Control[] { _showPullRequests, _notifyPullRequests });
         watch.Controls.Add(mine);
         watch.SetColumnSpan(mine, 2);
-        Row(watch, "Refresh when &idle (seconds):", _refresh, "Running jobs always refresh every 15 seconds.");
+        Row(watch, Strings.LabelRefresh, _refresh, Strings.HintRefresh);
 
-        var runners = Page("Runners");
+        var runners = Page(Strings.TabRunners);
         Check(runners, _runners);
-        Row(runners, "Runner name &contains:", _runnerFilter, "Show only runners whose name has this text. Empty: all.");
-        Row(runners, "&Docker label on this PC:", _dockerLabel, "For example ci-job=build-box. Empty: off.");
-        Row(runners, "Runner work &folder:", _dockerDir, "Work folder inside those containers. Used with the Docker label.");
+        Row(runners, Strings.LabelRunnerFilter, _runnerFilter, Strings.HintRunnerFilter);
+        Row(runners, Strings.LabelDockerLabel, _dockerLabel, Strings.HintDockerLabel);
+        Row(runners, Strings.LabelDockerDir, _dockerDir, Strings.HintDockerDir);
 
         // Runner health alerts: a check box and its limit in minutes on one line.
-        Heading(runners, "Runner health alerts");
+        Heading(runners, Strings.HeadingHealth);
         void AlertRow(CheckBox box, NumericUpDown? minutes, string minutesName)
         {
             var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
@@ -247,7 +254,7 @@ internal sealed class SettingsForm : Form
                 minutes.Width = Theme.Scaled(64);
                 minutes.Margin = new Padding(0, 1, 4, 1);
                 line.Controls.Add(minutes);
-                line.Controls.Add(new Label { Text = "minutes", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 5, 0, 4) });
+                line.Controls.Add(new Label { Text = Strings.MinutesWord, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 5, 0, 4) });
                 box.CheckedChanged += (_, _) => minutes.Enabled = box.Checked && box.Enabled;
             }
 
@@ -255,10 +262,10 @@ internal sealed class SettingsForm : Form
             runners.SetColumnSpan(line, 2);
         }
 
-        AlertRow(_alertOffline, _offlineMinutes, "Minutes offline before an alert");
-        AlertRow(_alertWaiting, _waitingMinutes, "Minutes waiting before an alert");
+        AlertRow(_alertOffline, _offlineMinutes, Strings.MinutesOfflineName);
+        AlertRow(_alertWaiting, _waitingMinutes, Strings.MinutesWaitingName);
         AlertRow(_alertContainer, null, "");
-        _alertContainer.AccessibleDescription = "Needs the Docker label. Only when the job did not finish on GitHub; ephemeral runners that exit after each job stay quiet.";
+        _alertContainer.AccessibleDescription = Strings.AlertContainerDescription;
         void SyncRunnerFields()
         {
             _runnerFilter.Enabled = _runners.Checked;
@@ -272,58 +279,67 @@ internal sealed class SettingsForm : Form
         _dockerLabel.TextChanged += (_, _) => SyncRunnerFields();
         Shown += (_, _) => SyncRunnerFields();
 
-        var notifications = Page("Notifications");
+        var notifications = Page(Strings.TabNotifications);
         // In the order a run goes through: starts, fails, fails again, is fixed, passes.
         Check(notifications, _notifyStart);
         Check(notifications, _notifyFail);
         Check(notifications, _notifyStill);
         Check(notifications, _notifyFixed);
         Check(notifications, _notifyPass);
-        _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
+        _notifyStill.AccessibleDescription = Strings.NotifyStillDescription;
         _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
         var events = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 2), AccessibleRole = AccessibleRole.Grouping };
         foreach (var box in _events)
         {
             box.Margin = new Padding(0, 3, 10, 3);
-            box.AccessibleDescription = "Notify for runs started by this event.";
+            box.AccessibleDescription = Strings.EventDescription;
             events.Controls.Add(box);
         }
 
-        Row(notifications, "Run events:", events);
-        _events[3].AccessibleDescription = "Notify for runs started by hand (workflow_dispatch).";
-        _events[4].AccessibleDescription = "Notify for runs started by any other event, for example release.";
+        Row(notifications, Strings.LabelRunEvents, events);
+        _events[3].AccessibleDescription = Strings.EventManualDescription;
+        _events[4].AccessibleDescription = Strings.EventOtherDescription;
         Check(notifications, _sound);
 
         // Rules per workflow: a small dialog, so this tab stays short.
         var rulesLine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 2) };
-        var rulesButton = new Button { Text = "Rules per &workflow…", AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
-        rulesButton.AccessibleDescription = "Every result, failures only or off for one workflow or repository.";
+        var rulesButton = new Button { Text = Strings.RulesButton, AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+        rulesButton.AccessibleDescription = Strings.RulesButtonDescription;
         rulesButton.Click += (_, _) => EditRules();
         rulesLine.Controls.AddRange(new Control[] { rulesButton, _rulesSummary });
         notifications.Controls.Add(rulesLine);
         notifications.SetColumnSpan(rulesLine, 2);
         SyncRulesSummary();
-        Heading(notifications, "Mute");
-        Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name. Put a name with a comma in quotes: \"web/Build, test\".");
-        Row(notifications, "Mute pe&ople:", _mutedActors, "Comma-separated GitHub logins. Their runs still show in the panel.");
+        Heading(notifications, Strings.HeadingMute);
+        Row(notifications, Strings.LabelMuteWorkflows, _muted, Strings.HintMuteWorkflows);
+        Row(notifications, Strings.LabelMutePeople, _mutedActors, Strings.HintMutePeople);
         Check(notifications, _muteBots);
-        Note(notifications, _muteBots, "Accounts whose login ends in [bot], for example dependabot[bot].");
-        var quiet = new Label { Text = QuietNote, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 6) };
+        Note(notifications, _muteBots, Strings.MuteBotsNote);
+        var quiet = new Label { Text = Strings.QuietNote, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(NoteWidth, 0), Margin = new Padding(0, 0, 0, 6) };
         notifications.Controls.Add(quiet);
         notifications.SetColumnSpan(quiet, 2);
 
-        var general = Page("General");
-        Row(general, "Shortcut &key:", _hotkey, policy.Hotkey is null ? "Opens or closes the panel from anywhere." : PolicySettings.Note);
+        var general = Page(Strings.TabGeneral);
+        Row(general, Strings.LabelHotkey, _hotkey, policy.Hotkey is null ? Strings.HintHotkey : PolicySettings.Note);
         _hotkey.Enabled = policy.Hotkey is null;
+        // Language: the note on the same line as the list, so the General tab stays within 700 pixels.
+        var languageLine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        _language.Width = Theme.Scaled(190);
+        _language.Margin = new Padding(0, 3, 8, 3);
+        languageLine.Controls.Add(_language);
+        languageLine.Controls.Add(new Label { Text = Strings.HintLanguage, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(FieldWidth - Theme.Scaled(200), 0), Margin = new Padding(0, 6, 0, 0) });
+        Row(general, Strings.LabelLanguage, languageLine);
+        _language.AccessibleName = Lang.PlainLabel(Strings.LabelLanguage);
+        _language.AccessibleDescription = Strings.HintLanguage;
 
         // Appearance: a small group, so the General tab stays short.
-        var appearance = new GroupBox { Text = "Appearance", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4), Margin = new Padding(0, 6, 0, 6) };
+        var appearance = new GroupBox { Text = Strings.GroupAppearance, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4), Margin = new Padding(0, 6, 0, 6) };
         var look = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
         look.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         look.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(200)));
         appearance.Controls.Add(look);
-        Row(look, "&Theme:", _theme);
-        Row(look, "Group runs &by:", _groupRuns);
+        Row(look, Strings.LabelTheme, _theme);
+        Row(look, Strings.LabelGroupBy, _groupRuns);
         Check(look, _compactRows);
         general.Controls.Add(appearance);
         general.SetColumnSpan(appearance, 2);
@@ -334,15 +350,15 @@ internal sealed class SettingsForm : Form
         }
         else if (startup == StartupState.DisabledInWindows)
         {
-            Note(general, _startup, "Turned off in Task Manager. Select it to turn it back on.");
+            Note(general, _startup, Strings.StartupDisabledNote);
         }
 
-        Heading(general, "Updates");
+        Heading(general, Strings.HeadingUpdates);
         Check(general, _autoUpdate);
         _autoUpdate.Enabled = updatesAvailable && policy.AutoUpdate is null;
         if (!updatesAvailable)
         {
-            _autoUpdate.Text += " (release version only)";
+            _autoUpdate.Text += " " + Strings.ReleaseVersionOnly;
         }
 
         if (policy.AutoUpdate is not null)
@@ -350,53 +366,54 @@ internal sealed class SettingsForm : Form
             Enforced(general, _autoUpdate);
         }
 
-        Row(general, "&Get updates from:", _channel, policy.UpdateChannel is null
-            ? "Update channel. Beta also installs pre-releases. A change applies at the next update check."
+        Row(general, Strings.LabelChannel, _channel, policy.UpdateChannel is null
+            ? Strings.HintChannel
             : PolicySettings.Note);
         _channel.Enabled = updatesAvailable && policy.UpdateChannel is null;
 
         // Share settings with a team: the watch list, filters and notification rules, never the sign-in.
-        Heading(general, "Share settings");
+        Heading(general, Strings.HeadingShare);
         var share = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        var exportButton = new Button { Text = "&Export settings…", AutoSize = true };
-        var importButton = new Button { Text = "&Import settings…", AutoSize = true };
-        exportButton.AccessibleDescription = "Saves the watch list, filters and notification rules to a file for your team. Never your sign-in.";
-        importButton.AccessibleDescription = "Reads settings from a file. RunnerTray shows what changes before it imports them.";
+        var exportButton = new Button { Text = Strings.ExportButton, AutoSize = true };
+        var importButton = new Button { Text = Strings.ImportButton, AutoSize = true };
+        exportButton.AccessibleDescription = Strings.ExportDescription;
+        importButton.AccessibleDescription = Strings.ImportDescription;
         exportButton.Click += (_, _) => ExportSettings();
         importButton.Click += (_, _) => ImportSettings();
         share.Controls.AddRange(new Control[] { exportButton, importButton });
         general.Controls.Add(share);
         general.SetColumnSpan(share, 2);
         Check(general, _exportDocker);
-        Note(general, _exportDocker, "The watch list, filters and notification rules. Your sign-in is never in the file.");
+        Note(general, _exportDocker, Strings.ExportNote);
 
         // Team screen and CCTray feed: settings of this PC, never exported. No heading or hint lines, so the
         // window stays within 700 pixels; the descriptions are read by screen readers.
-        Row(general, "Team screen &monitor:", _teamMonitor);
-        _teamMonitor.AccessibleDescription = "The display the team screen fills. Open it from the tray menu or with --team-screen.";
+        Row(general, Strings.LabelTeamMonitor, _teamMonitor);
+        _teamMonitor.AccessibleDescription = Strings.TeamMonitorDescription;
         Check(general, _shareFeed);
         _shareFeed.Margin = new Padding(0, 2, 0, 0);
-        _shareFeed.AccessibleDescription = "Other build monitors on this PC, for example CCMenu or Nevergreen, can read the status. Other PCs cannot.";
+        _shareFeed.AccessibleDescription = Strings.ShareFeedDescription;
         if (policy.FeedAllowed == false)
         {
             Enforced(general, _shareFeed);
         }
-        var portLabel = new Label { Text = "P&ort:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(20, 3, 12, 3) };
-        var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, Dock = DockStyle.Fill };
-        _feedPort.AccessibleName = "Port";
-        _feedPort.AccessibleDescription = "The feed listens on 127.0.0.1 only, at this port.";
-        _feedUrl.AccessibleDescription = "Copies the feed address. Paste it into your build monitor.";
+        var portLabel = new Label { Text = Strings.LabelPort, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(20, 3, 12, 3) };
+        // The port and the feed address on one line across both columns, so a longer label does not cut the address.
+        var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        _feedPort.AccessibleName = Strings.PortName;
+        _feedPort.AccessibleDescription = Strings.PortDescription;
+        _feedUrl.AccessibleDescription = Strings.FeedUrlDescription;
         _feedUrl.LinkClicked += (_, _) => CopyFeedUrl();
-        portRow.Controls.AddRange(new Control[] { _feedPort, _feedUrl });
-        general.Controls.Add(portLabel);
+        portRow.Controls.AddRange(new Control[] { portLabel, _feedPort, _feedUrl });
         general.Controls.Add(portRow);
+        general.SetColumnSpan(portRow, 2);
         _shareFeed.CheckedChanged += (_, _) => SyncFeed();
         _feedPort.ValueChanged += (_, _) => SyncFeed();
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
-        var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var file = new LinkLabel { Text = "Open settings file", AutoSize = true, Margin = new Padding(0, 8, 24, 0) };
+        var save = new Button { Text = Strings.Save, AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = Strings.Cancel, AutoSize = true, DialogResult = DialogResult.Cancel };
+        var file = new LinkLabel { Text = Strings.OpenSettingsFile, AutoSize = true, Margin = new Padding(0, 8, 24, 0) };
         file.LinkClicked += (_, _) => Proc.OpenLocal(AppConfig.FilePath);
         buttons.Controls.AddRange(new Control[] { cancel, save, file });
         AcceptButton = save;
@@ -407,6 +424,24 @@ internal sealed class SettingsForm : Form
         root.Controls.Add(buttons);
         Controls.Add(root);
         ActiveControl = _accounts;
+        if (LayoutCheck.ReportPath is not null)
+        {
+            // UI tests of longer languages: every tab in turn, then back to the first.
+            Shown += (_, _) => BeginInvoke(() =>
+            {
+                var problems = new List<string>();
+                foreach (TabPage page in tabs.TabPages)
+                {
+                    tabs.SelectedTab = page;
+                    page.PerformLayout();
+                    problems.AddRange(LayoutCheck.Problems($"Settings, {page.Text}", page));
+                }
+
+                problems.AddRange(LayoutCheck.Problems("Settings", buttons));
+                tabs.SelectedIndex = 0;
+                LayoutCheck.Write("Settings", problems);
+            });
+        }
 
         ShowAccounts(0);
         _lookback.Value = _config.LookbackDays;
@@ -419,9 +454,10 @@ internal sealed class SettingsForm : Form
         var hotkey = string.IsNullOrEmpty(_config.Hotkey) ? HotkeyOff : _config.Hotkey;
         if (!_hotkey.Items.Contains(hotkey)) _hotkey.Items.Add(hotkey); // a shortcut written in the settings file
         _hotkey.SelectedItem = hotkey;
-        _theme.Items.AddRange(new object[] { "System (follow Windows)", "Light", "Dark" });
+        FillLanguages();
+        _theme.Items.AddRange(new object[] { Strings.ThemeSystem, Strings.ThemeLight, Strings.ThemeDark });
         _theme.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeValues, _config.Theme));
-        _groupRuns.Items.AddRange(new object[] { "None", "Repository", "Status" });
+        _groupRuns.Items.AddRange(new object[] { Strings.GroupNone, Strings.GroupRepository, Strings.GroupStatus });
         _groupRuns.SelectedIndex = Math.Max(0, Array.IndexOf(GroupValues, _config.GroupRunsBy));
         _compactRows.Checked = _config.CompactRows;
         _refresh.Value = _config.RefreshSeconds;
@@ -452,7 +488,7 @@ internal sealed class SettingsForm : Form
         }
         _startup.Checked = policy.StartWithWindows ?? startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
-        _channel.Items.AddRange(new object[] { "Stable releases", "Beta: stable and pre-releases" });
+        _channel.Items.AddRange(new object[] { Strings.ChannelStable, Strings.ChannelBeta });
         _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
         FillTeamMonitors();
         _shareFeed.Checked = _config.ShareCcTrayFeed;
@@ -460,11 +496,33 @@ internal sealed class SettingsForm : Form
         SyncFeed();
     }
 
+    /// <summary>
+    /// The languages, each in its own language, after "System" (the Windows display language). Pseudo-localization
+    /// is listed only while it is on.
+    /// </summary>
+    private void FillLanguages()
+    {
+        _language.Items.Add(Lang.Format(Strings.LanguageSystem, Lang.SystemLanguageName));
+        foreach (var language in Lang.Languages)
+        {
+            _languageValues.Add(language);
+            _language.Items.Add(Lang.NativeName(language));
+        }
+
+        if (_config.Language == Lang.Pseudo)
+        {
+            _languageValues.Add(Lang.Pseudo);
+            _language.Items.Add(Lang.NativeName(Lang.Pseudo));
+        }
+
+        _language.SelectedIndex = Math.Max(0, _languageValues.IndexOf(_config.Language));
+    }
+
     /// <summary>The displays for the team screen. A display that is not connected now stays in the list.</summary>
     private void FillTeamMonitors()
     {
         _teamMonitorValues.Add("");
-        _teamMonitor.Items.Add("Main display");
+        _teamMonitor.Items.Add(Strings.MainDisplay);
         foreach (var (device, text) in TeamScreenForm.Displays())
         {
             _teamMonitorValues.Add(device);
@@ -475,7 +533,7 @@ internal sealed class SettingsForm : Form
         if (index < 0)
         {
             _teamMonitorValues.Add(_config.TeamScreenMonitor);
-            _teamMonitor.Items.Add($"{_config.TeamScreenMonitor} (not connected)");
+            _teamMonitor.Items.Add(Lang.Format(Strings.NotConnected, _config.TeamScreenMonitor));
             index = _teamMonitorValues.Count - 1;
         }
 
@@ -488,7 +546,7 @@ internal sealed class SettingsForm : Form
         _feedPort.Enabled = _shareFeed.Checked;
         _feedUrl.Enabled = _shareFeed.Checked;
         _feedUrl.Text = FeedRoutes.Url((int)_feedPort.Value);
-        _feedUrl.AccessibleName = $"Copy feed address {_feedUrl.Text}";
+        _feedUrl.AccessibleName = Lang.Format(Strings.CopyFeedAddress, _feedUrl.Text);
     }
 
     private void CopyFeedUrl()
@@ -523,6 +581,7 @@ internal sealed class SettingsForm : Form
             _config.Theme = ThemeValues[Math.Max(0, _theme.SelectedIndex)];
             _config.GroupRunsBy = GroupValues[Math.Max(0, _groupRuns.SelectedIndex)];
             _config.CompactRows = _compactRows.Checked;
+            _config.Language = _languageValues[Math.Max(0, _language.SelectedIndex)];
             _config.RefreshSeconds = (int)_refresh.Value;
             _config.ShowSelfHostedRunners = _runners.Checked;
             _config.RunnerNameFilter = _runnerFilter.Text;
@@ -559,7 +618,7 @@ internal sealed class SettingsForm : Form
     {
         using var dialog = new SaveFileDialog
         {
-            Title = "Export settings", Filter = "RunnerTray settings (*.json)|*.json", FileName = "runnertray-settings.json",
+            Title = Strings.ExportTitle, Filter = Strings.SettingsFileFilter, FileName = "runnertray-settings.json",
             DefaultExt = "json", AddExtension = true,
         };
         if (dialog.ShowDialog(this) != DialogResult.OK)
@@ -570,20 +629,20 @@ internal sealed class SettingsForm : Form
         try
         {
             File.WriteAllText(dialog.FileName, SettingsTransfer.Export(Result, _exportDocker.Checked, DateTimeOffset.Now));
-            MessageBox.Show(this, $"Settings exported to {Path.GetFileName(dialog.FileName)}. Share the file with your team; they choose Import settings.",
-                "Export settings - RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Lang.Format(Strings.ExportDone, Path.GetFileName(dialog.FileName)),
+                Strings.ExportDialogTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"The settings could not be exported: {ex.Message}", "Export settings - RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Lang.Format(Strings.ExportFailed, ex.Message), Strings.ExportDialogTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
     /// <summary>Reads a settings file, shows what changes, and on Yes closes the window with the imported settings.</summary>
     private void ImportSettings()
     {
-        const string title = "Import settings - RunnerTray";
-        using var dialog = new OpenFileDialog { Title = "Import settings", Filter = "RunnerTray settings (*.json)|*.json|All files (*.*)|*.*" };
+        var title = Strings.ImportDialogTitle;
+        using var dialog = new OpenFileDialog { Title = Strings.ImportTitle, Filter = Strings.SettingsFileFilterAll };
         if (dialog.ShowDialog(this) != DialogResult.OK)
         {
             return;
@@ -596,7 +655,7 @@ internal sealed class SettingsForm : Form
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"The file could not be read: {ex.Message}", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, Lang.Format(Strings.FileUnreadable, ex.Message), title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
 
@@ -609,14 +668,14 @@ internal sealed class SettingsForm : Form
 
         if (import.Changes.Count == 0)
         {
-            MessageBox.Show(this, "This file has the same settings as you have now. Nothing changes.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, Strings.ImportSame, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
         var shown = import.Changes.Take(12).Select(c => "• " + c).ToList();
-        if (import.Changes.Count > shown.Count) shown.Add($"• and {import.Changes.Count - shown.Count} more");
+        if (import.Changes.Count > shown.Count) shown.Add(Lang.Format(Strings.ImportAndMore, import.Changes.Count - shown.Count));
         shown.InsertRange(0, import.Warnings.Select(w => "• " + w)); // a too-long list is said first: it would cost many requests
-        var answer = MessageBox.Show(this, $"Import these settings? They apply at once.\n\n{string.Join("\n", shown)}",
+        var answer = MessageBox.Show(this, $"{Strings.ImportConfirm}\n\n{string.Join("\n", shown)}",
             title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
         if (answer == DialogResult.Yes)
         {
@@ -643,12 +702,9 @@ internal sealed class SettingsForm : Form
         SyncRulesSummary();
     }
 
-    private void SyncRulesSummary() => _rulesSummary.Text = _rules.Count switch
-    {
-        0 => "No rules",
-        1 => "1 rule",
-        var n => $"{n} rules",
-    };
+    private void SyncRulesSummary() => _rulesSummary.Text = _rules.Count == 0
+        ? Strings.NoRules
+        : Lang.Plural(_rules.Count, Strings.RulesOne, Strings.RulesOther);
 
     // ---------- accounts ----------
 
@@ -724,8 +780,8 @@ internal sealed class SettingsForm : Form
             return;
         }
 
-        var answer = MessageBox.Show(this, $"Remove {_accountList[i].Describe()}? Its sign-in on this PC is removed when you save.",
-            "Remove account - RunnerTray", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        var answer = MessageBox.Show(this, Lang.Format(Strings.RemoveAccountConfirm, _accountList[i].Describe()),
+            Strings.RemoveAccountTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
         if (answer == DialogResult.Yes)
         {
             _accountList.RemoveAt(i);

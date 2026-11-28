@@ -100,9 +100,9 @@ internal static class Uninstall
         {
             var folder = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
             MessageBox.Show(
-                $"RunnerTray removed its sign-in, startup entry and data{(dialog.KeepSettings ? "" : ", and your settings")}.\n\n" +
-                $"To finish, delete this folder after RunnerTray closes:\n{folder}",
-                "RunnerTray removed", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                (dialog.KeepSettings ? Strings.RemovedData : Strings.RemovedDataAndSettings) + "\n\n" +
+                Lang.Format(Strings.DeleteFolder, folder),
+                Strings.RemovedTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true })?.Dispose();
         }
 
@@ -126,11 +126,11 @@ internal static class Uninstall
 /// <summary>Confirms uninstalling, with a choice to keep settings. Standard controls: keyboard and screen reader friendly.</summary>
 internal sealed class UninstallForm : Form
 {
-    private readonly CheckBox _keep = new() { Text = "&Keep my settings (for a later reinstall)", AutoSize = true, Checked = true };
+    private readonly CheckBox _keep = new() { Text = Strings.KeepSettings, AutoSize = true, Checked = true };
 
     public UninstallForm(bool installed)
     {
-        Text = installed ? "Uninstall RunnerTray" : "Remove RunnerTray";
+        Text = installed ? Strings.UninstallTitle : Strings.RemoveTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -138,7 +138,7 @@ internal sealed class UninstallForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 10f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 10f * Theme.TextScale);
         Padding = new Padding(20);
         Icon = AppIcon.Value;
 
@@ -147,17 +147,18 @@ internal sealed class UninstallForm : Form
             AutoSize = true,
             MaximumSize = new Size(Theme.Scaled(440), 0),
             Text = (installed
-                       ? "RunnerTray will close and be removed from this PC."
-                       : "RunnerTray will close and remove its data from this PC. You then delete its folder.")
-                   + "\n\nThis also removes:\n• your RunnerTray sign-in (saved in Windows Credential Manager)\n• Start with Windows\n• the cache and logs",
+                       ? Strings.UninstallText
+                       : Strings.RemoveText)
+                   + "\n\n" + Strings.AlsoRemoves,
         };
-        var revoke = new LinkLabel { AutoSize = true, Text = "To also remove RunnerTray's access on GitHub, revoke it in GitHub settings.", MaximumSize = new Size(Theme.Scaled(440), 0), Margin = new Padding(0, 10, 0, 6) };
-        revoke.LinkArea = new LinkArea(revoke.Text.IndexOf("revoke", StringComparison.Ordinal), "revoke it in GitHub settings".Length);
+        var revoke = new LinkLabel { AutoSize = true, Text = Strings.RevokeText, MaximumSize = new Size(Theme.Scaled(440), 0), Margin = new Padding(0, 10, 0, 6) };
+        var link = revoke.Text.IndexOf(Strings.RevokeLink, StringComparison.Ordinal);
+        revoke.LinkArea = link < 0 ? new LinkArea(0, revoke.Text.Length) : new LinkArea(link, Strings.RevokeLink.Length);
         revoke.LinkClicked += (_, _) => Proc.OpenPage("https://github.com/settings/apps/authorizations");
         _keep.Margin = new Padding(0, 8, 0, 8);
 
-        var ok = new Button { Text = installed ? "&Uninstall" : "&Remove", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = installed ? Strings.UninstallButton : Strings.RemoveButtonUninstall, AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = Strings.Cancel, AutoSize = true, DialogResult = DialogResult.Cancel };
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 10, 0, 0) };
         buttons.Controls.AddRange(new Control[] { cancel, ok });
         AcceptButton = ok;

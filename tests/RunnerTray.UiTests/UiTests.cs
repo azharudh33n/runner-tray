@@ -50,10 +50,11 @@ public sealed class UiTests : IDisposable
         }
     }
 
-    private Window Start(string window, string titleContains, string? policyJson = null)
+    private Window Start(string window, string titleContains, string? policyJson = null, string? layoutReport = null)
     {
         var start = new ProcessStartInfo(ExePath(), $"--test-ui {window}") { UseShellExecute = false };
         if (policyJson is not null) start.Environment["RUNNERTRAY_TEST_POLICY"] = policyJson; // demo mode never reads the real registry
+        if (layoutReport is not null) start.Environment["RUNNERTRAY_LAYOUT_REPORT"] = layoutReport; // the app reports text that does not fit
         _process = Process.Start(start)!;
         var deadline = DateTime.UtcNow.AddSeconds(30);
         while (DateTime.UtcNow < deadline)
@@ -1112,6 +1113,73 @@ public sealed class UiTests : IDisposable
         Assert.Contains("  Owner: northwind-labs", report, StringComparison.Ordinal);
         Assert.Contains("  Shortcut key: off", report, StringComparison.Ordinal);
         Assert.Contains("  Start with Windows: on", report, StringComparison.Ordinal);
+    }
+
+    // ---------- translations ----------
+
+    /// <summary>Waits for the layout report the app writes after its window is shown (see LayoutCheck), then deletes it.</summary>
+    private List<string> LayoutReport(string path)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!File.Exists(path) && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+        }
+
+        Thread.Sleep(300); // the last line is written
+        Assert.True(File.Exists(path), "The app wrote no layout report.");
+        var lines = File.ReadAllLines(path).ToList();
+        File.Delete(path);
+        foreach (var line in lines) _output.WriteLine(line);
+        return lines;
+    }
+
+    [Theory]
+    [InlineData("de", "Einstellungen - RunnerTray")]
+    [InlineData("qps-ploc", "[Šéţţîñĝš")] // pseudo-localization: English 40 % longer, with accents
+    public void Settings_fit_in_a_longer_language_with_no_clipped_text(string language, string title)
+    {
+        var report = Path.Combine(Path.GetTempPath(), $"runnertray-layout-{Guid.NewGuid():N}.txt");
+        var settings = Start($"settings --lang {language}", title, layoutReport: report);
+
+        // The app checked every tab: no label, button, check box or list item wider or taller than its control.
+        Assert.Equal(new[] { "Settings: ok" }, LayoutReport(report));
+
+        var tabs = settings.FindFirstDescendant(cf => cf.ByControlType(ControlType.Tab))?.AsTab();
+        Assert.NotNull(tabs);
+        Assert.Equal(4, tabs.TabItems.Length);
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = new List<string>();
+        foreach (var tab in tabs.TabItems)
+        {
+            tab.Select();
+            Thread.Sleep(300);
+
+            // The window must fit a 768-pixel-high screen in every language: at most 700 pixels at 100 % scaling.
+            var height = settings.BoundingRectangle.Height / (settings.Properties.NativeWindowHandle.IsSupported ? Dpi(settings.Properties.NativeWindowHandle.Value) / 96.0 : 1.0);
+            _output.WriteLine($"{tab.Name}: {height:F0} px at 100 %");
+            Assert.True(height <= 700, $"Settings is {height:F0} px high at 100 % scaling in {language}.");
+
+            errors.AddRange(scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors)
+                .Select(e => $"{tab.Name}: {e.Rule.ID}: {e.Rule.Description} | element: {e.Element.Properties?.GetValueOrDefault("Name")}"));
+        }
+
+        foreach (var e in errors) _output.WriteLine(e);
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData("de", "RunnerTray", "Aktualisiert")]
+    [InlineData("qps-ploc", "ŔûññéŕŢŕàý", "[Ûþðàţéð")] // the panel's accessible name is pseudo-localized too
+    public void Panel_speaks_a_longer_language_with_no_clipped_text(string language, string title, string statusStart)
+    {
+        var report = Path.Combine(Path.GetTempPath(), $"runnertray-layout-{Guid.NewGuid():N}.txt");
+        var panel = Start($"panel --lang {language}", title, layoutReport: report);
+
+        Assert.Equal(new[] { "Panel: ok" }, LayoutReport(report));
+        Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByControlType(ControlType.Text)
+            .And(new FlaUI.Core.Conditions.PropertyCondition(_automation.PropertyLibrary.Element.Name, statusStart, FlaUI.Core.Definitions.PropertyConditionFlags.MatchSubstring))));
+        Assert.Empty(AxeErrors());
     }
 
     public void Dispose()

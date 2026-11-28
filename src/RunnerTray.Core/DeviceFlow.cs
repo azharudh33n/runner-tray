@@ -88,7 +88,7 @@ public sealed class DeviceFlowClient : IDisposable
             await _delay(interval, ct);
             if (_now() > deadline)
             {
-                throw new DeviceFlowException(DeviceFlowError.Expired, "The code expired. Start again to get a new code.");
+                throw new DeviceFlowException(DeviceFlowError.Expired, Strings.DeviceCodeExpired);
             }
 
             using var doc = await PostAsync("login/oauth/access_token", new Dictionary<string, string>
@@ -113,7 +113,7 @@ public sealed class DeviceFlowClient : IDisposable
                     continue;
                 default:
                     ThrowOnError(root);
-                    throw new DeviceFlowException(DeviceFlowError.Other, "GitHub returned no token.");
+                    throw new DeviceFlowException(DeviceFlowError.Other, Strings.DeviceNoToken);
             }
         }
     }
@@ -134,7 +134,7 @@ public sealed class DeviceFlowClient : IDisposable
         }
 
         ThrowOnError(root);
-        throw new DeviceFlowException(DeviceFlowError.Other, "GitHub returned no token.");
+        throw new DeviceFlowException(DeviceFlowError.Other, Strings.DeviceNoToken);
     }
 
     private TokenSet ParseTokens(JsonElement root)
@@ -161,11 +161,11 @@ public sealed class DeviceFlowClient : IDisposable
         var description = root.TryGetProperty("error_description", out var d) ? d.GetString() : error;
         throw error switch
         {
-            "expired_token" => new DeviceFlowException(DeviceFlowError.Expired, "The code expired. Start again to get a new code."),
-            "access_denied" => new DeviceFlowException(DeviceFlowError.Denied, "Sign-in was cancelled on GitHub."),
-            "bad_refresh_token" => new DeviceFlowException(DeviceFlowError.BadRefreshToken, "Your sign-in expired. Sign in again."),
-            "device_flow_disabled" => new DeviceFlowException(DeviceFlowError.Disabled, "Device sign-in is turned off for this app."),
-            _ => new DeviceFlowException(DeviceFlowError.Other, $"GitHub sign-in failed: {description}"),
+            "expired_token" => new DeviceFlowException(DeviceFlowError.Expired, Strings.DeviceCodeExpired),
+            "access_denied" => new DeviceFlowException(DeviceFlowError.Denied, Strings.DeviceDenied),
+            "bad_refresh_token" => new DeviceFlowException(DeviceFlowError.BadRefreshToken, Strings.DeviceBadRefresh),
+            "device_flow_disabled" => new DeviceFlowException(DeviceFlowError.Disabled, Strings.DeviceDisabled),
+            _ => new DeviceFlowException(DeviceFlowError.Other, Lang.Format(Strings.DeviceFailed, description)),
         };
     }
 
@@ -178,18 +178,18 @@ public sealed class DeviceFlowClient : IDisposable
             var text = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode && !text.TrimStart().StartsWith('{'))
             {
-                throw new DeviceFlowException(DeviceFlowError.Other, $"GitHub answered {(int)response.StatusCode}.");
+                throw new DeviceFlowException(DeviceFlowError.Other, Lang.Format(Strings.DeviceAnswered, (int)response.StatusCode));
             }
 
             return JsonDocument.Parse(text);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
         {
-            throw new DeviceFlowException(DeviceFlowError.Network, "Cannot reach GitHub. Check your internet connection.", ex);
+            throw new DeviceFlowException(DeviceFlowError.Network, Strings.ApiOffline, ex);
         }
         catch (JsonException ex)
         {
-            throw new DeviceFlowException(DeviceFlowError.Other, "GitHub sent an unexpected answer.", ex);
+            throw new DeviceFlowException(DeviceFlowError.Other, Strings.DeviceUnexpected, ex);
         }
     }
 

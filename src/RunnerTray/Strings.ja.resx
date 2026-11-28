@@ -1,0 +1,1414 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <!-- Machine translation. Corrections are welcome: see docs/TRANSLATION.md. -->
+  <data name="HotkeyOff" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="QuietNote" xml:space="preserve">
+    <value>全画面アプリやプレゼンテーションの実行中、RunnerTray は通知しません。Windows の応答不可も適用されます。</value>
+  </data>
+  <data name="SettingsAddAccount" xml:space="preserve">
+    <value>追加(&amp;A)…</value>
+  </data>
+  <data name="SettingsEditAccount" xml:space="preserve">
+    <value>編集(&amp;E)…</value>
+  </data>
+  <data name="SettingsRemoveAccount" xml:space="preserve">
+    <value>削除(&amp;M)</value>
+  </data>
+  <data name="SettingsMoveUp" xml:space="preserve">
+    <value>上へ(&amp;U)</value>
+  </data>
+  <data name="SettingsMoveDown" xml:space="preserve">
+    <value>下へ(&amp;W)</value>
+  </data>
+  <data name="SettingsHidePassing" xml:space="preserve">
+    <value>成功した実行を非表示(&amp;H)</value>
+  </data>
+  <data name="SettingsShowPrs" xml:space="preserve">
+    <value>自分の pull request を表示(&amp;Q)</value>
+  </data>
+  <data name="SettingsNotifyPrs" xml:space="preserve">
+    <value>通知する(&amp;F)</value>
+  </data>
+  <data name="SettingsShowRunners" xml:space="preserve">
+    <value>Organization のセルフホステッド ランナーを表示(&amp;Z)</value>
+  </data>
+  <data name="SettingsAlertOffline" xml:space="preserve">
+    <value>ランナーのオフラインが次の時間を超えたら警告(&amp;O)</value>
+  </data>
+  <data name="SettingsAlertWaiting" xml:space="preserve">
+    <value>ジョブがランナーを次の時間以上待ったら警告(&amp;W)</value>
+  </data>
+  <data name="SettingsAlertContainer" xml:space="preserve">
+    <value>この PC のランナー コンテナーが停止したら警告(&amp;S)</value>
+  </data>
+  <data name="SettingsNotifyFail" xml:space="preserve">
+    <value>実行が失敗したら通知(&amp;Y)</value>
+  </data>
+  <data name="SettingsNotifyPass" xml:space="preserve">
+    <value>実行が成功したら通知(&amp;P)</value>
+  </data>
+  <data name="SettingsNotifyStart" xml:space="preserve">
+    <value>実行が開始したら通知(&amp;T)</value>
+  </data>
+  <data name="SettingsNotifyFixed" xml:space="preserve">
+    <value>失敗中のワークフローが修正されたら通知(&amp;X)</value>
+  </data>
+  <data name="SettingsNotifyStill" xml:space="preserve">
+    <value>ワークフローが再び失敗したら通知(&amp;A)</value>
+  </data>
+  <data name="SettingsMuteBots" xml:space="preserve">
+    <value>ボットをミュート(&amp;B)</value>
+  </data>
+  <data name="SettingsPlaySound" xml:space="preserve">
+    <value>サウンドを鳴らす(&amp;S)</value>
+  </data>
+  <data name="EventPush" xml:space="preserve">
+    <value>Push(&amp;U)</value>
+  </data>
+  <data name="EventPullRequest" xml:space="preserve">
+    <value>Pull request(&amp;L)</value>
+  </data>
+  <data name="EventSchedule" xml:space="preserve">
+    <value>スケジュール(&amp;H)</value>
+  </data>
+  <data name="EventManual" xml:space="preserve">
+    <value>手動(&amp;N)</value>
+  </data>
+  <data name="EventOther" xml:space="preserve">
+    <value>その他(&amp;R)</value>
+  </data>
+  <data name="SettingsCompactRows" xml:space="preserve">
+    <value>コンパクトな行 (実行ごとに 1 行)(&amp;C)</value>
+  </data>
+  <data name="SettingsStartup" xml:space="preserve">
+    <value>Windows と同時に起動(&amp;W)</value>
+  </data>
+  <data name="SettingsAutoUpdate" xml:space="preserve">
+    <value>更新を自動的にインストール(&amp;U)</value>
+  </data>
+  <data name="SettingsExportDocker" xml:space="preserve">
+    <value>エクスポート時に Docker の設定を含める(&amp;D)</value>
+  </data>
+  <data name="SettingsShareFeed" xml:space="preserve">
+    <value>この PC で状態を CCTray フィードとして共有(&amp;F)</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>設定 - RunnerTray</value>
+  </data>
+  <data name="TabWatch" xml:space="preserve">
+    <value>監視</value>
+  </data>
+  <data name="TabRunners" xml:space="preserve">
+    <value>ランナー</value>
+  </data>
+  <data name="TabNotifications" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="TabGeneral" xml:space="preserve">
+    <value>全般</value>
+  </data>
+  <data name="HeadingAccounts" xml:space="preserve">
+    <value>アカウント</value>
+  </data>
+  <data name="AccountsDescription" xml:space="preserve">
+    <value>github.com または GitHub Enterprise Server のアカウントを最大 {0} 個。それぞれパネルに専用のセクションがあります。Enter キーで選択したアカウントを編集します。</value>
+  </data>
+  <data name="AddAccountDescription" xml:space="preserve">
+    <value>github.com または GitHub Enterprise Server のアカウントを追加します。</value>
+  </data>
+  <data name="HeadingRuns" xml:space="preserve">
+    <value>実行</value>
+  </data>
+  <data name="LabelLookBack" xml:space="preserve">
+    <value>遡る日数(&amp;L):</value>
+  </data>
+  <data name="LabelRunsShown" xml:space="preserve">
+    <value>表示する実行(&amp;S):</value>
+  </data>
+  <data name="ShowPrsDescription" xml:space="preserve">
+    <value>各アカウントの [最近の実行] の下に、チェック付きの自分のオープンな pull request と、レビュー待ちの pull request を表示します。</value>
+  </data>
+  <data name="NotifyPrsName" xml:space="preserve">
+    <value>自分の pull request について通知</value>
+  </data>
+  <data name="NotifyPrsDescription" xml:space="preserve">
+    <value>チェックが失敗したとき、成功したとき、レビューを依頼されたとき。必要: 自分の pull request を表示。</value>
+  </data>
+  <data name="LabelRefresh" xml:space="preserve">
+    <value>アイドル時の更新間隔 (秒)(&amp;I):</value>
+  </data>
+  <data name="HintRefresh" xml:space="preserve">
+    <value>実行中のジョブは常に 15 秒ごとに更新されます。</value>
+  </data>
+  <data name="LabelRunnerFilter" xml:space="preserve">
+    <value>ランナー名に含む文字(&amp;C):</value>
+  </data>
+  <data name="HintRunnerFilter" xml:space="preserve">
+    <value>名前にこの文字を含むランナーだけを表示します。空欄: すべて。</value>
+  </data>
+  <data name="LabelDockerLabel" xml:space="preserve">
+    <value>この PC の Docker ラベル(&amp;D):</value>
+  </data>
+  <data name="HintDockerLabel" xml:space="preserve">
+    <value>例: ci-job=build-box。空欄: オフ。</value>
+  </data>
+  <data name="LabelDockerDir" xml:space="preserve">
+    <value>ランナーの作業フォルダー(&amp;F):</value>
+  </data>
+  <data name="HintDockerDir" xml:space="preserve">
+    <value>それらのコンテナー内の作業フォルダー。Docker ラベルと一緒に使います。</value>
+  </data>
+  <data name="HeadingHealth" xml:space="preserve">
+    <value>ランナーの状態の警告</value>
+  </data>
+  <data name="MinutesWord" xml:space="preserve">
+    <value>分</value>
+  </data>
+  <data name="MinutesOfflineName" xml:space="preserve">
+    <value>警告までのオフライン時間 (分)</value>
+  </data>
+  <data name="MinutesWaitingName" xml:space="preserve">
+    <value>警告までの待機時間 (分)</value>
+  </data>
+  <data name="AlertContainerDescription" xml:space="preserve">
+    <value>Docker ラベルが必要です。GitHub でジョブが完了しなかった場合だけです。ジョブごとに終了するエフェメラル ランナーは通知しません。</value>
+  </data>
+  <data name="NotifyStillDescription" xml:space="preserve">
+    <value>必要: 実行が失敗したら通知。</value>
+  </data>
+  <data name="EventDescription" xml:space="preserve">
+    <value>このイベントで開始された実行を通知します。</value>
+  </data>
+  <data name="LabelRunEvents" xml:space="preserve">
+    <value>実行イベント:</value>
+  </data>
+  <data name="EventManualDescription" xml:space="preserve">
+    <value>手動で開始された実行を通知します (workflow_dispatch)。</value>
+  </data>
+  <data name="EventOtherDescription" xml:space="preserve">
+    <value>その他のイベント (release など) で開始された実行を通知します。</value>
+  </data>
+  <data name="RulesButton" xml:space="preserve">
+    <value>ワークフローごとのルール(&amp;W)…</value>
+  </data>
+  <data name="RulesButtonDescription" xml:space="preserve">
+    <value>ワークフローまたはリポジトリごとに、すべての結果、失敗のみ、オフを選びます。</value>
+  </data>
+  <data name="HeadingMute" xml:space="preserve">
+    <value>ミュート</value>
+  </data>
+  <data name="LabelMuteWorkflows" xml:space="preserve">
+    <value>ワークフローをミュート(&amp;E):</value>
+  </data>
+  <data name="HintMuteWorkflows" xml:space="preserve">
+    <value>コンマ区切り: repo、owner/repo、repo/ワークフロー名。コンマを含む名前は引用符で囲みます: "web/Build, test"。</value>
+  </data>
+  <data name="LabelMutePeople" xml:space="preserve">
+    <value>ユーザーをミュート(&amp;O):</value>
+  </data>
+  <data name="HintMutePeople" xml:space="preserve">
+    <value>コンマ区切りの GitHub ログイン名。実行はパネルに引き続き表示されます。</value>
+  </data>
+  <data name="MuteBotsNote" xml:space="preserve">
+    <value>ログイン名が [bot] で終わるアカウント (dependabot[bot] など)。</value>
+  </data>
+  <data name="LabelHotkey" xml:space="preserve">
+    <value>ショートカット キー(&amp;K):</value>
+  </data>
+  <data name="HintHotkey" xml:space="preserve">
+    <value>どこからでもパネルを開閉します。</value>
+  </data>
+  <data name="GroupAppearance" xml:space="preserve">
+    <value>外観</value>
+  </data>
+  <data name="LabelTheme" xml:space="preserve">
+    <value>テーマ(&amp;T):</value>
+  </data>
+  <data name="LabelGroupBy" xml:space="preserve">
+    <value>実行のグループ化(&amp;B):</value>
+  </data>
+  <data name="LabelLanguage" xml:space="preserve">
+    <value>言語(&amp;L):</value>
+  </data>
+  <data name="HintLanguage" xml:space="preserve">
+    <value>再起動後に適用されます。</value>
+  </data>
+  <data name="LanguageSystem" xml:space="preserve">
+    <value>システム ({0})</value>
+  </data>
+  <data name="StartupDisabledNote" xml:space="preserve">
+    <value>タスク マネージャーでオフになっています。選ぶとオンに戻ります。</value>
+  </data>
+  <data name="HeadingUpdates" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="ReleaseVersionOnly" xml:space="preserve">
+    <value>(リリース版のみ)</value>
+  </data>
+  <data name="LabelChannel" xml:space="preserve">
+    <value>更新の入手元(&amp;G):</value>
+  </data>
+  <data name="HintChannel" xml:space="preserve">
+    <value>更新チャネル。ベータではプレリリースもインストールされます。変更は次回の更新確認で適用されます。</value>
+  </data>
+  <data name="HeadingShare" xml:space="preserve">
+    <value>設定の共有</value>
+  </data>
+  <data name="ExportButton" xml:space="preserve">
+    <value>設定のエクスポート(&amp;E)…</value>
+  </data>
+  <data name="ImportButton" xml:space="preserve">
+    <value>設定のインポート(&amp;I)…</value>
+  </data>
+  <data name="ExportDescription" xml:space="preserve">
+    <value>監視リスト、フィルター、通知ルールをチーム用のファイルに保存します。サインイン情報は含まれません。</value>
+  </data>
+  <data name="ImportDescription" xml:space="preserve">
+    <value>ファイルから設定を読み込みます。インポートの前に、変更内容が表示されます。</value>
+  </data>
+  <data name="ExportNote" xml:space="preserve">
+    <value>監視リスト、フィルター、通知ルール。サインイン情報はファイルに含まれません。</value>
+  </data>
+  <data name="LabelTeamMonitor" xml:space="preserve">
+    <value>チーム画面のモニター(&amp;M):</value>
+  </data>
+  <data name="TeamMonitorDescription" xml:space="preserve">
+    <value>チーム画面を表示するディスプレイ。トレイ メニューまたは --team-screen で開きます。</value>
+  </data>
+  <data name="ShareFeedDescription" xml:space="preserve">
+    <value>この PC の他のビルド モニター (CCMenu や Nevergreen など) が状態を読み取れます。他の PC からは読み取れません。</value>
+  </data>
+  <data name="LabelPort" xml:space="preserve">
+    <value>ポート(&amp;O):</value>
+  </data>
+  <data name="PortName" xml:space="preserve">
+    <value>ポート</value>
+  </data>
+  <data name="PortDescription" xml:space="preserve">
+    <value>フィードは 127.0.0.1 のこのポートだけで待ち受けます。</value>
+  </data>
+  <data name="FeedUrlDescription" xml:space="preserve">
+    <value>フィードのアドレスをコピーします。ビルド モニターに貼り付けてください。</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>保存</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="OpenSettingsFile" xml:space="preserve">
+    <value>設定ファイルを開く</value>
+  </data>
+  <data name="ThemeSystem" xml:space="preserve">
+    <value>システム (Windows に合わせる)</value>
+  </data>
+  <data name="ThemeLight" xml:space="preserve">
+    <value>ライト</value>
+  </data>
+  <data name="ThemeDark" xml:space="preserve">
+    <value>ダーク</value>
+  </data>
+  <data name="GroupNone" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="GroupRepository" xml:space="preserve">
+    <value>リポジトリ</value>
+  </data>
+  <data name="GroupStatus" xml:space="preserve">
+    <value>状態</value>
+  </data>
+  <data name="ChannelStable" xml:space="preserve">
+    <value>安定版</value>
+  </data>
+  <data name="ChannelBeta" xml:space="preserve">
+    <value>ベータ: 安定版とプレリリース</value>
+  </data>
+  <data name="MainDisplay" xml:space="preserve">
+    <value>メイン ディスプレイ</value>
+  </data>
+  <data name="NotConnected" xml:space="preserve">
+    <value>{0} (未接続)</value>
+  </data>
+  <data name="CopyFeedAddress" xml:space="preserve">
+    <value>フィードのアドレス {0} をコピー</value>
+  </data>
+  <data name="ExportTitle" xml:space="preserve">
+    <value>設定のエクスポート</value>
+  </data>
+  <data name="ImportTitle" xml:space="preserve">
+    <value>設定のインポート</value>
+  </data>
+  <data name="SettingsFileFilter" xml:space="preserve">
+    <value>RunnerTray の設定 (*.json)|*.json</value>
+  </data>
+  <data name="SettingsFileFilterAll" xml:space="preserve">
+    <value>RunnerTray の設定 (*.json)|*.json|すべてのファイル (*.*)|*.*</value>
+  </data>
+  <data name="ExportDone" xml:space="preserve">
+    <value>設定を {0} にエクスポートしました。ファイルをチームと共有してください。チームは [設定のインポート] を選びます。</value>
+  </data>
+  <data name="ExportDialogTitle" xml:space="preserve">
+    <value>設定のエクスポート - RunnerTray</value>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>設定をエクスポートできませんでした: {0}</value>
+  </data>
+  <data name="ImportDialogTitle" xml:space="preserve">
+    <value>設定のインポート - RunnerTray</value>
+  </data>
+  <data name="FileUnreadable" xml:space="preserve">
+    <value>ファイルを読み取れませんでした: {0}</value>
+  </data>
+  <data name="ImportSame" xml:space="preserve">
+    <value>このファイルの設定は現在の設定と同じです。何も変わりません。</value>
+  </data>
+  <data name="ImportAndMore" xml:space="preserve">
+    <value>• ほか {0} 件</value>
+  </data>
+  <data name="ImportConfirm" xml:space="preserve">
+    <value>これらの設定をインポートしますか? すぐに適用されます。</value>
+  </data>
+  <data name="NoRules" xml:space="preserve">
+    <value>ルールなし</value>
+  </data>
+  <data name="RulesOne" xml:space="preserve">
+    <value>ルール {0} 個</value>
+  </data>
+  <data name="RulesOther" xml:space="preserve">
+    <value>ルール {0} 個</value>
+  </data>
+  <data name="RemoveAccountConfirm" xml:space="preserve">
+    <value>{0} を削除しますか? 保存すると、この PC 上のサインイン情報も削除されます。</value>
+  </data>
+  <data name="RemoveAccountTitle" xml:space="preserve">
+    <value>アカウントの削除 - RunnerTray</value>
+  </data>
+  <data name="MenuNotifications" xml:space="preserve">
+    <value>通知(&amp;N)</value>
+  </data>
+  <data name="MenuNotificationsPaused" xml:space="preserve">
+    <value>通知(&amp;N) ({0})</value>
+  </data>
+  <data name="MenuResume" xml:space="preserve">
+    <value>再開(&amp;R)</value>
+  </data>
+  <data name="MenuOpenInGitHub" xml:space="preserve">
+    <value>GitHub で開く(&amp;G)</value>
+  </data>
+  <data name="TrayDemo" xml:space="preserve">
+    <value>RunnerTray (デモ)</value>
+  </data>
+  <data name="TrayLoading" xml:space="preserve">
+    <value>RunnerTray: 読み込み中…</value>
+  </data>
+  <data name="ProblemRefreshFailed" xml:space="preserve">
+    <value>更新に失敗しました</value>
+  </data>
+  <data name="ProblemUnexpected" xml:space="preserve">
+    <value>予期しないエラー</value>
+  </data>
+  <data name="ProblemDetailsInLog" xml:space="preserve">
+    <value>{0}。詳細はログに保存されました。</value>
+  </data>
+  <data name="WorkflowMutedTitle" xml:space="preserve">
+    <value>ワークフローをミュートしました</value>
+  </data>
+  <data name="WorkflowMutedSaved" xml:space="preserve">
+    <value>{0} は通知されなくなりました。[設定] の [通知] で変更できます。</value>
+  </data>
+  <data name="WorkflowMutedNotSaved" xml:space="preserve">
+    <value>RunnerTray を閉じるまで {0} は通知されません。設定を保存できませんでした。</value>
+  </data>
+  <data name="MenuPauseHour" xml:space="preserve">
+    <value>1 時間一時停止(&amp;H)</value>
+  </data>
+  <data name="MenuPauseTomorrow" xml:space="preserve">
+    <value>明日まで一時停止(&amp;T)</value>
+  </data>
+  <data name="PauseNotSaved" xml:space="preserve">
+    <value>一時停止を保存できませんでした。RunnerTray を閉じると終了します。</value>
+  </data>
+  <data name="TipThisPcBusy" xml:space="preserve">
+    <value>この PC {0}/{1} 使用中</value>
+  </data>
+  <data name="SignInDemo" xml:space="preserve">
+    <value>デモ モードではサインインできません。</value>
+  </data>
+  <data name="SignedInTo" xml:space="preserve">
+    <value>{0} にサインインしました。</value>
+  </data>
+  <data name="SignedInToNamed" xml:space="preserve">
+    <value>{0} にサインインしました ({1})。</value>
+  </data>
+  <data name="SignOutTokenConfirm" xml:space="preserve">
+    <value>保存されている {0}{1} のトークンを RunnerTray から削除しますか?
+
+トークンを無効にするには、{0} でも削除してください (Settings &gt; Developer settings)。そのページを今すぐ開きますか?</value>
+  </data>
+  <data name="SignOutConfirm" xml:space="preserve">
+    <value>RunnerTray で {0}{1} からサインアウトしますか?
+
+RunnerTray のアクセスを完全に削除するには、{0} でも取り消してください (Settings &gt; Applications)。そのページを今すぐ開きますか?</value>
+  </data>
+  <data name="SignOutTitle" xml:space="preserve">
+    <value>サインアウト - RunnerTray</value>
+  </data>
+  <data name="MenuSignOut" xml:space="preserve">
+    <value>サインアウト(&amp;T)</value>
+  </data>
+  <data name="MenuSignIn" xml:space="preserve">
+    <value>GitHub でサインイン(&amp;S)…</value>
+  </data>
+  <data name="MenuAccounts" xml:space="preserve">
+    <value>アカウント(&amp;U)</value>
+  </data>
+  <data name="MenuAccountSignOut" xml:space="preserve">
+    <value>{0}: サインアウト</value>
+  </data>
+  <data name="MenuAccountSignIn" xml:space="preserve">
+    <value>{0}: サインイン…</value>
+  </data>
+  <data name="AccountStateDemo" xml:space="preserve">
+    <value>デモ モード: アカウントなし。</value>
+  </data>
+  <data name="AccountStateNew" xml:space="preserve">
+    <value>新しいアカウント: 保存後、パネルまたはトレイ メニューからサインインしてください。</value>
+  </data>
+  <data name="AccountStateSignedInAs" xml:space="preserve">
+    <value>{1} で {0} としてサインイン済みです。</value>
+  </data>
+  <data name="AccountStateSignedIn" xml:space="preserve">
+    <value>{1} でサインイン済みです。</value>
+  </data>
+  <data name="YourServersApp" xml:space="preserve">
+    <value>サーバーのアプリ</value>
+  </data>
+  <data name="AccountStatePastedAs" xml:space="preserve">
+    <value>個人用アクセス トークンで {0} としてサインイン済みです。</value>
+  </data>
+  <data name="AccountStatePasted" xml:space="preserve">
+    <value>個人用アクセス トークンでサインイン済みです。</value>
+  </data>
+  <data name="AccountStateEnvAs" xml:space="preserve">
+    <value>環境変数 GITHUB_TOKEN を {0} として使っています。</value>
+  </data>
+  <data name="AccountStateEnv" xml:space="preserve">
+    <value>環境変数 GITHUB_TOKEN を使っています。</value>
+  </data>
+  <data name="AccountStateCliAs" xml:space="preserve">
+    <value>GitHub CLI のサインインを {0} として使っています。トレイ メニューからサインインすることもできます。</value>
+  </data>
+  <data name="AccountStateCli" xml:space="preserve">
+    <value>GitHub CLI のサインインを使っています。トレイ メニューからサインインすることもできます。</value>
+  </data>
+  <data name="AccountStateNone" xml:space="preserve">
+    <value>サインインしていません。パネルまたはトレイ メニューからサインインしてください。</value>
+  </data>
+  <data name="SettingsNotSaved" xml:space="preserve">
+    <value>設定を保存できませんでした: {0}</value>
+  </data>
+  <data name="HotkeyNotUnderstood" xml:space="preserve">
+    <value>RunnerTray はショートカット “{0}” を認識できません。設定で別のショートカットを選んでください。</value>
+  </data>
+  <data name="HotkeyInUse" xml:space="preserve">
+    <value>{0} は既に別のアプリで使われています。設定で別のショートカットを選んでください。</value>
+  </data>
+  <data name="HotkeyNotAvailable" xml:space="preserve">
+    <value>ショートカットを使えません</value>
+  </data>
+  <data name="FeedNotAvailable" xml:space="preserve">
+    <value>CCTray フィードを使えません</value>
+  </data>
+  <data name="UpdateTitle" xml:space="preserve">
+    <value>RunnerTray の更新</value>
+  </data>
+  <data name="UpdateReady" xml:space="preserve">
+    <value>バージョン {0} の準備ができました。RunnerTray のメニューで選んでください。</value>
+  </data>
+  <data name="MenuRestartToUpdate" xml:space="preserve">
+    <value>再起動して {0} に更新</value>
+  </data>
+  <data name="MenuUpdateTo" xml:space="preserve">
+    <value>{0} に更新…</value>
+  </data>
+  <data name="UpdatedTo" xml:space="preserve">
+    <value>{0} に更新されました。新機能をご覧ください。</value>
+  </data>
+  <data name="RunningTitle" xml:space="preserve">
+    <value>RunnerTray は実行中です</value>
+  </data>
+  <data name="RunningText" xml:space="preserve">
+    <value>タスク バーの隅にあるアイコンをクリックすると実行を表示します。右クリックで設定を開きます。</value>
+  </data>
+  <data name="RunningTextStartup" xml:space="preserve">
+    <value>タスク バーの隅にあるアイコンをクリックすると実行を表示します。Windows へのサインイン時に起動します。右クリックで設定を開きます。</value>
+  </data>
+  <data name="MaxAccounts" xml:space="preserve">
+    <value>RunnerTray で監視できるアカウントは最大 {0} 個です。先に設定で 1 つ削除してください。</value>
+  </data>
+  <data name="MenuOpen" xml:space="preserve">
+    <value>開く(&amp;O)</value>
+  </data>
+  <data name="MenuRefresh" xml:space="preserve">
+    <value>今すぐ更新(&amp;R)</value>
+  </data>
+  <data name="MenuSettings" xml:space="preserve">
+    <value>設定(&amp;E)…</value>
+  </data>
+  <data name="MenuDiagnostics" xml:space="preserve">
+    <value>診断(&amp;D)…</value>
+  </data>
+  <data name="MenuTeamScreen" xml:space="preserve">
+    <value>チーム画面(&amp;A)</value>
+  </data>
+  <data name="MenuTeamScreenTip" xml:space="preserve">
+    <value>チーム用モニターに表示するビルドの大きなビュー。F11 全画面、Esc 全画面の終了、Alt+F4 閉じる。</value>
+  </data>
+  <data name="MenuUninstall" xml:space="preserve">
+    <value>RunnerTray のアンインストール(&amp;U)…</value>
+  </data>
+  <data name="MenuRemove" xml:space="preserve">
+    <value>RunnerTray の削除(&amp;M)…</value>
+  </data>
+  <data name="UninstallDemo" xml:space="preserve">
+    <value>デモ モードではアンインストールできません。</value>
+  </data>
+  <data name="MenuExit" xml:space="preserve">
+    <value>終了(&amp;X)</value>
+  </data>
+  <data name="StartupNotChanged" xml:space="preserve">
+    <value>Windows と同時に起動を変更できませんでした。詳細はログに保存されました。</value>
+  </data>
+  <data name="StartupTipOn" xml:space="preserve">
+    <value>Windows へのサインイン時に RunnerTray が起動します。選ぶとオフになります。</value>
+  </data>
+  <data name="StartupTipDisabled" xml:space="preserve">
+    <value>タスク マネージャーの [スタートアップ] タブでオフになっています。選ぶとオンに戻ります。</value>
+  </data>
+  <data name="StartupTipOff" xml:space="preserve">
+    <value>RunnerTray は Windows と同時に起動しません。選ぶとオンになります。</value>
+  </data>
+  <data name="StartupMenuOn" xml:space="preserve">
+    <value>Windows と同時に起動(&amp;W): オン</value>
+  </data>
+  <data name="StartupMenuDisabled" xml:space="preserve">
+    <value>Windows と同時に起動(&amp;W): タスク マネージャーでオフ</value>
+  </data>
+  <data name="StartupMenuOff" xml:space="preserve">
+    <value>Windows と同時に起動(&amp;W): オフ</value>
+  </data>
+  <data name="StartupOnTitle" xml:space="preserve">
+    <value>Windows と同時に起動: オン</value>
+  </data>
+  <data name="StartupOnText" xml:space="preserve">
+    <value>Windows へのサインイン時に RunnerTray が起動します。トレイ メニューまたは設定でオフにできます。</value>
+  </data>
+  <data name="StartupOffTitle" xml:space="preserve">
+    <value>Windows と同時に起動: オフ</value>
+  </data>
+  <data name="StartupOffText" xml:space="preserve">
+    <value>サインイン時に RunnerTray は起動しません。トレイ メニューまたは設定でオンにできます。</value>
+  </data>
+  <data name="LanguageAfterRestartTitle" xml:space="preserve">
+    <value>言語を変更しました</value>
+  </data>
+  <data name="LanguageAfterRestartText" xml:space="preserve">
+    <value>RunnerTray の次回起動時に新しい言語を使います。</value>
+  </data>
+  <data name="PanelName" xml:space="preserve">
+    <value>RunnerTray、GitHub Actions の状態</value>
+  </data>
+  <data name="LogoName" xml:space="preserve">
+    <value>RunnerTray のロゴ</value>
+  </data>
+  <data name="SearchRunsTip" xml:space="preserve">
+    <value>実行を検索 (Ctrl+F)</value>
+  </data>
+  <data name="SettingsButton" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="RefreshTip" xml:space="preserve">
+    <value>今すぐ更新 (F5)</value>
+  </data>
+  <data name="RefreshName" xml:space="preserve">
+    <value>今すぐ更新</value>
+  </data>
+  <data name="SearchRunsName" xml:space="preserve">
+    <value>実行を検索</value>
+  </data>
+  <data name="SearchDescription" xml:space="preserve">
+    <value>リポジトリ、ワークフロー、ブランチ、実行者、コミットの文字列で最近の実行を絞り込みます。Esc で検索をクリアします。</value>
+  </data>
+  <data name="SearchLabel" xml:space="preserve">
+    <value>検索:</value>
+  </data>
+  <data name="CloseSearchTip" xml:space="preserve">
+    <value>検索を閉じる (Esc)</value>
+  </data>
+  <data name="RunsListName" xml:space="preserve">
+    <value>実行とランナー</value>
+  </data>
+  <data name="SectionThisMachine" xml:space="preserve">
+    <value>このマシン   {1} 台中 {0} 台使用中</value>
+  </data>
+  <data name="RunningOnThisMachine" xml:space="preserve">
+    <value>このマシンで実行中</value>
+  </data>
+  <data name="CheckingOut" xml:space="preserve">
+    <value>(チェックアウト中)</value>
+  </data>
+  <data name="StateIdle" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="IdleCount" xml:space="preserve">
+    <value>待機中 {0}</value>
+  </data>
+  <data name="WaitingForJob" xml:space="preserve">
+    <value>ジョブを待機中</value>
+  </data>
+  <data name="SummaryRunning" xml:space="preserve">
+    <value>実行中 {0}</value>
+  </data>
+  <data name="SummaryNothingRunning" xml:space="preserve">
+    <value>実行中なし</value>
+  </data>
+  <data name="SummaryQueued" xml:space="preserve">
+    <value>キュー待ち {0}</value>
+  </data>
+  <data name="SummaryFailing" xml:space="preserve">
+    <value>失敗 {0}</value>
+  </data>
+  <data name="SummaryFailingBy" xml:space="preserve">
+    <value>失敗 {0}、{1}</value>
+  </data>
+  <data name="SummaryNoFailures" xml:space="preserve">
+    <value>失敗なし</value>
+  </data>
+  <data name="SummaryRunnersOnline" xml:space="preserve">
+    <value>オンラインのランナー {0}/{1}</value>
+  </data>
+  <data name="StateNote" xml:space="preserve">
+    <value>注意</value>
+  </data>
+  <data name="AccountSectionName" xml:space="preserve">
+    <value>アカウント {0}</value>
+  </data>
+  <data name="StateNotUsed" xml:space="preserve">
+    <value>未使用</value>
+  </data>
+  <data name="SectionRecentRuns" xml:space="preserve">
+    <value>最近の実行</value>
+  </data>
+  <data name="SectionRecentRunsMatch" xml:space="preserve">
+    <value>最近の実行   {1} 件中 {0} 件が一致</value>
+  </data>
+  <data name="SectionRecentRunsHidden" xml:space="preserve">
+    <value>最近の実行   成功 {0} 件を非表示</value>
+  </data>
+  <data name="NoRunsYet" xml:space="preserve">
+    <value>実行はまだありません</value>
+  </data>
+  <data name="InWatchedRepos" xml:space="preserve">
+    <value>監視中のリポジトリ内</value>
+  </data>
+  <data name="ThatMatchFilters" xml:space="preserve">
+    <value>フィルターに一致するもの</value>
+  </data>
+  <data name="NoRunsMatchQuery" xml:space="preserve">
+    <value>“{0}” に一致する実行はありません</value>
+  </data>
+  <data name="EscClears" xml:space="preserve">
+    <value>Esc で検索をクリア</value>
+  </data>
+  <data name="AllPassed" xml:space="preserve">
+    <value>最近の実行はすべて成功しました</value>
+  </data>
+  <data name="PassingHidden" xml:space="preserve">
+    <value>成功した実行は非表示です</value>
+  </data>
+  <data name="SectionRunners" xml:space="preserve">
+    <value>セルフホステッド ランナー   使用中 {0} · オンライン {1}</value>
+  </data>
+  <data name="RunnerWordOffline" xml:space="preserve">
+    <value>オフライン</value>
+  </data>
+  <data name="RunnerWordBusy" xml:space="preserve">
+    <value>使用中</value>
+  </data>
+  <data name="RunnerWordIdle" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="RunnerState" xml:space="preserve">
+    <value>ランナー {0}</value>
+  </data>
+  <data name="JobsHidden" xml:space="preserve">
+    <value>ジョブを非表示にしました。</value>
+  </data>
+  <data name="LoadingJobs" xml:space="preserve">
+    <value>ジョブを読み込んでいます。</value>
+  </data>
+  <data name="RunDetailsNotAvailable" xml:space="preserve">
+    <value>ここでは実行の詳細を表示できません。</value>
+  </data>
+  <data name="JobsReadError" xml:space="preserve">
+    <value>ジョブの読み取り中に問題が発生しました。詳細はログにあります。</value>
+  </data>
+  <data name="BannerSignIn" xml:space="preserve">
+    <value>実行を表示するには GitHub にサインインしてください。</value>
+  </data>
+  <data name="BannerRateLimitUntil" xml:space="preserve">
+    <value>GitHub のレート制限に達しました。RunnerTray は {0:HH:mm} まで待機します。</value>
+  </data>
+  <data name="BannerRateLimit" xml:space="preserve">
+    <value>GitHub のレート制限に達しました。RunnerTray は待機してから再試行します。</value>
+  </data>
+  <data name="BannerOfflineData" xml:space="preserve">
+    <value>オフラインです。{0:HH:mm} のデータを表示しています。</value>
+  </data>
+  <data name="BannerOfflineNoData" xml:space="preserve">
+    <value>オフラインです。データはまだありません。</value>
+  </data>
+  <data name="BannerServerError" xml:space="preserve">
+    <value>GitHub で問題が発生しています。RunnerTray は再試行を続けます。</value>
+  </data>
+  <data name="BannerInstall" xml:space="preserve">
+    <value>リポジトリを表示するには {0} に RunnerTray をインストールしてください。</value>
+  </data>
+  <data name="BannerSomethingWrong" xml:space="preserve">
+    <value>問題が発生しました。</value>
+  </data>
+  <data name="MyPullRequests" xml:space="preserve">
+    <value>自分の pull request</value>
+  </data>
+  <data name="PullRequestsWords" xml:space="preserve">
+    <value>pull request</value>
+  </data>
+  <data name="PrHeaderKeyHelp" xml:space="preserve">
+    <value>Enter キーで pull request の表示と非表示を切り替えます。</value>
+  </data>
+  <data name="PrsHidden" xml:space="preserve">
+    <value>pull request を非表示にしました。</value>
+  </data>
+  <data name="PrsShown" xml:space="preserve">
+    <value>{0} 件の pull request を表示しました。</value>
+  </data>
+  <data name="PrKeyHelpCheck" xml:space="preserve">
+    <value>Enter キーで pull request を開きます。Ctrl+Enter キーで失敗したチェックを開きます。</value>
+  </data>
+  <data name="PrKeyHelp" xml:space="preserve">
+    <value>Enter キーで pull request を開きます。</value>
+  </data>
+  <data name="EventNamePush" xml:space="preserve">
+    <value>push</value>
+  </data>
+  <data name="EventNamePullRequest" xml:space="preserve">
+    <value>pull request</value>
+  </data>
+  <data name="EventNameManual" xml:space="preserve">
+    <value>手動</value>
+  </data>
+  <data name="EventNameScheduled" xml:space="preserve">
+    <value>スケジュール</value>
+  </data>
+  <data name="SummaryName" xml:space="preserve">
+    <value>概要: {0}</value>
+  </data>
+  <data name="BannerSignInButton" xml:space="preserve">
+    <value>GitHub でサインイン</value>
+  </data>
+  <data name="BannerInstallButton" xml:space="preserve">
+    <value>インストール</value>
+  </data>
+  <data name="BannerRetryButton" xml:space="preserve">
+    <value>再試行</value>
+  </data>
+  <data name="BannerStatusButton" xml:space="preserve">
+    <value>GitHub の状態</value>
+  </data>
+  <data name="BannerSettingsButton" xml:space="preserve">
+    <value>設定を開く</value>
+  </data>
+  <data name="BannerDetailsButton" xml:space="preserve">
+    <value>詳細</value>
+  </data>
+  <data name="BannerAuthorizeButton" xml:space="preserve">
+    <value>承認</value>
+  </data>
+  <data name="BannerChooseReposButton" xml:space="preserve">
+    <value>リポジトリを選ぶ</value>
+  </data>
+  <data name="BannerHowToFixButton" xml:space="preserve">
+    <value>解決方法</value>
+  </data>
+  <data name="StatePassed" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="StateFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="StateRunning" xml:space="preserve">
+    <value>実行中</value>
+  </data>
+  <data name="StateQueued" xml:space="preserve">
+    <value>キュー待ち</value>
+  </data>
+  <data name="StateCancelled" xml:space="preserve">
+    <value>キャンセル済み</value>
+  </data>
+  <data name="StateFinished" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="AgeNow" xml:space="preserve">
+    <value>今</value>
+  </data>
+  <data name="AgeMinutes" xml:space="preserve">
+    <value>{0} 分前</value>
+  </data>
+  <data name="AgeHours" xml:space="preserve">
+    <value>{0} 時間前</value>
+  </data>
+  <data name="AgeDays" xml:space="preserve">
+    <value>{0} 日前</value>
+  </data>
+  <data name="RunningForHours" xml:space="preserve">
+    <value>{0} 時間 {1} 分実行中</value>
+  </data>
+  <data name="RunningForMinutes" xml:space="preserve">
+    <value>{0} 分 {1} 秒実行中</value>
+  </data>
+  <data name="TrayAllPassing" xml:space="preserve">
+    <value>すべて成功</value>
+  </data>
+  <data name="TrayJobsRunning" xml:space="preserve">
+    <value>ジョブ実行中</value>
+  </data>
+  <data name="TrayRunFailed" xml:space="preserve">
+    <value>実行が失敗しました</value>
+  </data>
+  <data name="TrayNeedsAttention" xml:space="preserve">
+    <value>対応が必要</value>
+  </data>
+  <data name="TrayLoadingWord" xml:space="preserve">
+    <value>読み込み中</value>
+  </data>
+  <data name="ToggleJobs" xml:space="preserve">
+    <value>ジョブ</value>
+  </data>
+  <data name="HideToggle" xml:space="preserve">
+    <value>{0}を非表示</value>
+  </data>
+  <data name="ShowToggle" xml:space="preserve">
+    <value>{0}を表示</value>
+  </data>
+  <data name="OpenOnGitHub" xml:space="preserve">
+    <value>GitHub で開く</value>
+  </data>
+  <data name="RowKeyHelp" xml:space="preserve">
+    <value>Enter キーでジョブの表示と非表示を切り替えます。Ctrl+Enter キーで GitHub の実行を開きます。</value>
+  </data>
+  <data name="JobsOf" xml:space="preserve">
+    <value>{0} {1} のジョブ</value>
+  </data>
+  <data name="LoadingJobsEllipsis" xml:space="preserve">
+    <value>ジョブを読み込んでいます…</value>
+  </data>
+  <data name="NoJobsYet" xml:space="preserve">
+    <value>ジョブはまだありません。</value>
+  </data>
+  <data name="FailedStep" xml:space="preserve">
+    <value>失敗したステップ: {0}</value>
+  </data>
+  <data name="OpenLogsFor" xml:space="preserve">
+    <value>{0} のログを開く</value>
+  </data>
+  <data name="MoreJobsOnGitHub" xml:space="preserve">
+    <value>GitHub にほか {0} 件のジョブ</value>
+  </data>
+  <data name="OpenRunOnGitHub" xml:space="preserve">
+    <value>GitHub で実行を開く</value>
+  </data>
+  <data name="RunnerSummaryName" xml:space="preserve">
+    <value>ランナーの概要</value>
+  </data>
+  <data name="RunsWaitOne" xml:space="preserve">
+    <value>{0} 件の実行が {1} 分以上ランナーを待っています</value>
+  </data>
+  <data name="RunsWaitOther" xml:space="preserve">
+    <value>{0} 件の実行が {1} 分以上ランナーを待っています</value>
+  </data>
+  <data name="RunnerSummaryFull" xml:space="preserve">
+    <value>ランナーの概要: {0}。</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>更新をインストールできませんでした</value>
+  </data>
+  <data name="PortInUse" xml:space="preserve">
+    <value>ポート {0} は別のアプリで使われています。[設定] の [全般] で別のポートを選んでください。</value>
+  </data>
+  <data name="PortUnusable" xml:space="preserve">
+    <value>ポート {0} を使えません ({1})。[設定] の [全般] で別のポートを選んでください。</value>
+  </data>
+  <data name="FeedStopped" xml:space="preserve">
+    <value>ポート {0} でエラーが発生したため停止しました: {1}</value>
+  </data>
+  <data name="DiagnosticsTitle" xml:space="preserve">
+    <value>診断 - RunnerTray</value>
+  </data>
+  <data name="DiagnosticsReportName" xml:space="preserve">
+    <value>診断レポート</value>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>閉じる</value>
+  </data>
+  <data name="CopyButton" xml:space="preserve">
+    <value>コピー(&amp;C)</value>
+  </data>
+  <data name="RefreshButton" xml:space="preserve">
+    <value>更新(&amp;R)</value>
+  </data>
+  <data name="OpenLogFolder" xml:space="preserve">
+    <value>ログ フォルダーを開く(&amp;L)</value>
+  </data>
+  <data name="ReportIssue" xml:space="preserve">
+    <value>問題を報告(&amp;I)</value>
+  </data>
+  <data name="ToastOpenRun" xml:space="preserve">
+    <value>実行を開く</value>
+  </data>
+  <data name="ToastOpenLogs" xml:space="preserve">
+    <value>ログを開く</value>
+  </data>
+  <data name="ToastMuteWorkflow" xml:space="preserve">
+    <value>ワークフローをミュート</value>
+  </data>
+  <data name="YourAccount" xml:space="preserve">
+    <value>自分のアカウント</value>
+  </data>
+  <data name="WelcomeTitle" xml:space="preserve">
+    <value>RunnerTray へようこそ</value>
+  </data>
+  <data name="WelcomeIntro" xml:space="preserve">
+    <value>RunnerTray は GitHub Actions の実行とランナーをタスク バーの隅に表示します。3 つの簡単な手順のあとで実行が表示されます。</value>
+  </data>
+  <data name="CheckingSignIn" xml:space="preserve">
+    <value>サインインを確認しています…</value>
+  </data>
+  <data name="WelcomeSignIn" xml:space="preserve">
+    <value>GitHub でサインイン(&amp;S)…</value>
+  </data>
+  <data name="WelcomeUseCli" xml:space="preserve">
+    <value>GitHub CLI のサインインを使う(&amp;C)</value>
+  </data>
+  <data name="WelcomeWatch" xml:space="preserve">
+    <value>監視対象(&amp;W):</value>
+  </data>
+  <data name="WelcomeRepos" xml:space="preserve">
+    <value>リポジトリ (省略可)(&amp;R):</value>
+  </data>
+  <data name="ReposHint" xml:space="preserve">
+    <value>コンマ区切りの名前。空欄: 最近 push されたすべて。</value>
+  </data>
+  <data name="StartupDescription" xml:space="preserve">
+    <value>Windows へのサインイン時に RunnerTray が起動します。</value>
+  </data>
+  <data name="AddEnterprise" xml:space="preserve">
+    <value>GitHub Enterprise Server のアカウントを追加(&amp;E)</value>
+  </data>
+  <data name="AddEnterpriseDescription" xml:space="preserve">
+    <value>会社の GitHub サーバーの仕事用アカウントも監視します。パネルに専用のセクションができます。</value>
+  </data>
+  <data name="EnterpriseAdded" xml:space="preserve">
+    <value>GitHub Enterprise Server のアカウントを追加しました。さらに追加(&amp;A)</value>
+  </data>
+  <data name="Done" xml:space="preserve">
+    <value>完了(&amp;D)</value>
+  </data>
+  <data name="Skip" xml:space="preserve">
+    <value>スキップ(&amp;K)</value>
+  </data>
+  <data name="SkipDescription" xml:space="preserve">
+    <value>このウィンドウを閉じ、既定の設定のままにします。</value>
+  </data>
+  <data name="DoneDescription" xml:space="preserve">
+    <value>選択内容を保存してパネルを開きます。</value>
+  </data>
+  <data name="StepSignIn" xml:space="preserve">
+    <value>1. サインイン</value>
+  </data>
+  <data name="StepWatch" xml:space="preserve">
+    <value>2. 監視対象を選ぶ</value>
+  </data>
+  <data name="StepStartup" xml:space="preserve">
+    <value>3. Windows と同時に起動</value>
+  </data>
+  <data name="SignInAgain" xml:space="preserve">
+    <value>もう一度サインイン(&amp;S)…</value>
+  </data>
+  <data name="WelcomeEnvToken" xml:space="preserve">
+    <value>RunnerTray は環境変数 GITHUB_TOKEN を使っています。GitHub でサインインすることもできます。</value>
+  </data>
+  <data name="WelcomeCliSignedIn" xml:space="preserve">
+    <value>GitHub CLI (gh) はサインイン済みです。それを使うか、読み取り専用アクセスのために GitHub でサインインしてください。</value>
+  </data>
+  <data name="WelcomeNotSignedIn" xml:space="preserve">
+    <value>まだサインインしていません。GitHub でサインインしてください: コードをコピーして github.com で承認します。</value>
+  </data>
+  <data name="ReadingOrganizations" xml:space="preserve">
+    <value>Organization を読み込んでいます…</value>
+  </data>
+  <data name="SignedInWatchesAccount" xml:space="preserve">
+    <value>{0} としてサインインしました。RunnerTray は自分のアカウントを監視します。</value>
+  </data>
+  <data name="SignedInChooseOne" xml:space="preserve">
+    <value>{1} としてサインインしました。自分のアカウントか {0} 個の Organization から選んでください。</value>
+  </data>
+  <data name="SignedInChooseOther" xml:space="preserve">
+    <value>{1} としてサインインしました。自分のアカウントか {0} 個の Organization から選んでください。</value>
+  </data>
+  <data name="CouldNotReadOrgs" xml:space="preserve">
+    <value>Organization を読み取れませんでした。オーナーは後で設定で選べます。</value>
+  </data>
+  <data name="WelcomeStartupOn" xml:space="preserve">
+    <value>Windows と同時に起動(&amp;T): オン</value>
+  </data>
+  <data name="WelcomeStartupOff" xml:space="preserve">
+    <value>Windows と同時に起動(&amp;T): オフ</value>
+  </data>
+  <data name="SignInTitle" xml:space="preserve">
+    <value>GitHub でサインイン - RunnerTray</value>
+  </data>
+  <data name="SignInName" xml:space="preserve">
+    <value>GitHub でサインイン</value>
+  </data>
+  <data name="SignInIntro" xml:space="preserve">
+    <value>RunnerTray は Actions の実行とランナーへの読み取り専用アクセスを GitHub に求めます。パスワードを見ることはありません。</value>
+  </data>
+  <data name="SignInStep1" xml:space="preserve">
+    <value>1. このコードをコピーします:</value>
+  </data>
+  <data name="SignInStep2" xml:space="preserve">
+    <value>2. GitHub のページに貼り付けて [Authorize] を選びます。</value>
+  </data>
+  <data name="CopyCodeOpen" xml:space="preserve">
+    <value>コードをコピーして GitHub を開く(&amp;C)</value>
+  </data>
+  <data name="GettingCode" xml:space="preserve">
+    <value>GitHub からコードを取得しています…</value>
+  </data>
+  <data name="TryAgain" xml:space="preserve">
+    <value>再試行(&amp;T)</value>
+  </data>
+  <data name="CodeName" xml:space="preserve">
+    <value>コード: {0}</value>
+  </data>
+  <data name="WaitingForApproval" xml:space="preserve">
+    <value>GitHub での承認を待っています。コードは {0} 分間有効です。</value>
+  </data>
+  <data name="CodeCopied" xml:space="preserve">
+    <value>コードをコピーしました。GitHub のページに貼り付けて [Authorize] を選んでください。</value>
+  </data>
+  <data name="CodeNotCopied" xml:space="preserve">
+    <value>コードをコピーできませんでした。GitHub のページに入力してください。</value>
+  </data>
+  <data name="OnlyMyRuns" xml:space="preserve">
+    <value>自分の実行のみ(&amp;M)</value>
+  </data>
+  <data name="AddAccountTitle" xml:space="preserve">
+    <value>アカウントの追加 - RunnerTray</value>
+  </data>
+  <data name="EditAccountTitle" xml:space="preserve">
+    <value>アカウントの編集 - RunnerTray</value>
+  </data>
+  <data name="LabelName" xml:space="preserve">
+    <value>名前(&amp;N):</value>
+  </data>
+  <data name="HintName" xml:space="preserve">
+    <value>パネルと通知に表示されます (例: 仕事)。空欄: オーナー。</value>
+  </data>
+  <data name="LabelServer" xml:space="preserve">
+    <value>サーバー(&amp;S):</value>
+  </data>
+  <data name="HintServerAllowed" xml:space="preserve">
+    <value>組織が許可しているサーバーは {0} だけです。</value>
+  </data>
+  <data name="HintServer" xml:space="preserve">
+    <value>github.com、または GitHub Enterprise Server のアドレス (例: github.example.com)。</value>
+  </data>
+  <data name="LabelOwner" xml:space="preserve">
+    <value>オーナー(&amp;O):</value>
+  </data>
+  <data name="HintOwner" xml:space="preserve">
+    <value>ユーザーまたは Organization。空欄: 自分のアカウント。</value>
+  </data>
+  <data name="LabelRepositories" xml:space="preserve">
+    <value>リポジトリ(&amp;R):</value>
+  </data>
+  <data name="LabelBranches" xml:space="preserve">
+    <value>ブランチ(&amp;B):</value>
+  </data>
+  <data name="HintBranches" xml:space="preserve">
+    <value>コンマ区切り。* は任意の文字列に一致します (例: main, release/*)。空欄: すべて。</value>
+  </data>
+  <data name="MineUnknown" xml:space="preserve">
+    <value>RunnerTray はまだ GitHub のログイン名を知らないため、すべての実行を表示します。</value>
+  </data>
+  <data name="MineBy" xml:space="preserve">
+    <value>{0} が開始した実行。</value>
+  </data>
+  <data name="LabelPinned" xml:space="preserve">
+    <value>ピン留めしたリポジトリ(&amp;E):</value>
+  </data>
+  <data name="HintPinned" xml:space="preserve">
+    <value>コンマ区切りの名前。これらの実行が先頭に表示されます。</value>
+  </data>
+  <data name="LabelClientId" xml:space="preserve">
+    <value>クライアント ID(&amp;C):</value>
+  </data>
+  <data name="HintClientId" xml:space="preserve">
+    <value>GitHub Enterprise Server のみ、省略可: [GitHub でサインイン] に使う、管理者が登録した GitHub App または OAuth アプリのクライアント ID。ない場合は GitHub CLI かトークンを使ってください。</value>
+  </data>
+  <data name="OK" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="TypeServer" xml:space="preserve">
+    <value>github.com、または GitHub Enterprise Server のアドレス (例: github.example.com) を入力してください。</value>
+  </data>
+  <data name="TokenScopes" xml:space="preserve">
+    <value>読み取り専用で十分です。Fine-grained トークン: リポジトリの Actions (read)、Metadata (read)、Pull requests (read)、Checks (read) と、ランナーを表示するための Organization のアクセス許可 Self-hosted runners (read)。Classic トークン: repo と、Organization のランナーを表示する場合のみ admin:org。RunnerTray は何も変更しません。</value>
+  </data>
+  <data name="EnterpriseTitle" xml:space="preserve">
+    <value>GitHub Enterprise Server にサインイン - RunnerTray</value>
+  </data>
+  <data name="EnterpriseIntro" xml:space="preserve">
+    <value>RunnerTray が {1} のために {0} へサインインする方法を選んでください。RunnerTray の GitHub App は github.com にしかありません。</value>
+  </data>
+  <data name="CopyCommand" xml:space="preserve">
+    <value>コマンドをコピー(&amp;C)</value>
+  </data>
+  <data name="CopyCommandDescription" xml:space="preserve">
+    <value>{0} をコピーします。ターミナルで実行すると、RunnerTray はそのサインインを使います。</value>
+  </data>
+  <data name="Copied" xml:space="preserve">
+    <value>コピーしました</value>
+  </data>
+  <data name="LabelToken" xml:space="preserve">
+    <value>トークン(&amp;T):</value>
+  </data>
+  <data name="PersonalAccessToken" xml:space="preserve">
+    <value>個人用アクセス トークン</value>
+  </data>
+  <data name="CreateTokenOn" xml:space="preserve">
+    <value>{0} でトークンを作成</value>
+  </data>
+  <data name="SaveToken" xml:space="preserve">
+    <value>トークンを保存(&amp;S)</value>
+  </data>
+  <data name="SignInWithGitHubG" xml:space="preserve">
+    <value>GitHub でサインイン(&amp;G)…</value>
+  </data>
+  <data name="AppNoteCanUse" xml:space="preserve">
+    <value>管理者がサーバーに登録したアプリを使います。コードをコピーしてサーバーで承認します。</value>
+  </data>
+  <data name="AppNoteNeedsId" xml:space="preserve">
+    <value>管理者がサーバーに登録したアプリのクライアント ID が必要です。[設定] の [アカウントの編集] で追加してください。</value>
+  </data>
+  <data name="HeadingCli" xml:space="preserve">
+    <value>GitHub CLI</value>
+  </data>
+  <data name="CliHelp" xml:space="preserve">
+    <value>GitHub CLI を使う場合は、次のコマンドでサーバーにサインインしてください: {0}。RunnerTray はそのサインインを使います。</value>
+  </data>
+  <data name="HeadingAdminApp" xml:space="preserve">
+    <value>管理者のアプリ</value>
+  </data>
+  <data name="PasteWholeToken" xml:space="preserve">
+    <value>トークン全体を空白なしで貼り付けてください。</value>
+  </data>
+  <data name="NotifyUseMySettings" xml:space="preserve">
+    <value>自分の設定を使う</value>
+  </data>
+  <data name="NotifyEveryResult" xml:space="preserve">
+    <value>すべての結果</value>
+  </data>
+  <data name="NotifyFailuresOnly" xml:space="preserve">
+    <value>失敗のみ</value>
+  </data>
+  <data name="NotifyOff" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="RulesName" xml:space="preserve">
+    <value>ルール</value>
+  </data>
+  <data name="PatternName" xml:space="preserve">
+    <value>パターン</value>
+  </data>
+  <data name="NotifyName" xml:space="preserve">
+    <value>通知</value>
+  </data>
+  <data name="AddButton" xml:space="preserve">
+    <value>追加(&amp;A)</value>
+  </data>
+  <data name="RemoveButton" xml:space="preserve">
+    <value>削除(&amp;R)</value>
+  </data>
+  <data name="MoveUpButton" xml:space="preserve">
+    <value>上へ(&amp;U)</value>
+  </data>
+  <data name="MoveDownButton" xml:space="preserve">
+    <value>下へ(&amp;D)</value>
+  </data>
+  <data name="RulesTitle" xml:space="preserve">
+    <value>ワークフローごとのルール - RunnerTray</value>
+  </data>
+  <data name="RulesIntro" xml:space="preserve">
+    <value>ワークフローまたはリポジトリで通知する結果を選びます。最も具体的なパターンが優先されます。同じ具体性の場合はリストの先頭が優先されます。ユーザーのミュート、ボットのミュート、実行イベント、一時停止、静かなモードは引き続き適用されます。</value>
+  </data>
+  <data name="RulesListDescription" xml:space="preserve">
+    <value>ルールを選ぶと、下の欄で変更できます。</value>
+  </data>
+  <data name="LabelPattern" xml:space="preserve">
+    <value>パターン(&amp;P):</value>
+  </data>
+  <data name="LabelNotify" xml:space="preserve">
+    <value>通知(&amp;N):</value>
+  </data>
+  <data name="PatternDescription" xml:space="preserve">
+    <value>owner/repo/ワークフロー名、repo/ワークフロー名、*/ワークフロー名、owner/repo、repo。大文字と小文字は区別しません。</value>
+  </data>
+  <data name="NotifyDescription" xml:space="preserve">
+    <value>すべての結果: 開始、失敗、再び失敗、修正、成功。失敗のみ: 失敗、再び失敗、修正。</value>
+  </data>
+  <data name="RulesHint" xml:space="preserve">
+    <value>パターン: owner/repo/ワークフロー名、repo/ワークフロー名、*/ワークフロー名、owner/repo、repo。
+すべての結果: 開始、失敗、再び失敗、修正、成功。失敗のみ: 失敗、再び失敗、修正。</value>
+  </data>
+  <data name="AddRuleDescription" xml:space="preserve">
+    <value>ルールを追加して、そのパターンに移動します。</value>
+  </data>
+  <data name="AddMutes" xml:space="preserve">
+    <value>ミュートしたワークフローをルールとして追加(&amp;M) ({0})</value>
+  </data>
+  <data name="AddMutesDescription" xml:space="preserve">
+    <value>ミュートした各ワークフローがオフのルールになり、[ワークフローをミュート] の一覧は空になります。通知は変わりません。</value>
+  </data>
+  <data name="NoRulesStatus" xml:space="preserve">
+    <value>ルールはありません。すべてのワークフローで [通知] タブの設定を使います。</value>
+  </data>
+  <data name="RulesStatusOne" xml:space="preserve">
+    <value>ルール {0} 個。</value>
+  </data>
+  <data name="RulesStatusOther" xml:space="preserve">
+    <value>ルール {0} 個。</value>
+  </data>
+  <data name="RulesAtMost" xml:space="preserve">
+    <value>ルールは最大 {0} 個です。</value>
+  </data>
+  <data name="MutesAddedOne" xml:space="preserve">
+    <value>ミュートしたワークフロー {0} 個がオフのルールになりました。[OK] を選んでから [保存] を選んでください。</value>
+  </data>
+  <data name="MutesAddedOther" xml:space="preserve">
+    <value>ミュートしたワークフロー {0} 個がオフのルールになりました。[OK] を選んでから [保存] を選んでください。</value>
+  </data>
+  <data name="TeamScreenTitle" xml:space="preserve">
+    <value>チーム画面 - RunnerTray</value>
+  </data>
+  <data name="TeamKeyHelp" xml:space="preserve">
+    <value>F11 全画面、Esc 全画面の終了、Alt+F4 閉じる</value>
+  </data>
+  <data name="DisplayName" xml:space="preserve">
+    <value>ディスプレイ {0} ({1} × {2})</value>
+  </data>
+  <data name="DisplayNameMain" xml:space="preserve">
+    <value>ディスプレイ {0} ({1} × {2}、メイン)</value>
+  </data>
+  <data name="LoadingEllipsis" xml:space="preserve">
+    <value>読み込み中…</value>
+  </data>
+  <data name="LoadingSpoken" xml:space="preserve">
+    <value>読み込み中。</value>
+  </data>
+  <data name="TeamSummaryName" xml:space="preserve">
+    <value>チーム画面の概要</value>
+  </data>
+  <data name="TeamSummaryFull" xml:space="preserve">
+    <value>チーム画面の概要: {0}</value>
+  </data>
+  <data name="TeamSignIn" xml:space="preserve">
+    <value>ビルドを表示するには、RunnerTray のメニューから GitHub にサインインしてください。</value>
+  </data>
+  <data name="TeamNoData" xml:space="preserve">
+    <value>データはまだありません。RunnerTray はまもなく再試行します。</value>
+  </data>
+  <data name="TeamNoRuns" xml:space="preserve">
+    <value>実行はまだありません。監視中の各ワークフローは最初の実行後にここに表示されます。</value>
+  </data>
+  <data name="TileEnterOpens" xml:space="preserve">
+    <value>Enter キーで GitHub の実行を開きます。</value>
+  </data>
+  <data name="F11FullScreen" xml:space="preserve">
+    <value>F11 全画面</value>
+  </data>
+  <data name="RemovedData" xml:space="preserve">
+    <value>RunnerTray はサインイン情報、スタートアップ エントリ、データを削除しました。</value>
+  </data>
+  <data name="RemovedDataAndSettings" xml:space="preserve">
+    <value>RunnerTray はサインイン情報、スタートアップ エントリ、データ、設定を削除しました。</value>
+  </data>
+  <data name="DeleteFolder" xml:space="preserve">
+    <value>最後に、RunnerTray が閉じたら次のフォルダーを削除してください:
+{0}</value>
+  </data>
+  <data name="RemovedTitle" xml:space="preserve">
+    <value>RunnerTray を削除しました</value>
+  </data>
+  <data name="KeepSettings" xml:space="preserve">
+    <value>設定を保持する (後で再インストールする場合)(&amp;K)</value>
+  </data>
+  <data name="UninstallTitle" xml:space="preserve">
+    <value>RunnerTray のアンインストール</value>
+  </data>
+  <data name="RemoveTitle" xml:space="preserve">
+    <value>RunnerTray の削除</value>
+  </data>
+  <data name="UninstallText" xml:space="preserve">
+    <value>RunnerTray は閉じられ、この PC から削除されます。</value>
+  </data>
+  <data name="RemoveText" xml:space="preserve">
+    <value>RunnerTray は閉じられ、この PC からデータを削除します。その後、フォルダーを削除してください。</value>
+  </data>
+  <data name="AlsoRemoves" xml:space="preserve">
+    <value>次のものも削除されます:
+• RunnerTray のサインイン情報 (Windows 資格情報マネージャーに保存)
+• Windows と同時に起動
+• キャッシュとログ</value>
+  </data>
+  <data name="RevokeText" xml:space="preserve">
+    <value>GitHub 上の RunnerTray のアクセスも削除するには、GitHub の設定で取り消してください。</value>
+  </data>
+  <data name="RevokeLink" xml:space="preserve">
+    <value>GitHub の設定で取り消して</value>
+  </data>
+  <data name="UninstallButton" xml:space="preserve">
+    <value>アンインストール(&amp;U)</value>
+  </data>
+  <data name="RemoveButtonUninstall" xml:space="preserve">
+    <value>削除(&amp;R)</value>
+  </data>
+  <data name="SignInAgainSentence" xml:space="preserve">
+    <value>もう一度サインインしてください。</value>
+  </data>
+</root>

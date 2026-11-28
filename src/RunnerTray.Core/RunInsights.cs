@@ -16,9 +16,15 @@ public sealed record RunBreak(RunInfo FirstFailure, bool AfterSuccess)
     /// <summary>For example "Broken by jlee: Bump Gradle to 8.11".</summary>
     public string Describe()
     {
-        var who = FirstFailure.Actor.Length > 0 ? FirstFailure.Actor : "someone";
-        var what = FirstFailure.Message.Length > 0 ? $": {FirstFailure.Message}" : "";
-        return AfterSuccess ? $"Broken by {who}{what}" : $"Failing since a run by {who}{what}";
+        var who = FirstFailure.Actor.Length > 0 ? FirstFailure.Actor : Strings.Someone;
+        var format = (AfterSuccess, FirstFailure.Message.Length > 0) switch
+        {
+            (true, true) => Strings.BrokenByWithMessage,
+            (true, false) => Strings.BrokenBy,
+            (false, true) => Strings.FailingSinceWithMessage,
+            _ => Strings.FailingSince,
+        };
+        return Lang.Format(format, who, FirstFailure.Message);
     }
 }
 
@@ -31,18 +37,18 @@ public sealed record RunEstimate(TimeSpan Typical, TimeSpan Elapsed)
     public bool Overdue => Elapsed > Typical + TimeSpan.FromTicks(Math.Max(TimeSpan.FromMinutes(1).Ticks, Typical.Ticks / 4));
 
     /// <summary>Short text for the panel, for example "about 4 min left".</summary>
-    public string Text => Overdue ? "taking longer than usual"
-        : Left.TotalMinutes >= 1.5 ? $"about {Amount(Left, "min", "h")} left"
-        : "almost done";
+    public string Text => Overdue ? Strings.TakingLonger
+        : Left.TotalMinutes >= 1.5 ? Lang.Format(Strings.AboutLeft, Amount(Left, Strings.ShortMinutes, Strings.ShortMinutes, Strings.ShortHours, Strings.ShortHours))
+        : Strings.AlmostDone;
 
     /// <summary>The same in words for screen readers, for example "about 4 minutes left".</summary>
-    public string Words => Overdue ? "taking longer than usual"
-        : Left.TotalMinutes >= 1.5 ? $"about {Amount(Left, "minutes", "hours")} left"
-        : "almost done";
+    public string Words => Overdue ? Strings.TakingLonger
+        : Left.TotalMinutes >= 1.5 ? Lang.Format(Strings.AboutLeft, Amount(Left, Strings.MinutesOne, Strings.MinutesOther, Strings.HoursOne, Strings.HoursOther))
+        : Strings.AlmostDone;
 
-    private static string Amount(TimeSpan t, string minutes, string hours) => t.TotalMinutes < 90
-        ? $"{Math.Round(t.TotalMinutes, MidpointRounding.AwayFromZero)} {minutes}"
-        : $"{Math.Round(t.TotalHours, MidpointRounding.AwayFromZero)} {hours}";
+    private static string Amount(TimeSpan t, string minute, string minutes, string hour, string hours) => t.TotalMinutes < 90
+        ? Lang.Plural((long)Math.Round(t.TotalMinutes, MidpointRounding.AwayFromZero), minute, minutes)
+        : Lang.Plural((long)Math.Round(t.TotalHours, MidpointRounding.AwayFromZero), hour, hours);
 }
 
 /// <summary>
@@ -122,9 +128,9 @@ public sealed record RunInsights
         return actors.Count switch
         {
             0 => null,
-            1 => $"broken by {actors[0]}",
-            2 => $"broken by {actors[0]} and {actors[1]}",
-            _ => $"broken by {actors[0]} and {actors.Count - 1} others",
+            1 => Lang.Format(Strings.BrokenBySingle, actors[0]),
+            2 => Lang.Format(Strings.BrokenByTwo, actors[0], actors[1]),
+            _ => Lang.Plural(actors.Count - 1, Strings.BrokenByManyOne, Strings.BrokenByManyOther, actors[0]),
         };
     }
 

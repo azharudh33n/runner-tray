@@ -31,10 +31,10 @@ public sealed record RunnerGroup(string Label, int Busy, int Idle, int Offline)
         get
         {
             var parts = new List<string>();
-            if (Busy > 0) parts.Add($"{Busy} busy");
-            if (Idle > 0) parts.Add($"{Idle} idle");
-            if (Offline > 0) parts.Add($"{Offline} offline");
-            return $"{Label}: {string.Join(", ", parts)}";
+            if (Busy > 0) parts.Add(Lang.Format(Strings.RunnerGroupBusy, Busy));
+            if (Idle > 0) parts.Add(Lang.Format(Strings.RunnerGroupIdle, Idle));
+            if (Offline > 0) parts.Add(Lang.Format(Strings.RunnerGroupOffline, Offline));
+            return Lang.Format(Strings.LabelAndText, Label, string.Join(Strings.ListSeparator, parts));
         }
     }
 }
@@ -340,7 +340,7 @@ public static class RunnerHealth
         }
 
         var minutes = Math.Max(0, (int)(now - WaitingSince(run)).TotalMinutes);
-        return minutes < 60 ? $"waiting {minutes} min" : $"waiting {minutes / 60} h {minutes % 60} min";
+        return minutes < 60 ? Lang.Format(Strings.WaitingMinutes, minutes) : Lang.Format(Strings.WaitingHoursMinutes, minutes / 60, minutes % 60);
     }
 
     /// <summary>Runs that wait for a runner for <paramref name="minutes"/> or longer, longest first.</summary>
@@ -402,12 +402,12 @@ public static class RunnerHealth
         var lines = alerts.Take(MaxLines).Select(Line).ToList();
         if (alerts.Count > MaxLines)
         {
-            lines.Add($"And {alerts.Count - MaxLines} more.");
+            lines.Add(Lang.Format(Strings.HealthAndMore, alerts.Count - MaxLines));
         }
 
         var first = alerts.FirstOrDefault(a => a.Kind != RunnerAlertKind.BackOnline) ?? alerts[0];
         return new RunnerHealthMessage(
-            $"{alerts.Count} runner alerts",
+            Lang.Plural(alerts.Count, Strings.HealthAlertsOne, Strings.HealthAlertsOther),
             string.Join("\n", lines),
             alerts.Any(a => a.Kind != RunnerAlertKind.BackOnline),
             Url(first));
@@ -415,22 +415,22 @@ public static class RunnerHealth
 
     private static string Title(RunnerAlert a) => a.Kind switch
     {
-        RunnerAlertKind.Offline => "Runner offline",
-        RunnerAlertKind.BackOnline => "Runner back online",
-        RunnerAlertKind.JobWaiting => "Job waiting for a runner",
-        _ => "Runner container stopped",
+        RunnerAlertKind.Offline => Strings.HealthTitleOffline,
+        RunnerAlertKind.BackOnline => Strings.HealthTitleBackOnline,
+        RunnerAlertKind.JobWaiting => Strings.HealthTitleJobWaiting,
+        _ => Strings.HealthTitleContainerStopped,
     };
 
     /// <summary>One sentence about one alert.</summary>
     public static string Line(RunnerAlert a)
     {
-        var labels = a.Labels.Count > 0 ? $" Labels: {string.Join(", ", a.Labels)}." : "";
+        var labels = a.Labels.Count > 0 ? " " + Lang.Format(Strings.HealthLabels, string.Join(", ", a.Labels)) : "";
         return a.Kind switch
         {
-            RunnerAlertKind.Offline => $"{a.Name} has been offline for {Minutes(a.For)}.{labels}",
-            RunnerAlertKind.BackOnline => $"{a.Name} is back online.",
-            RunnerAlertKind.JobWaiting => $"{a.Name} · {a.Run?.Workflow} has waited {Minutes(a.For)} for a runner.{labels}",
-            _ => $"{a.Name} on this PC stopped before its job finished: {a.Job}.",
+            RunnerAlertKind.Offline => Lang.Format(Strings.HealthLineOffline, a.Name, Minutes(a.For)) + labels,
+            RunnerAlertKind.BackOnline => Lang.Format(Strings.HealthLineBackOnline, a.Name),
+            RunnerAlertKind.JobWaiting => Lang.Format(Strings.HealthLineJobWaiting, a.Name, a.Run?.Workflow, Minutes(a.For)) + labels,
+            _ => Lang.Format(Strings.HealthLineContainerStopped, a.Name, a.Job),
         };
     }
 
@@ -440,11 +440,11 @@ public static class RunnerHealth
         var total = Math.Max(1, (int)span.TotalMinutes);
         var minutes = total % 60;
         var hours = total / 60;
-        var m = $"{minutes} minute{(minutes == 1 ? "" : "s")}";
+        var m = Lang.Plural(minutes, Strings.MinutesOne, Strings.MinutesOther);
         if (hours == 0) return m;
-        var h = $"{hours} hour{(hours == 1 ? "" : "s")}";
-        return minutes == 0 ? h : $"{h} {m}";
+        var h = Lang.Plural(hours, Strings.HoursOne, Strings.HoursOther);
+        return minutes == 0 ? h : Lang.Format(Strings.HoursAndMinutes, h, m);
     }
 
-    private static string JobName(LocalJob job) => job.Repo is { Length: > 0 } repo ? $"{repo}: {job.Job}" : job.Job ?? "a job";
+    private static string JobName(LocalJob job) => job.Repo is { Length: > 0 } repo ? $"{repo}: {job.Job}" : job.Job ?? Strings.AJob;
 }

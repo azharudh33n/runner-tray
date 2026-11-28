@@ -103,7 +103,7 @@ public sealed class DictionaryPolicyStore : IPolicyStore
 public sealed record PolicySettings
 {
     /// <summary>The note next to a setting that a policy sets.</summary>
-    public const string Note = "Set by your organization.";
+    public static string Note => Strings.PolicyNote;
 
     /// <summary>Value names in the registry and in the ADMX template.</summary>
     public static class Names

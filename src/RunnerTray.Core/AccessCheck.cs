@@ -42,7 +42,7 @@ public sealed record AccessState(string? Login, string Owner, bool? Installation
 public static class AccessCheck
 {
     /// <summary>Shown instead of an error when the runner list is not available to the user.</summary>
-    public const string RunnersNeedOwner = "Only organization owners can see self-hosted runners.";
+    public static string RunnersNeedOwner => Strings.RunnersNeedOwner;
 
     private const string GitHub = "https://github.com/";
 
@@ -75,18 +75,19 @@ public static class AccessCheck
     /// <summary>"Your organization X uses single sign-on." with the authorization page from the X-GitHub-SSO header.</summary>
     public static AccessProblem SingleSignOn(string owner, string? header, string? host = null) => new(
         AccessProblemKind.SingleSignOn,
-        $"Your organization {owner} uses single sign-on. Authorize RunnerTray for {owner}.",
+        Lang.Format(Strings.AccessSso, owner),
         SsoUrl(header, host) ?? $"{GitHubHosts.Web(host)}orgs/{Uri.EscapeDataString(owner)}/sso");
 
     /// <summary>"RunnerTray can see N of M repositories in X." M is left out when it is not known.</summary>
     public static AccessProblem SomeRepositories(string owner, int seen, int? total, string settingsUrl)
     {
         var known = total is { } m && m > seen;
-        var count = known ? $"{seen} of {total}" : $"only {seen}";
-        var noun = (known ? total : seen) == 1 ? "repository" : "repositories";
+        var text = known
+            ? Lang.Plural(total!.Value, Strings.AccessSomeReposOfOne, Strings.AccessSomeReposOfOther, seen, owner)
+            : Lang.Plural(seen, Strings.AccessSomeReposOnlyOne, Strings.AccessSomeReposOnlyOther, owner);
         return new(
             AccessProblemKind.SomeRepositories,
-            $"RunnerTray can see {count} {noun} in {owner}. Choose more.",
+            text,
             IsGitHubPage(settingsUrl) ? settingsUrl : GitHubAppInfo.InstallUrl);
     }
 
@@ -100,11 +101,11 @@ public static class AccessCheck
             return tokens == TokenKind.SignedIn
                 ? new(
                     AccessProblemKind.MissingPermission,
-                    $"The sign-in app cannot read {owner} (\"{permission}\"). Ask the administrator of {host} to give the app this permission.",
+                    Lang.Format(Strings.AccessGhesAppCannotRead, owner, permission, host),
                     $"{server}settings/applications")
                 : new(
                     AccessProblemKind.MissingPermission,
-                    $"Your token cannot read {owner} on {host}. Give it the \"{permission}\" permission or the repo scope.",
+                    Lang.Format(Strings.AccessGhesTokenCannotRead, owner, host, permission),
                     $"{server}settings/tokens");
         }
 
@@ -112,15 +113,15 @@ public static class AccessCheck
         {
             TokenKind.Environment => new(
                 AccessProblemKind.MissingPermission,
-                $"The GITHUB_TOKEN cannot read {owner}. Give it the \"{permission}\" permission, or sign in with GitHub.",
+                Lang.Format(Strings.AccessEnvTokenCannotRead, owner, permission),
                 $"{GitHub}settings/personal-access-tokens"),
             TokenKind.SignedIn => new(
                 AccessProblemKind.MissingPermission,
-                $"RunnerTray does not have the \"{permission}\" permission on {owner}. An owner of {owner} must approve it.",
+                Lang.Format(Strings.AccessAppNeedsApproval, permission, owner),
                 GitHubAppInfo.InstallUrl),
             _ => new(
                 AccessProblemKind.MissingPermission,
-                $"Your token cannot read {owner}. Give it the \"{permission}\" permission, or sign in with GitHub.",
+                Lang.Format(Strings.AccessTokenCannotRead, owner, permission),
                 $"{GitHub}settings/personal-access-tokens"),
         };
     }
@@ -133,19 +134,19 @@ public static class AccessCheck
     {
         _ when !GitHubHosts.IsDotCom(host) => new(
             AccessProblemKind.MissingPermission,
-            $"Pull requests on {host} need the \"{permission}\" permission. Give it to your sign-in, or turn off My pull requests in Settings.",
+            Lang.Format(Strings.AccessPrGhes, host, permission),
             tokens == TokenKind.SignedIn ? $"{GitHubHosts.Web(host)}settings/applications" : $"{GitHubHosts.Web(host)}settings/tokens"),
         TokenKind.SignedIn => new(
             AccessProblemKind.MissingPermission,
-            $"Pull requests need the \"{permission}\" permission. The RunnerTray app does not have it on this account.",
+            Lang.Format(Strings.AccessPrApp, permission),
             GitHubAppInfo.InstallUrl),
         TokenKind.Environment => new(
             AccessProblemKind.MissingPermission,
-            $"Pull requests need the \"{permission}\" permission. Give it to the GITHUB_TOKEN, or turn off My pull requests in Settings.",
+            Lang.Format(Strings.AccessPrEnv, permission),
             $"{GitHub}settings/personal-access-tokens"),
         _ => new(
             AccessProblemKind.MissingPermission,
-            $"Pull requests need the \"{permission}\" permission. Give it to your token, or turn off My pull requests in Settings.",
+            Lang.Format(Strings.AccessPrToken, permission),
             $"{GitHub}settings/personal-access-tokens"),
     };
 

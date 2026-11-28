@@ -20,8 +20,8 @@ internal sealed class SignInForm : Form
         _start = start;
         _wait = wait;
 
-        Text = "Sign in with GitHub - RunnerTray";
-        AccessibleName = "Sign in with GitHub";
+        Text = Strings.SignInTitle;
+        AccessibleName = Strings.SignInName;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -29,7 +29,7 @@ internal sealed class SignInForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 10f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 10f * Theme.TextScale);
         Padding = new Padding(20);
         Icon = AppIcon.Value;
 
@@ -37,28 +37,27 @@ internal sealed class SignInForm : Form
         var intro = new Label
         {
             AutoSize = true, MaximumSize = new Size(Theme.Scaled(440), 0),
-            Text = "RunnerTray asks GitHub for read-only access to your Actions runs and runners. "
-                   + "It never sees your password.",
+            Text = Strings.SignInIntro,
         };
-        var step1 = new Label { AutoSize = true, Text = "1. Copy this code:", Margin = new Padding(0, 14, 0, 4) };
+        var step1 = new Label { AutoSize = true, Text = Strings.SignInStep1, Margin = new Padding(0, 14, 0, 4) };
         _code = new Label
         {
             AutoSize = true, Text = "…", Font = new Font("Consolas", 24f * Theme.TextScale, FontStyle.Bold),
             Margin = new Padding(0, 0, 0, 8), AccessibleRole = AccessibleRole.StaticText,
         };
-        var step2 = new Label { AutoSize = true, Text = "2. Paste it on the GitHub page and select Authorize.", Margin = new Padding(0, 4, 0, 10) };
-        _copyOpen = new Button { AutoSize = true, Text = "&Copy code and open GitHub", Enabled = false, Padding = new Padding(8, 4, 8, 4) };
+        var step2 = new Label { AutoSize = true, Text = Strings.SignInStep2, Margin = new Padding(0, 4, 0, 10) };
+        _copyOpen = new Button { AutoSize = true, Text = Strings.CopyCodeOpen, Enabled = false, Padding = new Padding(8, 4, 8, 4) };
         _copyOpen.Click += (_, _) => CopyAndOpen();
         _status = new Label
         {
             AutoSize = true, MaximumSize = new Size(Theme.Scaled(440), 0), Margin = new Padding(0, 14, 0, 8),
-            Text = "Getting a code from GitHub…", AccessibleRole = AccessibleRole.StatusBar,
+            Text = Strings.GettingCode, AccessibleRole = AccessibleRole.StatusBar,
         };
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, Margin = new Padding(0, 6, 0, 0) };
-        _retry = new Button { AutoSize = true, Text = "&Try again", Visible = false };
+        _retry = new Button { AutoSize = true, Text = Strings.TryAgain, Visible = false };
         _retry.Click += async (_, _) => await BeginAsync();
-        var cancel = new Button { AutoSize = true, Text = "Cancel", DialogResult = DialogResult.Cancel };
+        var cancel = new Button { AutoSize = true, Text = Strings.Cancel, DialogResult = DialogResult.Cancel };
         buttons.Controls.AddRange(new Control[] { _retry, cancel });
         CancelButton = cancel;
 
@@ -87,15 +86,15 @@ internal sealed class SignInForm : Form
         _retry.Visible = false;
         _copyOpen.Enabled = false;
         _code.Text = "…";
-        SetStatus("Getting a code from GitHub…");
+        SetStatus(Strings.GettingCode);
         try
         {
             _deviceCode = await _start(_cts.Token);
             _code.Text = _deviceCode.UserCode;
-            _code.AccessibleName = "Code: " + string.Join(" ", _deviceCode.UserCode.ToCharArray());
+            _code.AccessibleName = Lang.Format(Strings.CodeName, string.Join(" ", _deviceCode.UserCode.ToCharArray()));
             _copyOpen.Enabled = true;
             _copyOpen.Focus();
-            SetStatus($"Waiting for you to approve on GitHub. The code works for {(int)_deviceCode.ExpiresIn.TotalMinutes} minutes.");
+            SetStatus(Lang.Format(Strings.WaitingForApproval, (int)_deviceCode.ExpiresIn.TotalMinutes));
 
             Result = await _wait(_deviceCode, _cts.Token);
             DialogResult = DialogResult.OK;
@@ -124,11 +123,11 @@ internal sealed class SignInForm : Form
         try
         {
             Clipboard.SetText(_deviceCode.UserCode);
-            SetStatus("Code copied. Paste it on the GitHub page, then select Authorize.");
+            SetStatus(Strings.CodeCopied);
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
-            SetStatus("Could not copy the code. Type it on the GitHub page.");
+            SetStatus(Strings.CodeNotCopied);
         }
 
         Proc.OpenPage(_deviceCode.VerificationUri);

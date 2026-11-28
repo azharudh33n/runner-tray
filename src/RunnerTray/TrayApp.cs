@@ -20,15 +20,15 @@ internal sealed class TrayApp : ApplicationContext
     private readonly System.Windows.Forms.Timer _pollTimer = new();
     private readonly System.Windows.Forms.Timer _localTimer = new() { Interval = 5000 };
     private readonly System.Windows.Forms.Timer _updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
-    private readonly ToolStripMenuItem _notificationsItem = new("&Notifications");
-    private readonly ToolStripMenuItem _resumeItem = new("&Resume");
+    private readonly ToolStripMenuItem _notificationsItem = new(Strings.MenuNotifications);
+    private readonly ToolStripMenuItem _resumeItem = new(Strings.MenuResume);
     private readonly IDisposable _showSignal;
     private readonly FileSystemWatcher? _configWatcher;
     private readonly System.Windows.Forms.Timer _configDebounce = new() { Interval = 700 };
     private readonly ToolStripMenuItem _signInItem = new();
-    private readonly ToolStripMenuItem _openItem = new("Open in &GitHub");
+    private readonly ToolStripMenuItem _openItem = new(Strings.MenuOpenInGitHub);
     private readonly ToolStripMenuItem _updateItem = new() { Visible = false };
-    private readonly ToolStripMenuItem _startupItem = new("Start with &Windows") { CheckOnClick = true }; // CheckOnClick: screen readers hear "checked" or "not checked"
+    private readonly ToolStripMenuItem _startupItem = new(Strings.SettingsStartup) { CheckOnClick = true }; // CheckOnClick: screen readers hear "checked" or "not checked"
     private readonly HotkeyWindow _hotkey = new();
 
     private AppConfig _config;
@@ -87,7 +87,7 @@ internal sealed class TrayApp : ApplicationContext
         _icon = new NotifyIcon
         {
             Icon = Icons.Get(TrayState.Unknown),
-            Text = options.Demo ? "RunnerTray (demo)" : "RunnerTray: loading…",
+            Text = options.Demo ? Strings.TrayDemo : Strings.TrayLoading,
             Visible = true,
             ContextMenuStrip = BuildMenu(),
         };
@@ -147,12 +147,24 @@ internal sealed class TrayApp : ApplicationContext
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
             case "menu": Post(ShowMenuForTest); break;
             case "team-screen": Post(OpenTeamScreen); break;
-            case not null: Post(OpenPopup); break;
+            case not null: Post(() => { OpenPopup(); _ = CheckPanelLayoutAsync(); }); break;
             case null when options.TeamScreen: Post(OpenTeamScreen); break;
         }
     }
 
     // ---------- panel ----------
+
+    /// <summary>UI tests of longer languages: the panel's text after the demo data is shown (see <see cref="LayoutCheck"/>).</summary>
+    private async Task CheckPanelLayoutAsync()
+    {
+        if (LayoutCheck.ReportPath is null)
+        {
+            return;
+        }
+
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        LayoutCheck.Write("Panel", LayoutCheck.Problems("Panel", _popup));
+    }
 
     private void TogglePopup(bool fromKeyboard = false)
     {
@@ -298,7 +310,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
                 catch (Exception ex)
                 {
-                    Problems.Report("Refresh failed", ex);
+                    Problems.Report(Strings.ProblemRefreshFailed, ex);
                     watch.FailuresInRow++;
                 }
 
@@ -465,7 +477,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex)
         {
-            Problems.Report("Unexpected error", ex);
+            Problems.Report(Strings.ProblemUnexpected, ex);
         }
     }, null);
 
@@ -534,9 +546,9 @@ internal sealed class TrayApp : ApplicationContext
 
         Log.Info($"Muted from a notification: {pattern}.");
         var saved = TrySaveConfig();
-        Balloon("Workflow muted", saved
-            ? $"{pattern} does not notify any more. Change this in Settings, Notifications."
-            : $"{pattern} does not notify until RunnerTray closes. The settings could not be saved.", saved ? ToolTipIcon.Info : ToolTipIcon.Warning, null);
+        Balloon(Strings.WorkflowMutedTitle, saved
+            ? Lang.Format(Strings.WorkflowMutedSaved, pattern)
+            : Lang.Format(Strings.WorkflowMutedNotSaved, pattern), saved ? ToolTipIcon.Info : ToolTipIcon.Warning, null);
     }
 
     /// <summary>Saves the settings after a change outside the Settings window. False when it failed.</summary>
@@ -554,8 +566,8 @@ internal sealed class TrayApp : ApplicationContext
 
     private ToolStripMenuItem BuildNotificationsMenu()
     {
-        _notificationsItem.DropDownItems.Add("Pause for 1 &hour", null, (_, _) => PauseNotifications(DateTimeOffset.Now.AddHours(1)));
-        _notificationsItem.DropDownItems.Add("Pause until &tomorrow", null, (_, _) => PauseNotifications(NotificationPolicy.NextMorning(DateTimeOffset.Now, TimeZoneInfo.Local)));
+        _notificationsItem.DropDownItems.Add(Strings.MenuPauseHour, null, (_, _) => PauseNotifications(DateTimeOffset.Now.AddHours(1)));
+        _notificationsItem.DropDownItems.Add(Strings.MenuPauseTomorrow, null, (_, _) => PauseNotifications(NotificationPolicy.NextMorning(DateTimeOffset.Now, TimeZoneInfo.Local)));
         _resumeItem.Click += (_, _) => PauseNotifications(null);
         _notificationsItem.DropDownItems.Add(_resumeItem);
         SyncNotificationsItem();
@@ -568,7 +580,7 @@ internal sealed class TrayApp : ApplicationContext
         _config.NotificationsPausedUntil = until;
         if (!TrySaveConfig())
         {
-            Balloon("RunnerTray", "The pause could not be saved. It ends when RunnerTray closes.", ToolTipIcon.Warning, null);
+            Balloon("RunnerTray", Strings.PauseNotSaved, ToolTipIcon.Warning, null);
         }
 
         Log.Info(until is null ? "Notifications resumed." : $"Notifications paused until {until.Value.ToLocalTime():g}.");
@@ -578,7 +590,7 @@ internal sealed class TrayApp : ApplicationContext
     private void SyncNotificationsItem()
     {
         var paused = NotificationPolicy.PauseText(_config, DateTimeOffset.Now, TimeZoneInfo.Local);
-        _notificationsItem.Text = paused is null ? "&Notifications" : $"&Notifications ({paused})";
+        _notificationsItem.Text = paused is null ? Strings.MenuNotifications : Lang.Format(Strings.MenuNotificationsPaused, paused);
         _resumeItem.Enabled = paused is not null;
     }
 
@@ -643,7 +655,7 @@ internal sealed class TrayApp : ApplicationContext
         var tip = status.Tip;
         if (_local.Count > 0 && status.State is TrayState.Idle or TrayState.Busy or TrayState.Failing)
         {
-            tip += $" · this PC {busyHere}/{_local.Count} busy";
+            tip += " · " + Lang.Format(Strings.TipThisPcBusy, busyHere, _local.Count);
         }
 
         _icon.Icon = Icons.Get(status.State);
@@ -868,7 +880,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_services is null && !demo)
         {
-            MessageBox.Show("Sign-in is not available in demo mode.", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(Strings.SignInDemo, "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
 
@@ -876,8 +888,10 @@ internal sealed class TrayApp : ApplicationContext
         var account = accountId is null ? null : _services?.Find(accountId);
         if (ShowSignInDialog(null, demo, account))
         {
-            var name = account is not null && _watches.Count > 1 ? $" ({account.Account.DisplayName})" : "";
-            Balloon("RunnerTray", $"Signed in to {account?.Account.Host ?? GitHubHosts.DotCom}{name}.", ToolTipIcon.Info, null);
+            var host = account?.Account.Host ?? GitHubHosts.DotCom;
+            Balloon("RunnerTray", account is not null && _watches.Count > 1
+                ? Lang.Format(Strings.SignedInToNamed, host, account.Account.DisplayName)
+                : Lang.Format(Strings.SignedInTo, host), ToolTipIcon.Info, null);
         }
     }
 
@@ -934,9 +948,9 @@ internal sealed class TrayApp : ApplicationContext
         var where = account.Account.IsDotCom ? "GitHub" : account.Account.Host;
         var name = _watches.Count > 1 ? $" ({account.Account.DisplayName})" : "";
         var text = pasted
-            ? $"Remove the saved token for {where}{name} from RunnerTray?\n\nTo stop the token working, also delete it on {where} (Settings > Developer settings). Open that page now?"
-            : $"Sign out of {where}{name} in RunnerTray?\n\nTo remove RunnerTray's access completely, also revoke it on {where} (Settings > Applications). Open that page now?";
-        var answer = MessageBox.Show(text, "Sign out - RunnerTray", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+            ? Lang.Format(Strings.SignOutTokenConfirm, where, name)
+            : Lang.Format(Strings.SignOutConfirm, where, name);
+        var answer = MessageBox.Show(text, Strings.SignOutTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         if (answer == DialogResult.Cancel)
         {
             return;
@@ -978,17 +992,17 @@ internal sealed class TrayApp : ApplicationContext
         if (_watches.Count <= 1)
         {
             var signedIn = _services?.First?.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
-            _signInItem.Text = signedIn ? "Sign ou&t" : "&Sign in with GitHub…";
+            _signInItem.Text = signedIn ? Strings.MenuSignOut : Strings.MenuSignIn;
             _signInItem.Enabled = _services is not null;
             return;
         }
 
-        _signInItem.Text = "Acco&unts";
+        _signInItem.Text = Strings.MenuAccounts;
         foreach (var watch in _watches)
         {
             var account = watch.Services;
             var signedIn = account?.SignedIn.IsSignedIn == true;
-            var item = new ToolStripMenuItem($"{watch.Account.DisplayName}: {(signedIn ? "sign out" : "sign in…")}")
+            var item = new ToolStripMenuItem(Lang.Format(signedIn ? Strings.MenuAccountSignOut : Strings.MenuAccountSignIn, watch.Account.DisplayName))
             {
                 Enabled = account is not null,
                 ToolTipText = watch.Account.Describe(),
@@ -1008,24 +1022,24 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_services is null)
         {
-            return "Demo mode: no account.";
+            return Strings.AccountStateDemo;
         }
 
         var account = _services.Find(config.Id);
         if (account is null || !account.Account.Host.Equals(config.Host, StringComparison.OrdinalIgnoreCase))
         {
-            return "New account: after you save, sign in from the panel or the tray menu.";
+            return Strings.AccountStateNew;
         }
 
         var login = account.Source.Login;
-        var who = login is null ? "" : $" as {login}";
+        var known = login is not null;
         return account.Tokens.Kind switch
         {
-            TokenKind.SignedIn => $"Signed in{who} with {(config.IsDotCom ? "GitHub" : "your server's app")}.",
-            TokenKind.Pasted => $"Signed in{who} with a personal access token.",
-            TokenKind.Environment => $"Using the GITHUB_TOKEN environment variable{who}.",
-            TokenKind.GitHubCli => $"Using the GitHub CLI sign-in{who}. You can also sign in from the tray menu.",
-            _ => "Not signed in. Sign in from the panel or the tray menu.",
+            TokenKind.SignedIn => Lang.Format(known ? Strings.AccountStateSignedInAs : Strings.AccountStateSignedIn, login, config.IsDotCom ? "GitHub" : Strings.YourServersApp),
+            TokenKind.Pasted => Lang.Format(known ? Strings.AccountStatePastedAs : Strings.AccountStatePasted, login),
+            TokenKind.Environment => Lang.Format(known ? Strings.AccountStateEnvAs : Strings.AccountStateEnv, login),
+            TokenKind.GitHubCli => Lang.Format(known ? Strings.AccountStateCliAs : Strings.AccountStateCli, login),
+            _ => Strings.AccountStateNone,
         };
     }
 
@@ -1064,11 +1078,16 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"The settings could not be saved: {ex.Message}", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Lang.Format(Strings.SettingsNotSaved, ex.Message), "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
 
+        var languageChanged = updated.Language != _config.Language;
         ApplyConfig(updated);
+        if (languageChanged)
+        {
+            Balloon(Strings.LanguageAfterRestartTitle, Strings.LanguageAfterRestartText, ToolTipIcon.Info, null);
+        }
     }
 
     private void ApplyConfig(AppConfig config)
@@ -1132,11 +1151,13 @@ internal sealed class TrayApp : ApplicationContext
         if (!GlobalHotkey.TryParse(text, out var hotkey))
         {
             _hotkey.Unregister();
-            problem = $"RunnerTray does not understand the shortcut \"{text}\". Choose another one in Settings.";
+            problem = Lang.Format(Strings.HotkeyNotUnderstood, text);
+            Log.Warn($"RunnerTray does not understand the shortcut \"{text}\".");
         }
         else if (!_hotkey.Register(hotkey))
         {
-            problem = $"{hotkey} is already used by another app. Choose another shortcut in Settings.";
+            problem = Lang.Format(Strings.HotkeyInUse, hotkey);
+            Log.Warn($"{hotkey} is already used by another app.");
         }
         else
         {
@@ -1144,11 +1165,10 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        Log.Warn(problem);
         if (_hotkeyProblemShown != text)
         {
             _hotkeyProblemShown = text;
-            Balloon("Shortcut not available", problem, ToolTipIcon.Warning, null);
+            Balloon(Strings.HotkeyNotAvailable, problem, ToolTipIcon.Warning, null);
         }
     }
 
@@ -1326,7 +1346,7 @@ internal sealed class TrayApp : ApplicationContext
             if (_feedProblemShown != problem)
             {
                 _feedProblemShown = problem;
-                Balloon("CCTray feed not available", problem, ToolTipIcon.Warning, null);
+                Balloon(Strings.FeedNotAvailable, problem, ToolTipIcon.Warning, null);
             }
 
             return;
@@ -1360,7 +1380,7 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        Balloon("RunnerTray update", $"Version {_updater.PendingVersion} is ready. Choose it in the RunnerTray menu.", ToolTipIcon.Info, null);
+        Balloon(Strings.UpdateTitle, Lang.Format(Strings.UpdateReady, _updater.PendingVersion), ToolTipIcon.Info, null);
     }
 
     /// <summary>Shows the update menu item only while an update is waiting.</summary>
@@ -1368,8 +1388,8 @@ internal sealed class TrayApp : ApplicationContext
     {
         _updateItem.Visible = _updater.PendingVersion is not null;
         _updateItem.Text = _updater.ReadyToRestart
-            ? $"Restart to update to {_updater.PendingVersion}"
-            : $"Update to {_updater.PendingVersion}…";
+            ? Lang.Format(Strings.MenuRestartToUpdate, _updater.PendingVersion)
+            : Lang.Format(Strings.MenuUpdateTo, _updater.PendingVersion);
     }
 
     /// <summary>On the first start of a new version, one balloon that opens its release page. Never on a first install.</summary>
@@ -1383,7 +1403,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         await Task.Delay(TimeSpan.FromSeconds(5)); // the tray is often still starting after an update restart
-        Balloon("RunnerTray", $"Updated to {version}. See what's new.", ToolTipIcon.Info, Releases.PageUrl(version));
+        Balloon("RunnerTray", Lang.Format(Strings.UpdatedTo, version), ToolTipIcon.Info, Releases.PageUrl(version));
     }
 
     // ---------- first start ----------
@@ -1400,8 +1420,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             // The window could not be created (for example no desktop yet); say where RunnerTray is instead.
             Log.Error("Welcome window failed", ex);
-            var startup = CurrentStartup == StartupState.On ? " It starts when you sign in to Windows." : "";
-            Balloon("RunnerTray is running", $"Click the icon in the taskbar corner to see your runs.{startup} Right-click it for settings.", ToolTipIcon.Info, null);
+            Balloon(Strings.RunningTitle, CurrentStartup == StartupState.On ? Strings.RunningTextStartup : Strings.RunningText, ToolTipIcon.Info, null);
         }
     }
 
@@ -1440,7 +1459,7 @@ internal sealed class TrayApp : ApplicationContext
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                MessageBox.Show($"The settings could not be saved: {ex.Message}", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(Lang.Format(Strings.SettingsNotSaved, ex.Message), "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -1456,7 +1475,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (_config.Accounts.Count >= AppConfig.MaxAccounts)
         {
-            MessageBox.Show(owner, $"RunnerTray watches at most {AppConfig.MaxAccounts} accounts. Remove one in Settings first.",
+            MessageBox.Show(owner, Lang.Format(Strings.MaxAccounts, AppConfig.MaxAccounts),
                 "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
@@ -1490,7 +1509,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show($"The settings could not be saved: {ex.Message}", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(Lang.Format(Strings.SettingsNotSaved, ex.Message), "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
     }
@@ -1535,8 +1554,8 @@ internal sealed class TrayApp : ApplicationContext
     {
         // Check marks are drawn in the check margin: without it, Start with Windows looks the same on and off.
         var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true, ShowItemToolTips = true };
-        menu.Items.Add("&Open", null, (_, _) => OpenPopup());
-        menu.Items.Add("&Refresh now", null, (_, _) => RefreshNow());
+        menu.Items.Add(Strings.MenuOpen, null, (_, _) => OpenPopup());
+        menu.Items.Add(Strings.MenuRefresh, null, (_, _) => RefreshNow());
         menu.Items.Add(new ToolStripSeparator());
         _signInItem.Click += (_, _) =>
         {
@@ -1555,11 +1574,11 @@ internal sealed class TrayApp : ApplicationContext
         menu.Opening += (_, _) => SyncOpenItem();
         SyncOpenItem();
         menu.Items.Add(_openItem);
-        menu.Items.Add("S&ettings…", null, (_, _) => OpenSettings());
-        menu.Items.Add("&Diagnostics…", null, (_, _) => OpenDiagnostics());
-        menu.Items.Add(new ToolStripMenuItem("Te&am screen", null, (_, _) => OpenTeamScreen())
+        menu.Items.Add(Strings.MenuSettings, null, (_, _) => OpenSettings());
+        menu.Items.Add(Strings.MenuDiagnostics, null, (_, _) => OpenDiagnostics());
+        menu.Items.Add(new ToolStripMenuItem(Strings.MenuTeamScreen, null, (_, _) => OpenTeamScreen())
         {
-            ToolTipText = "A big view of the builds for a team monitor. F11 full screen, Esc leave full screen, Alt+F4 close.",
+            ToolTipText = Strings.MenuTeamScreenTip,
         });
         menu.Items.Add(BuildNotificationsMenu());
         menu.Opening += (_, _) => SyncNotificationsItem(); // a pause ends on its own
@@ -1579,18 +1598,18 @@ internal sealed class TrayApp : ApplicationContext
         _updateItem.Click += async (_, _) => await _updater.ApplyAndRestartAsync();
         menu.Items.Add(_updateItem);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Uninstall.Installed ? "&Uninstall RunnerTray…" : "Re&move RunnerTray…", null, (_, _) =>
+        menu.Items.Add(Uninstall.Installed ? Strings.MenuUninstall : Strings.MenuRemove, null, (_, _) =>
         {
             _popup.Hide();
             if (_options.Demo)
             {
-                MessageBox.Show("Uninstalling is not available in demo mode.", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(Strings.UninstallDemo, "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             Uninstall.Run();
         });
-        menu.Items.Add("E&xit", null, (_, _) => ExitThread());
+        menu.Items.Add(Strings.MenuExit, null, (_, _) => ExitThread());
         return menu;
     }
 
@@ -1642,7 +1661,7 @@ internal sealed class TrayApp : ApplicationContext
         }
         else if (!StartupEntry.CurrentUser.Set(enabled, Uninstall.LaunchPath))
         {
-            Balloon("RunnerTray", "Start with Windows could not be changed. Details were saved in the log.", ToolTipIcon.Warning, null);
+            Balloon("RunnerTray", Strings.StartupNotChanged, ToolTipIcon.Warning, null);
             SyncStartupItem();
             return;
         }
@@ -1659,9 +1678,9 @@ internal sealed class TrayApp : ApplicationContext
         _startupItem.Enabled = _config.Policy.StartWithWindows is null;
         _startupItem.ToolTipText = _config.Policy.StartWithWindows is not null ? PolicySettings.Note : state switch
         {
-            StartupState.On => "RunnerTray starts when you sign in to Windows. Select to turn it off.",
-            StartupState.DisabledInWindows => "Turned off in Task Manager's Startup tab. Select to turn it back on.",
-            _ => "RunnerTray does not start with Windows. Select to turn it on.",
+            StartupState.On => Strings.StartupTipOn,
+            StartupState.DisabledInWindows => Strings.StartupTipDisabled,
+            _ => Strings.StartupTipOff,
         };
     }
 
@@ -1707,6 +1726,7 @@ internal sealed class TrayApp : ApplicationContext
         var config = new AppConfig
         {
             Accounts = DemoSource.Accounts(),
+            Language = Lang.Setting,
             WorkflowRules = new List<WorkflowRule>
             {
                 new("atlas-mobile/Android release", WorkflowNotify.All),
@@ -1722,9 +1742,9 @@ internal sealed class TrayApp : ApplicationContext
     /// <summary>The menu text says the state in words too; the check mark alone is easy to miss.</summary>
     private static string StartupText(StartupState state) => state switch
     {
-        StartupState.On => "Start with &Windows: on",
-        StartupState.DisabledInWindows => "Start with &Windows: off in Task Manager",
-        _ => "Start with &Windows: off",
+        StartupState.On => Strings.StartupMenuOn,
+        StartupState.DisabledInWindows => Strings.StartupMenuDisabled,
+        _ => Strings.StartupMenuOff,
     };
 
     /// <summary>Confirms a change the user made, in words, as a notification.</summary>
@@ -1733,11 +1753,11 @@ internal sealed class TrayApp : ApplicationContext
         var state = CurrentStartup;
         if (state == StartupState.On)
         {
-            Balloon("Start with Windows is on", "RunnerTray starts when you sign in to Windows. Turn it off in the tray menu or in Settings.", ToolTipIcon.Info, null);
+            Balloon(Strings.StartupOnTitle, Strings.StartupOnText, ToolTipIcon.Info, null);
         }
         else
         {
-            Balloon("Start with Windows is off", "RunnerTray does not start when you sign in. Turn it on in the tray menu or in Settings.", ToolTipIcon.Info, null);
+            Balloon(Strings.StartupOffTitle, Strings.StartupOffText, ToolTipIcon.Info, null);
         }
     }
 

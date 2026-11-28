@@ -14,31 +14,31 @@ public sealed record TrayStatus(TrayState State, string Tip)
     {
         if (s is null)
         {
-            return new(TrayState.Unknown, "loading…");
+            return new(TrayState.Unknown, Strings.TipLoading);
         }
 
         if (s.Blocked)
         {
-            return new(TrayState.Unknown, "not used (set by your organization)") { Blocked = true };
+            return new(TrayState.Unknown, Strings.TipBlocked) { Blocked = true };
         }
 
         switch (s.Failure)
         {
             case FailureKind.SignInRequired:
-                return new(TrayState.Error, "sign in needed");
+                return new(TrayState.Error, Strings.TipSignInNeeded);
             case FailureKind.Offline:
-                return new(TrayState.Unknown, "offline");
+                return new(TrayState.Unknown, Strings.TipOffline);
             case FailureKind.RateLimited:
-                return new(TrayState.Error, "paused (rate limit)");
+                return new(TrayState.Error, Strings.TipRateLimit);
             case not FailureKind.None:
-                return new(TrayState.Error, "GitHub problem");
+                return new(TrayState.Error, Strings.TipGitHubProblem);
         }
 
         var failing = RunLogic.Failing(s.Runs).Count;
         var running = s.Runs.Count(r => r.State == RunState.Running) + localBusy;
-        return failing > 0 ? new(TrayState.Failing, $"{failing} failing")
-            : running > 0 ? new(TrayState.Busy, $"{running} running")
-            : new(TrayState.Idle, "all passing");
+        return failing > 0 ? new(TrayState.Failing, Lang.Format(Strings.TipFailing, failing))
+            : running > 0 ? new(TrayState.Busy, Lang.Format(Strings.TipRunning, running))
+            : new(TrayState.Idle, Strings.TipAllPassing);
     }
 
     /// <summary>
@@ -62,7 +62,7 @@ public sealed record TrayStatus(TrayState State, string Tip)
     {
         if (accounts.Count == 0)
         {
-            return new(TrayState.Unknown, "no account");
+            return new(TrayState.Unknown, Strings.TipNoAccount);
         }
 
         if (accounts.Count == 1)

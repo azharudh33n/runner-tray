@@ -36,6 +36,7 @@ public static class SettingsTransfer
         "hotkey", "refreshSeconds", "autoUpdate", "updateChannel", "notificationsPausedUntil",
         "playSound", // a personal choice, like the shortcut key
         "theme", "groupRunsBy", "compactRows", // how the panel looks on this PC
+        "language", // the language of this PC's user
         "pullRequestsCollapsed", // an open or closed panel section on this PC
         "shareCcTrayFeed", "feedPort", "teamScreenMonitor", // a listener and a display on this PC
     };
@@ -55,45 +56,45 @@ public static class SettingsTransfer
         AllowTrailingCommas = true,
     };
 
-    /// <summary>Lists with a limit (see <see cref="AppConfig.Normalize"/>): the noun for the warning and the most entries kept.</summary>
-    private static readonly (string Key, string Noun, int Max)[] Limits =
+    /// <summary>Lists with a limit (see <see cref="AppConfig.Normalize"/>): the warning ({0} entries, {1} kept) and the most entries kept.</summary>
+    private static readonly (string Key, Func<string> Warning, int Max)[] Limits =
     {
-        ("repos", "repositories", AppConfig.MaxRepos),
-        ("branchFilter", "branches", AppConfig.MaxListItems),
-        ("pinnedRepos", "pinned repositories", AppConfig.MaxListItems),
-        ("mutedWorkflows", "muted workflows", AppConfig.MaxMutedWorkflows),
-        ("mutedActors", "muted people", AppConfig.MaxListItems),
-        ("workflowRules", "rules per workflow", WorkflowRules.Max),
+        ("repos", () => Strings.LimitRepos, AppConfig.MaxRepos),
+        ("branchFilter", () => Strings.LimitBranches, AppConfig.MaxListItems),
+        ("pinnedRepos", () => Strings.LimitPinned, AppConfig.MaxListItems),
+        ("mutedWorkflows", () => Strings.LimitMutedWorkflows, AppConfig.MaxMutedWorkflows),
+        ("mutedActors", () => Strings.LimitMutedPeople, AppConfig.MaxListItems),
+        ("workflowRules", () => Strings.LimitRules, WorkflowRules.Max),
     };
 
-    /// <summary>Names people see in the change summary. Other settings get words from their name.</summary>
-    private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
+    /// <summary>Names people see in the change summary, in the user interface language. Other settings get words from their name.</summary>
+    private static readonly Dictionary<string, Func<string>> Names = new(StringComparer.Ordinal)
     {
-        ["accounts"] = "Accounts",
-        ["host"] = "Server",
-        ["name"] = "Name",
-        ["clientId"] = "Client ID",
-        ["owner"] = "Owner",
-        ["repos"] = "Repositories",
-        ["lookbackDays"] = "Look back (days)",
-        ["runCount"] = "Runs shown",
-        ["branchFilter"] = "Branches",
-        ["pinnedRepos"] = "Pinned repositories",
-        ["showPullRequests"] = "Show my pull requests",
-        ["notifyPullRequests"] = "Notify about my pull requests",
-        ["showSelfHostedRunners"] = "Self-hosted runners",
-        ["mutedWorkflows"] = "Mute workflows",
-        ["mutedActors"] = "Mute people",
-        ["muteBots"] = "Mute bots",
-        ["notifyEvents"] = "Run events",
-        ["workflowRules"] = "Rules per workflow",
-        ["notifyOnFailure"] = "Notify when a run fails",
-        ["notifyOnSuccess"] = "Notify when a run passes",
-        ["notifyOnStart"] = "Notify when a run starts",
-        ["notifyOnFixed"] = "Notify when a failing workflow is fixed",
-        ["notifyStillFailing"] = "Notify when a workflow fails again",
-        ["dockerJobLabel"] = "Docker label on this PC",
-        ["dockerWorkDir"] = "Runner work folder",
+        ["accounts"] = () => Strings.SettingAccounts,
+        ["host"] = () => Strings.SettingServer,
+        ["name"] = () => Strings.SettingName,
+        ["clientId"] = () => Strings.SettingClientId,
+        ["owner"] = () => Strings.SettingOwner,
+        ["repos"] = () => Strings.SettingRepositories,
+        ["lookbackDays"] = () => Strings.SettingLookBack,
+        ["runCount"] = () => Strings.SettingRunsShown,
+        ["branchFilter"] = () => Strings.SettingBranches,
+        ["pinnedRepos"] = () => Strings.SettingPinned,
+        ["showPullRequests"] = () => Strings.SettingShowPrs,
+        ["notifyPullRequests"] = () => Strings.SettingNotifyPrs,
+        ["showSelfHostedRunners"] = () => Strings.SettingSelfHosted,
+        ["mutedWorkflows"] = () => Strings.SettingMuteWorkflows,
+        ["mutedActors"] = () => Strings.SettingMutePeople,
+        ["muteBots"] = () => Strings.SettingMuteBots,
+        ["notifyEvents"] = () => Strings.SettingRunEvents,
+        ["workflowRules"] = () => Strings.SettingRules,
+        ["notifyOnFailure"] = () => Strings.SettingNotifyFailure,
+        ["notifyOnSuccess"] = () => Strings.SettingNotifySuccess,
+        ["notifyOnStart"] = () => Strings.SettingNotifyStart,
+        ["notifyOnFixed"] = () => Strings.SettingNotifyFixed,
+        ["notifyStillFailing"] = () => Strings.SettingNotifyStillFailing,
+        ["dockerJobLabel"] = () => Strings.SettingDockerLabel,
+        ["dockerWorkDir"] = () => Strings.SettingDockerWorkDir,
     };
 
     /// <summary>The shared settings as an indented JSON file.</summary>
@@ -137,13 +138,13 @@ public static class SettingsTransfer
         catch (ArgumentException)
         {
             // JsonObject refuses a name that is written twice.
-            return SettingsImport.Failed("The file has the same setting twice. It is not a RunnerTray settings file, or it was changed by hand. Nothing was changed.");
+            return SettingsImport.Failed(Strings.ImportSameSettingTwice);
         }
         catch (Exception ex)
         {
             // A file from someone else must never stop Settings; say that it cannot be used.
             Log.Warn($"Settings import failed: {ex.GetType().Name}: {ex.Message}");
-            return SettingsImport.Failed("The file has a value RunnerTray cannot use. Nothing was changed.");
+            return SettingsImport.Failed(Strings.ImportBadValue);
         }
     }
 
@@ -156,15 +157,14 @@ public static class SettingsTransfer
         }
         catch (JsonException ex)
         {
-            var where = ex.LineNumber is { } line ? $" on line {line + 1}" : "";
-            return SettingsImport.Failed($"The file has an error{where}. It is not a RunnerTray settings file, or it was changed by hand.");
+            return SettingsImport.Failed(ex.LineNumber is { } line ? Lang.Format(Strings.ImportErrorOnLine, line + 1) : Strings.ImportError);
         }
 
         if (root is not JsonObject file
             || file["format"] is not JsonValue format || !format.TryGetValue<string>(out var name) || name != Format
             || file["settings"] is not JsonObject settings)
         {
-            return SettingsImport.Failed("This file is not a RunnerTray settings file. Choose a file made with Export settings.");
+            return SettingsImport.Failed(Strings.ImportNotSettingsFile);
         }
 
         current = Normalized(current);
@@ -199,8 +199,8 @@ public static class SettingsTransfer
         }
         catch (JsonException ex)
         {
-            var setting = ex.Path is { Length: > 2 } path ? path[(path.LastIndexOf('.') + 1)..] : "a setting";
-            return SettingsImport.Failed($"The file has a value RunnerTray cannot read ({setting}). Nothing was changed.");
+            var setting = ex.Path is { Length: > 2 } path ? path[(path.LastIndexOf('.') + 1)..] : Strings.ASetting;
+            return SettingsImport.Failed(Lang.Format(Strings.ImportCannotRead, setting));
         }
 
         result.Normalize();
@@ -215,7 +215,7 @@ public static class SettingsTransfer
             }
             else if (IsShared(key, includeDocker: true) && !AppConfig.LegacyWatchNames.Contains(key) && !JsonNode.DeepEquals(old, value))
             {
-                changes.Add($"{Label(key)}: {Show(key, old)} → {Show(key, value)}");
+                changes.Add(Lang.Format(Strings.ChangeLine, Label(key), Show(key, old), Show(key, value)));
             }
         }
 
@@ -227,7 +227,7 @@ public static class SettingsTransfer
 
         if (settings["accounts"] is JsonArray { Count: > AppConfig.MaxAccounts } many)
         {
-            warnings.Insert(0, $"{many.Count} accounts; only the first {AppConfig.MaxAccounts} are kept.");
+            warnings.Insert(0, Lang.Format(Strings.LimitAccounts, many.Count, AppConfig.MaxAccounts));
         }
 
         return new SettingsImport(result, changes, null) { Warnings = warnings.Distinct().ToList() };
@@ -283,7 +283,7 @@ public static class SettingsTransfer
             && before.Zip(after).All(p => p.First.Host.Equals(p.Second.Host, StringComparison.OrdinalIgnoreCase));
         if (!sameShape)
         {
-            yield return $"Accounts: {string.Join(", ", before.Select(a => a.Describe()))} → {string.Join(", ", after.Select(a => a.Describe()))}";
+            yield return Lang.Format(Strings.ChangeLine, Strings.SettingAccounts, string.Join(", ", before.Select(a => a.Describe())), string.Join(", ", after.Select(a => a.Describe())));
             yield break;
         }
 
@@ -296,7 +296,7 @@ public static class SettingsTransfer
             {
                 if (key != "id" && !JsonNode.DeepEquals(old[key], value))
                 {
-                    yield return $"{prefix}{Label(key)}: {Show(key, old[key])} → {Show(key, value)}";
+                    yield return prefix + Lang.Format(Strings.ChangeLine, Label(key), Show(key, old[key]), Show(key, value));
                 }
             }
         }
@@ -306,7 +306,7 @@ public static class SettingsTransfer
     private static List<string> LimitWarnings(JsonObject? settings)
     {
         var warnings = new List<string>();
-        foreach (var (key, noun, max) in Limits)
+        foreach (var (key, warning, max) in Limits)
         {
             if (settings?[key] is JsonArray list)
             {
@@ -322,7 +322,7 @@ public static class SettingsTransfer
                     .Count();
                 if (count > max)
                 {
-                    warnings.Add($"{count} {noun}; only the first {max} are kept.");
+                    warnings.Add(Lang.Format(warning(), count, max));
                 }
             }
         }
@@ -339,7 +339,7 @@ public static class SettingsTransfer
     {
         if (Names.TryGetValue(key, out var known))
         {
-            return known;
+            return known();
         }
 
         // "muteBots" gives "Mute bots".
@@ -352,16 +352,16 @@ public static class SettingsTransfer
         switch (value)
         {
             case null:
-                return "none";
+                return Strings.ValueNone;
             case JsonArray list:
                 var items = list.Select(Item).Where(i => i.Length > 0).ToList();
-                return items.Count == 0 ? "none"
+                return items.Count == 0 ? Strings.ValueNone
                     : items.Count <= 4 ? string.Join(", ", items)
-                    : $"{string.Join(", ", items.Take(3))} and {items.Count - 3} more";
+                    : Lang.Format(Strings.ListAndMore, string.Join(", ", items.Take(3)), items.Count - 3);
             case JsonValue v when v.TryGetValue<bool>(out var flag):
-                return flag ? "on" : "off";
+                return flag ? Strings.ValueOn : Strings.ValueOff;
             case JsonValue v when v.TryGetValue<string>(out var text):
-                return text.Length > 0 ? text : key == "owner" ? "your account" : "none";
+                return text.Length > 0 ? text : key == "owner" ? Strings.YourAccount : Strings.ValueNone;
             default:
                 return value.ToJsonString();
         }

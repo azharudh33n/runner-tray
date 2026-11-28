@@ -82,9 +82,8 @@ public static class RunView
     /// <summary>The sentence screen readers hear after the search text changes, for example "3 runs match".</summary>
     public static string MatchWords(int count) => count switch
     {
-        0 => "No runs match",
-        1 => "1 run matches",
-        _ => $"{count} runs match",
+        0 => Strings.NoRunsMatch,
+        _ => Lang.Plural(count, Strings.RunsMatchOne, Strings.RunsMatchOther),
     };
 
     /// <summary>
@@ -99,12 +98,12 @@ public static class RunView
         {
             case RunGroupings.Repository:
                 return runs.GroupBy(r => r.Repo, StringComparer.OrdinalIgnoreCase)
-                    .Select(g => new RunGroup(g.First().Repo, $"Repository {g.First().Repo}, {Count(g.Count())}", g.ToList()))
+                    .Select(g => new RunGroup(g.First().Repo, Lang.Format(Strings.GroupRepositoryTitle, g.First().Repo, Count(g.Count())), g.ToList()))
                     .ToList();
             case RunGroupings.Status:
                 return runs.GroupBy(r => StatusOrder(r.State))
                     .OrderBy(g => g.Key)
-                    .Select(g => new RunGroup(StatusTitle(g.First().State), $"{StatusTitle(g.First().State)}, {Count(g.Count())}", g.ToList()))
+                    .Select(g => new RunGroup(StatusTitle(g.First().State), Lang.Format(Strings.GroupStatusTitle, StatusTitle(g.First().State), Count(g.Count())), g.ToList()))
                     .ToList();
             default:
                 return new List<RunGroup> { new("", "", runs.ToList()) };
@@ -112,7 +111,7 @@ public static class RunView
     }
 
     /// <summary>All panel keys in words, for the tooltip and screen readers.</summary>
-    public const string KeyHelp = "Ctrl+F search, F5 refresh, Esc close";
+    public static string KeyHelp => Strings.KeyHelp;
 
     /// <summary>
     /// The status line under the panel title. <see cref="StatusLine.Text"/> fits on one line of the 480-pixel panel
@@ -123,12 +122,12 @@ public static class RunView
     /// <param name="runs">How many recent runs there are.</param>
     public static StatusLine Status(DateTimeOffset at, DateTimeOffset? staleDataAt, int runs)
     {
-        var when = staleDataAt is { } data ? $"Showing data from {data:HH:mm}" : $"Updated {at:HH:mm:ss}";
-        var count = runs == 1 ? "1 recent run" : $"{runs} recent runs";
-        return new StatusLine($"{when}  ·  {count}  ·  Ctrl+F search", $"{when}, {count}. Keys: {KeyHelp}.");
+        var when = staleDataAt is { } data ? Lang.Format(Strings.StatusShowingDataFrom, data) : Lang.Format(Strings.StatusUpdatedAt, at);
+        var count = Lang.Plural(runs, Strings.RecentRunsOne, Strings.RecentRunsOther);
+        return new StatusLine(Lang.Format(Strings.StatusLineText, when, count), Lang.Format(Strings.StatusLineSpoken, when, count, KeyHelp));
     }
 
-    private static string Count(int n) => n == 1 ? "1 run" : $"{n} runs";
+    private static string Count(int n) => Lang.Plural(n, Strings.RunsOne, Strings.RunsOther);
 
     private static int StatusOrder(RunState s) => s switch
     {
@@ -142,11 +141,11 @@ public static class RunView
 
     private static string StatusTitle(RunState s) => s switch
     {
-        RunState.Failure => "Failed",
-        RunState.Running => "Running",
-        RunState.Queued => "Queued",
-        RunState.Success => "Passed",
-        RunState.Cancelled => "Cancelled",
-        _ => "Finished",
+        RunState.Failure => Strings.StateFailed,
+        RunState.Running => Strings.StateRunning,
+        RunState.Queued => Strings.StateQueued,
+        RunState.Success => Strings.StatePassed,
+        RunState.Cancelled => Strings.StateCancelled,
+        _ => Strings.StateFinished,
     };
 }

@@ -9,10 +9,10 @@ internal sealed class DiagnosticsForm : Form
     public DiagnosticsForm(Func<string> report)
     {
         _report = report;
-        Text = "Diagnostics - RunnerTray";
+        Text = Strings.DiagnosticsTitle;
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 9.5f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 9.5f * Theme.TextScale);
         ClientSize = new Size(Theme.Scaled(820), Theme.Scaled(480));
         MinimumSize = new Size(400, 300);
         Icon = AppIcon.Value;
@@ -20,22 +20,22 @@ internal sealed class DiagnosticsForm : Form
         _text = new TextBox
         {
             Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Both, WordWrap = false, Dock = DockStyle.Fill,
-            Font = new Font("Consolas", 9.5f * Theme.TextScale), AccessibleName = "Diagnostics report",
+            Font = new Font("Consolas", 9.5f * Theme.TextScale), AccessibleName = Strings.DiagnosticsReportName,
         };
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(8) };
-        var close = new Button { Text = "Close", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var copy = new Button { Text = "&Copy", AutoSize = true };
+        var close = new Button { Text = Strings.Close, AutoSize = true, DialogResult = DialogResult.Cancel };
+        var copy = new Button { Text = Strings.CopyButton, AutoSize = true };
         copy.Click += (_, _) => Clipboard.SetText(_text.Text);
-        var refresh = new Button { Text = "&Refresh", AutoSize = true };
+        var refresh = new Button { Text = Strings.RefreshButton, AutoSize = true };
         refresh.Click += (_, _) => _text.Text = _report();
-        var logs = new Button { Text = "Open &log folder", AutoSize = true };
+        var logs = new Button { Text = Strings.OpenLogFolder, AutoSize = true };
         logs.Click += (_, _) =>
         {
             Directory.CreateDirectory(Log.Dir);
             Proc.OpenLocal(Log.Dir);
         };
-        var issue = new Button { Text = "Report an &issue", AutoSize = true };
+        var issue = new Button { Text = Strings.ReportIssue, AutoSize = true };
         issue.Click += (_, _) => Proc.OpenPage(IssueUrl());
         buttons.Controls.AddRange(new Control[] { close, copy, refresh, logs, issue });
         CancelButton = close;

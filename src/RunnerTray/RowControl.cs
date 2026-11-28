@@ -35,7 +35,7 @@ internal sealed class RowControl : Control
     public string? KeyHelp { get; init; }
 
     /// <summary>What an expandable row shows and hides, for screen readers: "jobs" (default) or, for example, "pull requests".</summary>
-    public string ToggleWords { get; init; } = "jobs";
+    public string ToggleWords { get; init; } = Strings.ToggleJobs;
 
     public bool Compact { get; init; }
 
@@ -60,7 +60,7 @@ internal sealed class RowControl : Control
 
     private bool Interactive => Url is not null || Expandable;
 
-    private string? ActionWords => Expandable ? (Expanded ? $"Hide {ToggleWords}" : $"Show {ToggleWords}") : Url is null ? null : "Open on GitHub";
+    private string? ActionWords => Expandable ? Lang.Format(Expanded ? Strings.HideToggle : Strings.ShowToggle, ToggleWords) : Url is null ? null : Strings.OpenOnGitHub;
 
     private AccessibleRole RowRole => Expandable ? AccessibleRole.PushButton : Url is null ? AccessibleRole.StaticText : AccessibleRole.Link;
 
@@ -139,7 +139,7 @@ internal sealed class RowControl : Control
 
     /// <summary>Keyboard help for screen readers. Null: none.</summary>
     public string? HelpText => KeyHelp ?? (Expandable && Url is not null
-        ? "Press Enter to show or hide the jobs. Press Ctrl+Enter to open the run on GitHub."
+        ? Strings.RowKeyHelp
         : null);
 
     public void Activate()
@@ -285,7 +285,7 @@ internal sealed class RunDetails : FlowLayoutPanel
         Margin = new Padding(0, 0, 0, 6);
         Padding = new Padding(Theme.Scaled(36), 0, Theme.Scaled(8), Theme.Scaled(4));
         AccessibleRole = AccessibleRole.Grouping;
-        AccessibleName = $"Jobs of {run.Repo} {run.Workflow}";
+        AccessibleName = Lang.Format(Strings.JobsOf, run.Repo, run.Workflow);
     }
 
     public long RunId => _run.Id;
@@ -301,7 +301,7 @@ internal sealed class RunDetails : FlowLayoutPanel
         }
     }
 
-    public void ShowLoading() => Replace(new Control[] { Line("Loading jobs…", Theme.Muted) });
+    public void ShowLoading() => Replace(new Control[] { Line(Strings.LoadingJobsEllipsis, Theme.Muted) });
 
     /// <summary>Shows the jobs or the error. Returns a short text for screen readers to announce.</summary>
     public string ShowJobs(JobsResult result)
@@ -313,7 +313,7 @@ internal sealed class RunDetails : FlowLayoutPanel
         }
         else if (result.Jobs.Count == 0)
         {
-            controls.Add(Line("No jobs yet.", Theme.Muted));
+            controls.Add(Line(Strings.NoJobsYet, Theme.Muted));
         }
         else
         {
@@ -322,14 +322,14 @@ internal sealed class RunDetails : FlowLayoutPanel
             {
                 controls.Add(Line($"{JobLogic.Words(job)}   ·   {job.Name}", Theme.Fg));
                 if (job.State != RunState.Failure) continue;
-                if (job.FailedStep.Length > 0) controls.Add(Line($"Failed step: {job.FailedStep}", Theme.Muted, indent: true));
-                if (job.Url.Length > 0) controls.Add(Link($"Open logs for {job.Name}", job.Url, indent: true));
+                if (job.FailedStep.Length > 0) controls.Add(Line(Lang.Format(Strings.FailedStep, job.FailedStep), Theme.Muted, indent: true));
+                if (job.Url.Length > 0) controls.Add(Link(Lang.Format(Strings.OpenLogsFor, job.Name), job.Url, indent: true));
             }
 
-            if (more > 0) controls.Add(Line($"{more} more jobs on GitHub", Theme.Muted));
+            if (more > 0) controls.Add(Line(Lang.Format(Strings.MoreJobsOnGitHub, more), Theme.Muted));
         }
 
-        controls.Add(Link("Open run on GitHub", _run.Url));
+        controls.Add(Link(Strings.OpenRunOnGitHub, _run.Url));
         Replace(controls);
         return result.Error ?? JobLogic.Summary(result.Jobs, result.Total);
     }

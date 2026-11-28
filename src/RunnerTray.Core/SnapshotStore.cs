@@ -51,7 +51,7 @@ public static class SnapshotStore
             var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path));
             return saved is null
                 ? null
-                : new Snapshot(saved.Owner, saved.OwnerIsOrg, saved.Runs, saved.Runners, "Showing data from your last session.", DateTimeOffset.Now)
+                : new Snapshot(saved.Owner, saved.OwnerIsOrg, saved.Runs, saved.Runners, Strings.LastSessionData, DateTimeOffset.Now)
                 {
                     DataAt = saved.DataAt,
                     Failure = FailureKind.Offline,
