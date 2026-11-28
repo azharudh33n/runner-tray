@@ -87,7 +87,35 @@ the preset into the user's settings file, `%APPDATA%\RunnerTray\config.json`.
   ranges (for example, at most 100 repositories).
 - If the preset has an error or is larger than 1 MB, RunnerTray does not use it, starts with the default
   settings, and writes the problem to its log.
-- Users need read access to the file. Only administrators need write access.
+- Accounts in the preset never use a sign-in that is already on the PC: RunnerTray removes their `id`,
+  and each user signs in.
+- **Protect the file.** Every user of a PC can create folders and files in `%ProgramData%`, so a user
+  could put a preset there for other users. RunnerTray uses the preset only when the
+  `RunnerTray` folder and `preset.json` are both owned by Administrators, SYSTEM or TrustedInstaller,
+  and no one else can write to them, delete them, change their permissions or take ownership.
+  Otherwise RunnerTray ignores the preset, writes the reason to its log, and **Diagnostics** shows
+  "preset.json ignored: not protected".
+
+Create the folder with locked-down permissions. Run these commands as administrator, then copy
+`preset.json` into the folder:
+
+```powershell
+$dir = "$env:ProgramData\RunnerTray"
+New-Item -ItemType Directory -Force $dir | Out-Null
+takeown /F $dir /A /R /D Y                # owner: Administrators, also of files a user put there
+icacls $dir /reset /T                     # removes permissions a user added
+icacls $dir /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-545:(OI)(CI)RX"
+Copy-Item .\preset.json $dir -Force
+takeown /F "$dir\preset.json" /A
+icacls "$dir\preset.json" /reset
+```
+
+The SIDs are language-independent: `S-1-5-32-544` is Administrators, `S-1-5-18` is SYSTEM and
+`S-1-5-32-545` is Users. `/inheritance:r` removes the permissions inherited from `%ProgramData%`, where
+Users can create files. `takeown /A` makes Administrators the owner, and `icacls /reset` gives the file the
+folder's permissions. To check, run
+`icacls $dir` and `icacls "$dir\preset.json"`: only Administrators and SYSTEM have `F`, and Users have
+`RX` (or `R`). If the folder already existed, check its owner with `(Get-Acl $dir).Owner`.
 
 Example:
 

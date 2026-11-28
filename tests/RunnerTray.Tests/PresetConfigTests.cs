@@ -20,7 +20,7 @@ public sealed class PresetConfigTests : IDisposable
     {
         File.WriteAllText(Preset, """{ "owner": "acme", "repos": ["web", "api"], "autoUpdate": false, "workflowRules": [ { "pattern": "*/Deploy", "notify": "all" } ] }""");
 
-        Assert.True(PresetConfig.CopyOnFirstStart(Preset, Config));
+        Assert.True(PresetConfig.CopyOnFirstStart(Preset, Config, FakePathSecurity.Protected));
 
         var config = AppConfig.Load(Config);
         Assert.Equal("acme", config.Owner);
@@ -37,14 +37,14 @@ public sealed class PresetConfigTests : IDisposable
         File.WriteAllText(Config, """{ "owner": "me" }""");
         File.WriteAllText(Preset, """{ "owner": "acme" }""");
 
-        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config));
+        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config, FakePathSecurity.Protected));
         Assert.Equal("me", AppConfig.Load(Config).Owner);
     }
 
     [Fact]
     public void No_preset_changes_nothing()
     {
-        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config));
+        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config, FakePathSecurity.Protected));
         Assert.False(File.Exists(Config));
     }
 
@@ -52,11 +52,11 @@ public sealed class PresetConfigTests : IDisposable
     public void A_broken_preset_is_not_used()
     {
         File.WriteAllText(Preset, """{ "owner": "acme", """);
-        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config));
+        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config, FakePathSecurity.Protected));
         Assert.False(File.Exists(Config));
 
         File.WriteAllText(Preset, """{ "runCount": "many" }""");
-        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config));
+        Assert.False(PresetConfig.CopyOnFirstStart(Preset, Config, FakePathSecurity.Protected));
         Assert.False(File.Exists(Config));
     }
 
@@ -66,7 +66,7 @@ public sealed class PresetConfigTests : IDisposable
         var team = new AppConfig { Owner = "acme", MutedWorkflows = new() { "web/Nightly" } };
         File.WriteAllText(Preset, SettingsTransfer.Export(team, includeDocker: false, DateTimeOffset.Now));
 
-        Assert.True(PresetConfig.CopyOnFirstStart(Preset, Config));
+        Assert.True(PresetConfig.CopyOnFirstStart(Preset, Config, FakePathSecurity.Protected));
         var config = AppConfig.Load(Config);
         Assert.Equal("acme", config.Owner);
         Assert.Equal(new[] { "web/Nightly" }, config.MutedWorkflows);
