@@ -439,6 +439,7 @@ internal sealed class SettingsForm : Form
 
         var shown = import.Changes.Take(12).Select(c => "• " + c).ToList();
         if (import.Changes.Count > shown.Count) shown.Add($"• and {import.Changes.Count - shown.Count} more");
+        shown.InsertRange(0, import.Warnings.Select(w => "• " + w)); // a too-long list is said first: it would cost many requests
         var answer = MessageBox.Show(this, $"Import these settings? They apply at once.\n\n{string.Join("\n", shown)}",
             title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
         if (answer == DialogResult.Yes)
