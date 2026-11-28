@@ -70,6 +70,7 @@ public sealed partial class LocalDockerReader
         {
             // Reading local containers is optional and must never break the app.
             Log.Error("Could not read local runner containers", ex);
+            Available = false; // the empty list means "unknown", not "no containers"
             _nextTry = _now() + RetryAfterFailure;
             return Array.Empty<LocalJob>();
         }

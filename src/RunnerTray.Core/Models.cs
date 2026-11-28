@@ -19,10 +19,17 @@ public sealed record RunInfo(
 
     /// <summary>When the latest attempt of the run started. Null if unknown; then <see cref="Created"/> is used.</summary>
     public DateTimeOffset? Started { get; init; }
+
+    /// <summary>GitHub's status word, for example "queued", or "waiting" for an approval. Empty if unknown.</summary>
+    public string Status { get; init; } = "";
 }
 
 /// <summary>One job of a workflow run. <paramref name="FailedStep"/> is the name of the first failed step, or empty.</summary>
-public sealed record JobInfo(long Id, string Name, RunState State, bool Skipped, string FailedStep, string Url);
+public sealed record JobInfo(long Id, string Name, RunState State, bool Skipped, string FailedStep, string Url)
+{
+    /// <summary>The runner labels the job asks for, for example "self-hosted" and "gpu". Empty if unknown.</summary>
+    public IReadOnlyList<string> Labels { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>The jobs of one run, or why they could not be read.</summary>
 public sealed record JobsResult(IReadOnlyList<JobInfo> Jobs, string? Error)

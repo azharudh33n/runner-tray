@@ -231,6 +231,9 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Runner name contains | all | Only show runners whose name contains this text. |
 | Docker label on this PC | off | Label of runner containers on this PC, for example `ci-job=build-box`. Turns on **This machine**. |
 | Runner work folder | `/actions-runner/_work` | Work folder inside those containers. |
+| Alert when a runner is offline for more than | on, 5 minutes | A self-hosted runner that was online is offline for longer than this. See [Runner health](#runner-health). |
+| Alert when a job waits for a runner more than | on, 10 minutes | A queued run waits for a runner for longer than this. |
+| Alert when a runner container on this PC stops | on | A runner container stops while it runs a job. Needs the Docker label. |
 | Notifications | failed, fixed, still failing | Notify when a run fails, is fixed (passes after a failure of the same workflow and branch), fails again, passes, or starts. |
 | Mute workflows | none | No notifications for these. Comma-separated: `repo`, `owner/repo` or `repo/Workflow name`. Case does not matter. |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
@@ -252,6 +255,22 @@ The file never contains your sign-in or tokens. Personal settings stay on each P
 refresh interval, updates and a notification pause. The Docker label and work folder are in the
 file only if you select **Include Docker settings when exporting**. Settings that a version of
 RunnerTray does not know are ignored, so the file also works across versions.
+
+### Runner health
+
+RunnerTray tells you when runners have a problem, before anyone opens GitHub. The panel shows a
+summary of the self-hosted runners per label, for example "linux-x64: 3 busy, 1 idle, 1 offline",
+and how many runs wait too long for a runner. A notification comes when:
+
+- a self-hosted runner that was online is offline for more than 5 minutes, and again once when it
+  is back online;
+- a run waits for a runner for more than 10 minutes. RunnerTray then reads the run's jobs once
+  (one request) to name the labels it waits for. Runs that wait for an approval are not counted;
+- a runner container on this PC stops while it runs a job. If your containers stop after each job
+  (ephemeral runners), turn this alert off.
+
+Each problem gives one notification, never at start-up. The pause and quiet rules of other
+notifications apply. Change the limits on the **Runners** tab of **Settings**.
 
 ### Runner containers on this PC
 

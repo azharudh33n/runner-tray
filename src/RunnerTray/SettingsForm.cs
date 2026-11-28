@@ -24,6 +24,11 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _runnerFilter = new();
     private readonly TextBox _dockerLabel = new();
     private readonly TextBox _dockerDir = new();
+    private readonly CheckBox _alertOffline = new() { Text = "Alert when a runner is &offline for more than", AutoSize = true };
+    private readonly NumericUpDown _offlineMinutes = new() { Minimum = 1, Maximum = AppConfig.MaxAlertMinutes };
+    private readonly CheckBox _alertWaiting = new() { Text = "Alert when a job &waits for a runner more than", AutoSize = true };
+    private readonly NumericUpDown _waitingMinutes = new() { Minimum = 1, Maximum = AppConfig.MaxAlertMinutes };
+    private readonly CheckBox _alertContainer = new() { Text = "Alert when a runner container on this PC &stops", AutoSize = true };
     private readonly CheckBox _notifyFail = new() { Text = "Notif&y when a run fails", AutoSize = true };
     private readonly CheckBox _notifyPass = new() { Text = "Notify when a run &passes", AutoSize = true };
     private readonly CheckBox _notifyStart = new() { Text = "Notify when a run s&tarts", AutoSize = true };
@@ -129,10 +134,39 @@ internal sealed class SettingsForm : Form
         Row(runners, "Runner name &contains:", _runnerFilter, "Show only runners whose name has this text. Empty: all.");
         Row(runners, "&Docker label on this PC:", _dockerLabel, "For example ci-job=build-box. Empty: off.");
         Row(runners, "Runner work &folder:", _dockerDir, "Work folder inside those containers. Used with the Docker label.");
+
+        // Runner health alerts: a check box and its limit in minutes on one line.
+        Heading(runners, "Runner health alerts");
+        void AlertRow(CheckBox box, NumericUpDown? minutes, string minutesName)
+        {
+            var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 2, 0, 2) };
+            box.Margin = new Padding(0, 4, 4, 4);
+            line.Controls.Add(box);
+            if (minutes is not null)
+            {
+                minutes.AccessibleName = minutesName;
+                minutes.Width = Theme.Scaled(64);
+                minutes.Margin = new Padding(0, 1, 4, 1);
+                line.Controls.Add(minutes);
+                line.Controls.Add(new Label { Text = "minutes", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 5, 0, 4) });
+                box.CheckedChanged += (_, _) => minutes.Enabled = box.Checked && box.Enabled;
+            }
+
+            runners.Controls.Add(line);
+            runners.SetColumnSpan(line, 2);
+        }
+
+        AlertRow(_alertOffline, _offlineMinutes, "Minutes offline before an alert");
+        AlertRow(_alertWaiting, _waitingMinutes, "Minutes waiting before an alert");
+        AlertRow(_alertContainer, null, "");
+        _alertContainer.AccessibleDescription = "Needs the Docker label. Turn it off if your runner containers stop after each job.";
         void SyncRunnerFields()
         {
             _runnerFilter.Enabled = _runners.Checked;
             _dockerDir.Enabled = _dockerLabel.Text.Trim().Length > 0;
+            _alertOffline.Enabled = _runners.Checked;
+            _offlineMinutes.Enabled = _runners.Checked && _alertOffline.Checked;
+            _alertContainer.Enabled = _dockerDir.Enabled;
         }
 
         _runners.CheckedChanged += (_, _) => SyncRunnerFields();
@@ -219,6 +253,13 @@ internal sealed class SettingsForm : Form
         _runnerFilter.Text = _config.RunnerNameFilter;
         _dockerLabel.Text = _config.DockerJobLabel;
         _dockerDir.Text = _config.DockerWorkDir;
+        _alertOffline.Checked = _config.AlertRunnerOffline;
+        _offlineMinutes.Value = _config.RunnerOfflineMinutes;
+        _offlineMinutes.Enabled = _config.AlertRunnerOffline;
+        _alertWaiting.Checked = _config.AlertJobWaiting;
+        _waitingMinutes.Value = _config.JobWaitingMinutes;
+        _waitingMinutes.Enabled = _config.AlertJobWaiting;
+        _alertContainer.Checked = _config.AlertContainerStopped;
         _notifyFail.Checked = _config.NotifyOnFailure;
         _notifyPass.Checked = _config.NotifyOnSuccess;
         _notifyStart.Checked = _config.NotifyOnStart;
@@ -255,6 +296,11 @@ internal sealed class SettingsForm : Form
             _config.RunnerNameFilter = _runnerFilter.Text;
             _config.DockerJobLabel = _dockerLabel.Text;
             _config.DockerWorkDir = _dockerDir.Text;
+            _config.AlertRunnerOffline = _alertOffline.Checked;
+            _config.RunnerOfflineMinutes = (int)_offlineMinutes.Value;
+            _config.AlertJobWaiting = _alertWaiting.Checked;
+            _config.JobWaitingMinutes = (int)_waitingMinutes.Value;
+            _config.AlertContainerStopped = _alertContainer.Checked;
             _config.NotifyOnFailure = _notifyFail.Checked;
             _config.NotifyOnSuccess = _notifyPass.Checked;
             _config.NotifyOnStart = _notifyStart.Checked;
