@@ -41,6 +41,7 @@ internal sealed class TrayApp : ApplicationContext
     private string _runsSignature = "";
     private DateTimeOffset _lastChange = DateTimeOffset.Now;
     private string? _balloonUrl;
+    private (NotificationMessage Message, ToolTipIcon Icon, DateTime At)? _balloonShown; // to combine balloons of one refresh
     private DateTime _lastProblemBalloon = DateTime.MinValue;
     private DateTime _ignoreConfigUntil = DateTime.MinValue;
     private string? _hotkeyProblemShown;
@@ -50,7 +51,8 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp(StartOptions options)
     {
         _options = options;
-        var portableFirstStart = !options.Demo && !Uninstall.Installed && !File.Exists(AppConfig.FilePath); // Load creates the file
+        // Checked before Load, which creates the file. Covers the portable zip, where Velopack reports no first run.
+        var showWelcome = FirstStart.ShowWelcome(options.Demo, options.FirstRun, File.Exists(AppConfig.FilePath));
         _config = options.Demo ? new AppConfig() : AppConfig.Load();
 
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
@@ -101,7 +103,7 @@ internal sealed class TrayApp : ApplicationContext
         _toasts = options.Demo ? null : Toasts.TryCreate();
         if (_toasts is not null)
         {
-            _toasts.Activated += (_, command) => Post(() => OnToastActivated(command));
+            _toasts.OnActivated(command => Post(() => OnToastActivated(command)));
         }
         _hotkey.Pressed += (_, _) => TogglePopup(fromKeyboard: true);
         ApplyHotkey();
@@ -124,7 +126,7 @@ internal sealed class TrayApp : ApplicationContext
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
         if (!options.Demo) _ = ShowWhatsNewAsync();
-        if (options.FirstRun || portableFirstStart) _ = ShowWelcomeAsync();
+        if (showWelcome) _ = ShowWelcomeAsync();
 
         switch (options.TestUi)
         {
@@ -424,22 +426,14 @@ internal sealed class TrayApp : ApplicationContext
     /// <summary>Saves the settings after a change outside the Settings window. False when it failed.</summary>
     private bool TrySaveConfig()
     {
-        // Demo mode never writes the settings file; a broken file is kept for the user to fix.
-        if (_options.Demo || _config.LoadError is not null)
+        // Demo mode never writes the settings file. A broken file is kept for the user to fix: nothing is saved.
+        if (_options.Demo)
         {
             return true;
         }
 
-        try
-        {
-            _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
-            _config.Save();
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
+        return _config.TrySave();
     }
 
     private ToolStripMenuItem BuildNotificationsMenu()
@@ -492,8 +486,24 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
+        // A second balloon within its 8 seconds would hide the first and take its click page: combine them.
+        if (_balloonShown is { } shown && DateTime.Now - shown.At < TimeSpan.FromMilliseconds(BalloonMilliseconds))
+        {
+            message = NotificationPolicy.Combine(shown.Message, message);
+            icon = Worst(shown.Icon, icon);
+        }
+
+        _balloonShown = (message, icon, DateTime.Now);
         _balloonUrl = message.Url;
-        _icon.ShowBalloonTip(8000, message.Title, message.Text, icon);
+        _icon.ShowBalloonTip(BalloonMilliseconds, message.Title, message.Text, icon);
+    }
+
+    private const int BalloonMilliseconds = 8000;
+
+    private static ToolTipIcon Worst(ToolTipIcon a, ToolTipIcon b)
+    {
+        static int Rank(ToolTipIcon i) => i switch { ToolTipIcon.Error => 3, ToolTipIcon.Warning => 2, ToolTipIcon.Info => 1, _ => 0 };
+        return Rank(a) >= Rank(b) ? a : b;
     }
 
     private void OnProblem(object? sender, string message) => Post(() =>
@@ -707,6 +717,7 @@ internal sealed class TrayApp : ApplicationContext
                 _ => "Not signed in. Use Sign in with GitHub from the menu.",
             };
         var startup = CurrentStartup;
+        var mutedAtOpen = _config.MutedWorkflows.ToList(); // "Mute workflow" on a toast can add to it while Settings is open
         using var form = new SettingsForm(_config, account, startup, _updater.Installed, ViewerLogin);
         if (form.ShowDialog() != DialogResult.OK)
         {
@@ -714,6 +725,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var updated = form.Result;
+        NotificationPolicy.KeepNewMutes(mutedAtOpen, _config.MutedWorkflows, updated);
         if (form.StartWithWindows != (startup == StartupState.On))
         {
             SetStartup(form.StartWithWindows);

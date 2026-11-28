@@ -9,6 +9,9 @@ namespace RunnerTray;
 /// <param name="Error">A sentence for the user when the file cannot be used, or null.</param>
 public sealed record SettingsImport(AppConfig? Config, IReadOnlyList<string> Changes, string? Error)
 {
+    /// <summary>Lists in the file that are longer than RunnerTray keeps, for example "500 repositories; only the first 100 are kept."</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = Array.Empty<string>();
+
     public static SettingsImport Failed(string error) => new(null, Array.Empty<string>(), error);
 }
 
@@ -46,6 +49,16 @@ public static class SettingsTransfer
     {
         CommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+    };
+
+    /// <summary>Lists with a limit (see <see cref="AppConfig.Normalize"/>): the noun for the warning and the most entries kept.</summary>
+    private static readonly (string Key, string Noun, int Max)[] Limits =
+    {
+        ("repos", "repositories", AppConfig.MaxRepos),
+        ("branchFilter", "branches", AppConfig.MaxListItems),
+        ("pinnedRepos", "pinned repositories", AppConfig.MaxListItems),
+        ("mutedWorkflows", "muted workflows", AppConfig.MaxMutedWorkflows),
+        ("mutedActors", "muted people", AppConfig.MaxListItems),
     };
 
     /// <summary>Names people see in the change summary. Other settings get words from their name.</summary>
@@ -99,6 +112,25 @@ public static class SettingsTransfer
     /// </summary>
     public static SettingsImport Read(string json, AppConfig current)
     {
+        try
+        {
+            return ReadFile(json, current);
+        }
+        catch (ArgumentException)
+        {
+            // JsonObject refuses a name that is written twice.
+            return SettingsImport.Failed("The file has the same setting twice. It is not a RunnerTray settings file, or it was changed by hand. Nothing was changed.");
+        }
+        catch (Exception ex)
+        {
+            // A file from someone else must never stop Settings; say that it cannot be used.
+            Log.Warn($"Settings import failed: {ex.GetType().Name}: {ex.Message}");
+            return SettingsImport.Failed("The file has a value RunnerTray cannot use. Nothing was changed.");
+        }
+    }
+
+    private static SettingsImport ReadFile(string json, AppConfig current)
+    {
         JsonNode? root;
         try
         {
@@ -151,7 +183,30 @@ public static class SettingsTransfer
             }
         }
 
-        return new SettingsImport(result, changes, null);
+        return new SettingsImport(result, changes, null) { Warnings = LimitWarnings(settings) };
+    }
+
+    /// <summary>"500 repositories; only the first 100 are kept." for each list in the file over its limit.</summary>
+    private static List<string> LimitWarnings(JsonObject settings)
+    {
+        var warnings = new List<string>();
+        foreach (var (key, noun, max) in Limits)
+        {
+            if (settings[key] is JsonArray list)
+            {
+                var count = list.OfType<JsonValue>()
+                    .Select(v => v.TryGetValue<string>(out var text) ? text.Trim() : "")
+                    .Where(t => t.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Count();
+                if (count > max)
+                {
+                    warnings.Add($"{count} {noun}; only the first {max} are kept.");
+                }
+            }
+        }
+
+        return warnings;
     }
 
     private static JsonObject ToObject(AppConfig config) => JsonSerializer.SerializeToNode(config, Options)!.AsObject();

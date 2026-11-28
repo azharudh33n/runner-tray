@@ -111,6 +111,15 @@ public sealed class AppConfig
     /// <summary>Longest limit for runner alerts: one day.</summary>
     public const int MaxAlertMinutes = 1440;
 
+    /// <summary>Most repositories in <see cref="Repos"/>: each costs one request per refresh.</summary>
+    public const int MaxRepos = 100;
+
+    /// <summary>Most entries in <see cref="MutedWorkflows"/>.</summary>
+    public const int MaxMutedWorkflows = 100;
+
+    /// <summary>Most entries in the other lists: branches, pinned repositories, muted actors.</summary>
+    public const int MaxListItems = 50;
+
     public static string Dir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RunnerTray");
 
@@ -153,10 +162,38 @@ public sealed class AppConfig
             Log.Warn($"Could not read config.json: {ex.Message}");
             return new AppConfig { LoadError = "The settings file could not be read. Default settings are used." };
         }
+        catch (Exception ex)
+        {
+            // Any other problem in the file (a value of an unexpected kind) must not stop RunnerTray from starting.
+            Log.Error("config.json could not be used", ex);
+            return new AppConfig { LoadError = "The settings file has a value RunnerTray cannot use. Default settings are used until it is fixed." };
+        }
 
         var created = new AppConfig();
         created.Save(path);
         return created;
+    }
+
+    /// <summary>
+    /// Saves like <see cref="Save"/>, but never throws. False when nothing was saved: the file has an error
+    /// (<see cref="LoadError"/>; it is kept for the user to fix) or it cannot be written.
+    /// </summary>
+    public bool TrySave(string? path = null)
+    {
+        if (LoadError is not null)
+        {
+            return false;
+        }
+
+        try
+        {
+            Save(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Writes the file atomically (temporary file, then rename).</summary>
@@ -181,24 +218,24 @@ public sealed class AppConfig
     public void Normalize()
     {
         Owner = (Owner ?? "").Trim();
-        Repos = (Repos ?? new List<string>()).Select(r => r.Trim()).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        Repos = CleanList(Repos, MaxRepos);
         LookbackDays = Math.Clamp(LookbackDays, 1, 90);
         RunCount = Math.Clamp(RunCount, 5, 50);
-        BranchFilter = CleanList(BranchFilter);
-        PinnedRepos = CleanList(PinnedRepos);
+        BranchFilter = CleanList(BranchFilter, MaxListItems);
+        PinnedRepos = CleanList(PinnedRepos, MaxListItems);
         RefreshSeconds = Math.Clamp(RefreshSeconds, 30, 900);
         RunnerNameFilter = (RunnerNameFilter ?? "").Trim();
         DockerJobLabel = (DockerJobLabel ?? "").Trim();
         DockerWorkDir = string.IsNullOrWhiteSpace(DockerWorkDir) ? "/actions-runner/_work" : DockerWorkDir.Trim();
         RunnerOfflineMinutes = Math.Clamp(RunnerOfflineMinutes, 1, MaxAlertMinutes);
         JobWaitingMinutes = Math.Clamp(JobWaitingMinutes, 1, MaxAlertMinutes);
-        MutedWorkflows = (MutedWorkflows ?? new List<string>()).Select(m => (m ?? "").Trim().Trim('/').Trim()).Where(m => m.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        MutedWorkflows = CleanList((MutedWorkflows ?? new List<string>()).Select(m => (m ?? "").Trim().Trim('/')).ToList(), MaxMutedWorkflows);
         if (NotificationsPausedUntil is { } until && until > DateTimeOffset.Now.AddDays(7))
         {
             NotificationsPausedUntil = DateTimeOffset.Now.AddDays(7); // a hand-edited pause cannot hide notifications for ever
         }
 
-        MutedActors = CleanList((MutedActors ?? new List<string>()).Select(a => (a ?? "").Trim().TrimStart('@')).ToList());
+        MutedActors = CleanList((MutedActors ?? new List<string>()).Select(a => (a ?? "").Trim().TrimStart('@')).ToList(), MaxListItems);
         NotifyEvents = NotifyEvents is null
             ? NotificationPolicy.EventGroups.ToList()
             : NotificationPolicy.EventGroups.Where(g => NotifyEvents.Any(e => g.Equals((e ?? "").Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
@@ -213,9 +250,9 @@ public sealed class AppConfig
             : Hotkey.Trim();
     }
 
-    /// <summary>Trimmed, non-empty, no duplicates (case-insensitive), at most 50 entries.</summary>
-    private static List<string> CleanList(List<string>? items) => (items ?? new List<string>())
-        .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(50).ToList();
+    /// <summary>Trimmed, non-empty (null entries dropped), no duplicates (case-insensitive), at most <paramref name="max"/> entries.</summary>
+    private static List<string> CleanList(List<string>? items, int max) => (items ?? new List<string>())
+        .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(max).ToList();
 
     public AppConfig Clone() => JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
 }
