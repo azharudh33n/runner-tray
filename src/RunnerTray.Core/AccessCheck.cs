@@ -104,6 +104,26 @@ public static class AccessCheck
     };
 
     /// <summary>
+    /// "My pull requests" cannot be read: names the missing permission (for example "Pull requests: read") and
+    /// where to give it, for each kind of token. Shown once; pull request polling then stops until the settings change.
+    /// </summary>
+    public static AccessProblem PullRequestsPermission(string permission, TokenKind tokens) => tokens switch
+    {
+        TokenKind.SignedIn => new(
+            AccessProblemKind.MissingPermission,
+            $"Pull requests need the \"{permission}\" permission. The RunnerTray app does not have it on this account.",
+            GitHubAppInfo.InstallUrl),
+        TokenKind.Environment => new(
+            AccessProblemKind.MissingPermission,
+            $"Pull requests need the \"{permission}\" permission. Give it to the GITHUB_TOKEN, or turn off My pull requests in Settings.",
+            $"{GitHub}settings/personal-access-tokens"),
+        _ => new(
+            AccessProblemKind.MissingPermission,
+            $"Pull requests need the \"{permission}\" permission. Give it to your token, or turn off My pull requests in Settings.",
+            $"{GitHub}settings/personal-access-tokens"),
+    };
+
+    /// <summary>
     /// The authorization page from an X-GitHub-SSO header such as "required; url=https://github.com/orgs/acme/sso?…".
     /// Only github.com pages are accepted.
     /// </summary>
