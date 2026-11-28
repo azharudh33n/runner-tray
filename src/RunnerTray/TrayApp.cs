@@ -1223,7 +1223,7 @@ internal sealed class TrayApp : ApplicationContext
 
         sb.AppendLine($"Next refresh in:     {(_pollTimer.Enabled ? $"{_pollTimer.Interval / 1000} s" : _locked ? "paused (screen locked)" : "-")}");
         sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
-        sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}" : "off")}");
+        sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}{(_feed?.Problem is { } why ? $" ({why})" : "")}" : "off")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
         sb.AppendLine($"Preset file:         {PresetConfig.DefaultPath}{(!_options.Demo && File.Exists(PresetConfig.DefaultPath) ? "" : " (none)")}");
         var policies = _config.Policy.Lines;

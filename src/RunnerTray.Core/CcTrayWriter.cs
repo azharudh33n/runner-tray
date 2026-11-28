@@ -132,9 +132,29 @@ public static class CcTrayWriter
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
-    /// <summary>Removes characters XML cannot hold (control characters other than tab and line ends).</summary>
-    private static string Clean(string text) =>
-        text.Any(c => !XmlConvert.IsXmlChar(c)) ? new string(text.Where(XmlConvert.IsXmlChar).ToArray()) : text;
+    /// <summary>
+    /// Removes characters XML cannot hold (control characters other than tab and line ends, and half surrogate
+    /// pairs). Emoji and other characters outside the Basic Multilingual Plane are kept.
+    /// </summary>
+    internal static string Clean(string text)
+    {
+        var clean = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[i + 1], c))
+            {
+                clean.Append(c).Append(text[i + 1]);
+                i++;
+            }
+            else if (XmlConvert.IsXmlChar(c))
+            {
+                clean.Append(c);
+            }
+        }
+
+        return clean.Length == text.Length ? text : clean.ToString();
+    }
 }
 
 /// <summary>An HTTP request as far as the feed needs it.</summary>
@@ -147,7 +167,7 @@ public sealed record FeedRequest(string Method, string Target, string? Host);
 public sealed record FeedResponse(int Status, string Reason, string ContentType, string Body);
 
 /// <summary>
-/// The rules of the local feed: only GET, only /cctray.xml and /status.json, only for a Host of 127.0.0.1 or
+/// The rules of the local feed: only GET, only /cctray.xml and /status.json, only with a Host header of 127.0.0.1 or
 /// localhost (so a web page cannot read it through DNS rebinding). Pure, so it is tested without a network.
 /// </summary>
 public static class FeedRoutes
@@ -200,7 +220,7 @@ public static class FeedRoutes
             return Text(405, "Method Not Allowed");
         }
 
-        if (request.Host is { } host && !AllowedHost(host, port))
+        if (request.Host is not { } host || !AllowedHost(host, port))
         {
             return Text(403, "Forbidden");
         }
