@@ -680,6 +680,7 @@ internal sealed class TrayApp : ApplicationContext
         _services.Source.ResetIdentity();
         SnapshotStore.Delete();
         _notified = NotificationMemory.Empty;
+        _health = RunnerHealthMemory.Empty;
         UpdateSignInItem();
         RefreshNow();
     }
@@ -749,6 +750,7 @@ internal sealed class TrayApp : ApplicationContext
         _services?.Source.UpdateConfig(config);
         _services?.Api.ClearCache();
         _notified = NotificationMemory.Empty;
+        _health = RunnerHealthMemory.Empty; // the next refresh learns again, with no alerts
         RefreshNow();
         _ = RefreshLocalAsync();
         if (channelChanged) _ = CheckUpdatesAsync(); // forgets the old channel's update, then checks the new one

@@ -211,7 +211,7 @@ public class RunnerHealthTests
     {
         public RunnerHealthMemory Memory { get; private set; } = RunnerHealthMemory.Empty;
 
-        public AppConfig Config { get; init; } = new();
+        public AppConfig Config { get; set; } = new();
 
         public int Reads { get; private set; }
 
@@ -348,6 +348,62 @@ public class RunnerHealthTests
         await off.StepAsync(1, Array.Empty<LocalJob>(), Run(RunState.Running));
         Assert.Empty(await off.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
         Assert.Equal(0, off.Reads);
+    }
+
+    [Fact]
+    public void Owner_change_is_a_first_load()
+    {
+        var config = Config();
+        var acme = RunnerHealth.Evaluate(RunnerHealthMemory.Empty, S(new[] { Runner("r1", true) }), null, config, T, false);
+        var globex = new Snapshot("globex", true, new[] { Queued(1, 60) }, new[] { Runner("r1", false) }, null, T);
+
+        var first = RunnerHealth.Evaluate(acme.Memory, globex, null, config, T.AddMinutes(10), false);
+        var next = RunnerHealth.Evaluate(first.Memory, globex, null, config, T.AddMinutes(20), false);
+
+        Assert.Empty(first.Alerts); // the run already waits 70 minutes, and globex's r1 was never seen online
+        Assert.Empty(next.Alerts);
+        Assert.Contains(1L, first.Memory.WaitingAlerted);
+    }
+
+    [Fact]
+    public void Runner_alert_setting_change_is_a_first_load()
+    {
+        var runs = new[] { Queued(1, 2) };
+        var before = RunnerHealth.Evaluate(RunnerHealthMemory.Empty, S(runs: runs), null, Config(), T, false);
+
+        // The limit goes from 10 to 5 minutes: the run waits 8 minutes, but it was already waiting when the setting changed.
+        var after = RunnerHealth.Evaluate(before.Memory, S(runs: runs), null, Config(c => c.JobWaitingMinutes = 5), T.AddMinutes(6), false);
+
+        Assert.Empty(after.Alerts);
+    }
+
+    [Fact]
+    public async Task Turning_off_the_container_alert_drops_containers_waiting_for_their_check()
+    {
+        var sim = new ContainerSim { Jobs = new[] { Job(RunState.Running) } };
+        await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+        await sim.StepAsync(1, Array.Empty<LocalJob>(), Run(RunState.Running));
+        Assert.Single(sim.Memory.Stopped);
+
+        sim.Config = Config(c => c.AlertContainerStopped = false);
+        Assert.Empty(await sim.StepAsync(2, Array.Empty<LocalJob>(), Run(RunState.Running)));
+        Assert.Empty(sim.Memory.Stopped);
+        Assert.Equal(0, sim.Reads);
+    }
+
+    [Fact]
+    public async Task Docker_label_change_does_not_alert()
+    {
+        var sim = new ContainerSim { Config = Config(c => c.DockerJobLabel = "ci=old"), Jobs = new[] { Job(RunState.Running) } };
+        await sim.StepAsync(0, new[] { Busy }, Run(RunState.Running));
+
+        // The new label shows other containers; the old busy ones are not "stopped", their jobs still run.
+        sim.Config = Config(c => c.DockerJobLabel = "ci=new");
+        var other = new LocalJob("box-1", null, null, null) { Id = "ccc" };
+        Assert.Empty(await sim.StepAsync(1, new[] { other }, Run(RunState.Running)));
+        Assert.Empty(await sim.StepAsync(2, new[] { other }, Run(RunState.Running)));
+        Assert.Empty(await sim.StepAsync(5, new[] { other }, Run(RunState.Running)));
+        Assert.Equal(0, sim.Reads);
     }
 
     [Fact]

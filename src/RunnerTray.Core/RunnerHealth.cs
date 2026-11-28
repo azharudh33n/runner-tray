@@ -79,6 +79,12 @@ public sealed record RunnerHealthMemory(
         new Dictionary<string, LocalJob>(StringComparer.OrdinalIgnoreCase),
         Array.Empty<StoppedContainer>(),
         false);
+
+    /// <summary>
+    /// The owner, Docker label and runner alert settings this memory was learned with. When they change,
+    /// the memory is dropped and the next refresh is a first load: no alerts, only learning.
+    /// </summary>
+    public string Scope { get; init; } = "";
 }
 
 /// <summary>The new memory and the alerts the user must see now.</summary>
@@ -119,6 +125,13 @@ public static class RunnerHealth
     {
         var silent = !NotificationPolicy.CanNotifyNow(config, now, windowsQuiet);
         var alerts = new List<RunnerAlert>();
+
+        // Another owner, Docker label or alert setting: what was learned no longer applies.
+        var scope = Scope(snapshot, config);
+        if (previous.Scope != scope)
+        {
+            previous = RunnerHealthMemory.Empty;
+        }
 
         // 1. Self-hosted runners: offline too long, then back online.
         var runners = new Dictionary<string, RunnerTrack>(StringComparer.OrdinalIgnoreCase);
@@ -174,7 +187,7 @@ public static class RunnerHealth
         // 3. Runner containers on this PC that ran a job and are gone, or were replaced by a new container with
         // the same name. Each one is checked on GitHub later (see TakeStopped); a job that finished gives no alert.
         var busy = new Dictionary<string, LocalJob>(StringComparer.OrdinalIgnoreCase);
-        var stopped = previous.Stopped.ToList();
+        var stopped = config.AlertContainerStopped ? previous.Stopped.ToList() : new List<StoppedContainer>(); // turned off: forget pending checks
         if (local is null)
         {
             foreach (var (name, job) in previous.BusyContainers) busy[name] = job; // unknown now: keep what was known
@@ -195,9 +208,17 @@ public static class RunnerHealth
             foreach (var job in local.Where(j => j.Busy)) busy[job.Container] = job;
         }
 
-        var memory = new RunnerHealthMemory(runners, waitingAlerted, busy, stopped, true);
+        var memory = new RunnerHealthMemory(runners, waitingAlerted, busy, stopped, true) { Scope = scope };
         return new RunnerHealthResult(memory, silent ? Array.Empty<RunnerAlert>() : alerts) { Silent = silent };
     }
+
+    /// <summary>The settings a memory depends on, as one text. See <see cref="RunnerHealthMemory.Scope"/>.</summary>
+    public static string Scope(Snapshot snapshot, AppConfig config) => string.Join("|",
+        snapshot.Owner.ToUpperInvariant(),
+        config.DockerJobLabel,
+        config.AlertRunnerOffline, config.RunnerOfflineMinutes,
+        config.AlertJobWaiting, config.JobWaitingMinutes,
+        config.AlertContainerStopped);
 
     /// <summary>
     /// Takes the stopped containers that are ready to be checked on GitHub (stopped at least
