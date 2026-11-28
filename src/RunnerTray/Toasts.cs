@@ -26,14 +26,15 @@ internal sealed class Toasts
     public void OnActivated(Action<ToastCommand> handler) => _clicks.SetHandler(handler);
 
     /// <summary>Registers for clicks. Null when toasts are not available; the caller then uses balloons.</summary>
-    public static Toasts? TryCreate()
+    /// <param name="enterpriseHosts">The GitHub Enterprise Servers of the accounts now: a click may open their pages too.</param>
+    public static Toasts? TryCreate(Func<IEnumerable<string>>? enterpriseHosts = null)
     {
         try
         {
             var toasts = new Toasts();
             ToastNotificationManagerCompat.OnActivated += e =>
             {
-                if (ToastCommand.Parse(e.Argument) is { } command)
+                if (ToastCommand.Parse(e.Argument, enterpriseHosts?.Invoke()) is { } command)
                 {
                     toasts._clicks.Post(command);
                 }

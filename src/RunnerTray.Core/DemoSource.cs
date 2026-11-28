@@ -2,14 +2,36 @@ namespace RunnerTray;
 
 /// <summary>
 /// Made-up data for screenshots and for trying the app without a GitHub account.
-/// All names are fictional.
+/// All names are fictional. Two accounts: "northwind-labs" on github.com and "contoso" on a GitHub Enterprise Server.
 /// </summary>
 public sealed class DemoSource : IDataSource
 {
+    /// <summary>The GitHub Enterprise Server of the second demo account (a reserved .example name).</summary>
+    public const string EnterpriseHost = "ghes.contoso.example";
+
     private readonly DateTimeOffset _now = DateTimeOffset.Now;
+    private readonly bool _enterprise;
+
+    /// <param name="enterprise">True: the "contoso" account on <see cref="EnterpriseHost"/>. False: "northwind-labs" on github.com.</param>
+    public DemoSource(bool enterprise = false)
+    {
+        _enterprise = enterprise;
+    }
+
+    /// <summary>The demo accounts, in the order of the panel sections.</summary>
+    public static List<AccountConfig> Accounts() => new()
+    {
+        new AccountConfig { Id = AccountConfig.DefaultId, Name = "Personal", Owner = "northwind-labs" },
+        new AccountConfig { Id = "demo-work", Name = "Work", Host = EnterpriseHost, Owner = "contoso" },
+    };
 
     public Task<Snapshot> FetchAsync(CancellationToken ct)
     {
+        if (_enterprise)
+        {
+            return Task.FromResult(Enterprise());
+        }
+
         var runs = new List<RunInfo>
         {
             Run(1, "storefront-web", "CI", "main", "push", "priya-k", RunState.Running, 3, "Add saved carts to checkout"),
@@ -53,8 +75,41 @@ public sealed class DemoSource : IDataSource
         return Task.FromResult(new Snapshot("northwind-labs", true, runs, runners, null, _now) { Insights = insights });
     }
 
+    /// <summary>The work account on the GitHub Enterprise Server: a few runs, one of them failing.</summary>
+    private Snapshot Enterprise()
+    {
+        RunInfo Run(long id, string repo, string wf, string actor, RunState state, int minutesAgo, string message)
+        {
+            var created = _now.AddMinutes(-minutesAgo);
+            return new RunInfo(id, repo, wf, "main", "push", actor, state, created,
+                state is RunState.Running ? _now : created.AddMinutes(6),
+                $"https://{EnterpriseHost}/contoso/{repo}/actions/runs/{id}")
+            {
+                Message = message,
+                Status = state == RunState.Running ? "in_progress" : "completed",
+            };
+        }
+
+        var runs = new List<RunInfo>
+        {
+            Run(501, "billing-core", "Build and test", "r-ahmed", RunState.Failure, 9, "Use the new tax tables"),
+            Run(502, "intranet-portal", "Deploy", "l-chen", RunState.Running, 2, "Add the holiday calendar"),
+            Run(503, "billing-core", "CodeQL", "r-ahmed", RunState.Success, 48, "Use the new tax tables"),
+        };
+        return new Snapshot("contoso", true, runs, Array.Empty<RunnerInfo>(), null, _now)
+        {
+            Insights = RunInsights.Empty.Learn(runs),
+            Host = EnterpriseHost,
+        };
+    }
+
     public Task<IReadOnlyList<LocalJob>> FetchLocalAsync(CancellationToken ct)
     {
+        if (_enterprise)
+        {
+            return Task.FromResult<IReadOnlyList<LocalJob>>(Array.Empty<LocalJob>()); // runners on this PC are shown once
+        }
+
         IReadOnlyList<LocalJob> jobs = new List<LocalJob>
         {
             new("build-01", "storefront-web", "Build and test (Node 22)", _now.AddMinutes(-3).AddSeconds(-12)),

@@ -35,6 +35,21 @@ public sealed class UiTests : IDisposable
         return Path.Combine(root, "src", "RunnerTray", "bin", config, "net8.0-windows10.0.17763.0", "RunnerTray.exe");
     }
 
+    /// <summary>The window to test. A window that closes while it is checked (a tooltip, a shadow) is skipped.</summary>
+    private static bool IsTarget(Window w, string titleContains)
+    {
+        try
+        {
+            return w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false
+                && w.ClassName != "SysShadow" // the shadow of the tray menu is a window of its own
+                && (titleContains.Length > 0 || w.ControlType == ControlType.Menu); // the menu has no title; its submenus are panes
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return false;
+        }
+    }
+
     private Window Start(string window, string titleContains, string? policyJson = null)
     {
         var start = new ProcessStartInfo(ExePath(), $"--test-ui {window}") { UseShellExecute = false };
@@ -45,10 +60,8 @@ public sealed class UiTests : IDisposable
         {
             var desktop = _automation.GetDesktop();
             var found = desktop.FindAllChildren(cf => cf.ByProcessId(_process.Id))
-                .Where(e => e.ClassName != "SysShadow") // the drop shadow of a menu: a window with no name and no content
                 .Select(e => e.AsWindow())
-                .FirstOrDefault(w => w.Name.Contains(titleContains, StringComparison.Ordinal) && w.IsOffscreen == false
-                    && w.ClassName != "SysShadow"); // the shadow of the tray menu is a window of its own
+                .FirstOrDefault(w => IsTarget(w, titleContains));
             if (found is not null)
             {
                 Thread.Sleep(800); // let the first layout finish
@@ -168,15 +181,36 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Shortcut key", ControlType.ComboBox));
     }
 
+    /// <summary>Settings, Watch: selects the first account and opens its edit dialog.</summary>
+    private static Window EditFirstAccount(Window settings)
+    {
+        SelectTab(settings, "Watch");
+        var list = Find(settings, "Accounts", ControlType.List)!.AsListBox();
+        list.Select(0);
+        Find(settings, "Edit…", ControlType.Button)!.AsButton().Invoke(); // the dialog opens after the click returns
+        Window? dialog = null;
+        var deadline = DateTime.UtcNow.AddSeconds(10);
+        while (dialog is null && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+            dialog = settings.ModalWindows.FirstOrDefault(w => w.Name == "Edit account - RunnerTray");
+        }
+
+        Assert.NotNull(dialog);
+        return dialog;
+    }
+
     [Fact]
     public void Settings_offers_branch_my_runs_and_pinned_filters()
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
-        Assert.NotNull(Find(settings, "Branches", ControlType.Edit));
-        Assert.NotNull(Find(settings, "Only my runs", ControlType.CheckBox));
-        Assert.NotNull(Find(settings, "Pinned repositories", ControlType.Edit));
+        var account = EditFirstAccount(settings);
+        Assert.NotNull(Find(account, "Branches", ControlType.Edit));
+        Assert.NotNull(Find(account, "Only my runs", ControlType.CheckBox));
+        Assert.NotNull(Find(account, "Pinned repositories", ControlType.Edit));
+        Assert.Equal("github.com", Find(account, "Server", ControlType.Edit)!.AsTextBox().Text);
+        Find(account, "Cancel", ControlType.Button)!.AsButton().Invoke();
     }
 
     [Fact]
@@ -184,7 +218,10 @@ public sealed class UiTests : IDisposable
     {
         var settings = Start("settings-then-panel", "Settings - RunnerTray");
 
-        settings.FindFirstDescendant(cf => cf.ByName("Branches").And(cf.ByControlType(ControlType.Edit)))!.AsTextBox().Text = "main";
+        var account = EditFirstAccount(settings);
+        Find(account, "Branches", ControlType.Edit)!.AsTextBox().Text = "main";
+        Find(account, "OK", ControlType.Button)!.AsButton().Invoke();
+        Thread.Sleep(300);
         settings.FindFirstDescendant(cf => cf.ByName("Save").And(cf.ByControlType(ControlType.Button)))!.AsButton().Invoke();
 
         // Demo mode refreshes at once. The next poll is 15 seconds away (demo runs are running), so wait less.
@@ -362,6 +399,70 @@ public sealed class UiTests : IDisposable
         Assert.True(height <= 700, $"Settings is {height:F0} px high at 100 % scaling.");
     }
 
+    // ---------- accounts ----------
+
+    [Fact]
+    public void Panel_shows_one_section_per_account_with_its_name_owner_and_server()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var texts = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(e => e.Name).ToList();
+        foreach (var t in texts.Where(t => t.StartsWith("Account ", StringComparison.Ordinal) || t.StartsWith("Summary:", StringComparison.Ordinal))) _output.WriteLine(t);
+
+        var personal = texts.FindIndex(t => t == "Account Personal, northwind-labs");
+        var work = texts.FindIndex(t => t == "Account Work, contoso, ghes.contoso.example");
+        Assert.True(personal >= 0, "The personal account has no section header.");
+        Assert.True(work > personal, "The work account's section must come after the personal one.");
+        Assert.Equal(2, texts.Count(t => t.StartsWith("Summary:", StringComparison.Ordinal))); // one summary per account
+        Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. billing-core", StringComparison.Ordinal));
+        Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("RunnerTray").And(cf.ByControlType(ControlType.Text))));
+    }
+
+    [Fact]
+    public void Settings_lists_accounts_with_add_edit_remove_and_move()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "Watch");
+        var list = Find(settings, "Accounts", ControlType.List)!.AsListBox();
+        var items = list.Items.Select(i => i.Name).ToList();
+        foreach (var i in items) _output.WriteLine(i);
+        Assert.Equal(new[] { "Personal: northwind-labs on github.com", "Work: contoso on ghes.contoso.example" }, items);
+        foreach (var name in new[] { "Add…", "Edit…", "Remove", "Move up", "Move down" })
+        {
+            Assert.NotNull(Find(settings, name, ControlType.Button));
+        }
+
+        list.Select(1);
+        Thread.Sleep(200);
+        Find(settings, "Move up", ControlType.Button)!.AsButton().Invoke();
+        Thread.Sleep(300);
+        Assert.Equal("Work: contoso on ghes.contoso.example", list.Items[0].Name);
+        Assert.False(Find(settings, "Move up", ControlType.Button)!.IsEnabled);
+    }
+
+    [Fact]
+    public void Welcome_window_offers_a_github_enterprise_server_account()
+    {
+        var welcome = Start("welcome", "Welcome to RunnerTray");
+
+        var link = welcome.FindFirstDescendant(cf => cf.ByName("Add a GitHub Enterprise Server account"));
+        Assert.NotNull(link);
+    }
+
+    [Fact]
+    public void Enterprise_sign_in_lists_the_read_only_token_permissions()
+    {
+        var window = Start("enterprise-signin", "Sign in to GitHub Enterprise Server - RunnerTray");
+
+        var token = Find(window, "Personal access token", ControlType.Edit);
+        Assert.NotNull(token);
+        Assert.True(token.Properties.IsPassword.ValueOrDefault, "The token box must hide the token.");
+        Assert.Contains("Actions (read)", token.HelpText + token.Patterns.LegacyIAccessible.Pattern.Description.ValueOrDefault, StringComparison.Ordinal);
+        Assert.NotNull(Find(window, "Copy the command", ControlType.Button));
+        Assert.False(Find(window, "Sign in with GitHub…", ControlType.Button)!.IsEnabled); // no client ID in the demo account
+    }
+
     [Fact]
     public void Settings_offers_an_update_channel()
     {
@@ -391,11 +492,11 @@ public sealed class UiTests : IDisposable
 
         // Ctrl+Tab and Ctrl+Page Down move to the next tab. Skip the keys when another window holds the focus.
         SelectTab(settings, "Watch");
-        var owner = Find(settings, "Owner", ControlType.Edit)!;
+        var owner = Find(settings, "Accounts", ControlType.List)!;
         settings.Focus();
         owner.Focus();
         Thread.Sleep(300);
-        if (_automation.FocusedElement().Name != "Owner")
+        if (_automation.FocusedElement().Name != "Accounts" && _automation.FocusedElement().Parent?.Name != "Accounts")
         {
             _output.WriteLine("Focus taken by another window; keyboard part skipped.");
             return;
@@ -449,7 +550,7 @@ public sealed class UiTests : IDisposable
         var keys = items.Select(i => (i.Name, Key: i.Properties.AccessKey.ValueOrDefault ?? "")).ToList();
         foreach (var (name, key) in keys) _output.WriteLine($"{name}: {key}");
 
-        Assert.Contains(keys, k => k.Name.StartsWith("Sign out", StringComparison.Ordinal));
+        Assert.Contains(keys, k => k.Name.StartsWith("Accounts", StringComparison.Ordinal)); // demo has two accounts: sign in or out for each
         Assert.Contains(keys, k => k.Name.StartsWith("Notifications", StringComparison.Ordinal));
         var duplicates = keys.Where(k => k.Key.Length > 0).GroupBy(k => k.Key, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
         Assert.True(keys.Count(k => k.Key.Length > 0) >= 8, "Expected access keys on the menu items.");
@@ -527,7 +628,12 @@ public sealed class UiTests : IDisposable
         Assert.NotEmpty(after);
         Assert.True(after.Count < before.Count, "The search should hide runs of other repositories.");
         Assert.All(after, n => Assert.Contains("atlas-mobile", n, StringComparison.Ordinal));
-        Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName($"RECENT RUNS   {after.Count} of {before.Count} match")));
+        // Each account counts its own matches: the demo's atlas-mobile runs are all in the first account.
+        var counts = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(e => e.Name)
+            .Where(n => n.StartsWith("RECENT RUNS   ", StringComparison.Ordinal) && n.EndsWith(" match", StringComparison.Ordinal)).ToList();
+        foreach (var c in counts) _output.WriteLine(c);
+        Assert.Contains($"RECENT RUNS   {after.Count} of 10 match", counts);
+        Assert.Contains("RECENT RUNS   0 of 3 match", counts);
 
         var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process.Id).Build());
         var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors).ToList();
@@ -663,6 +769,8 @@ public sealed class UiTests : IDisposable
     [InlineData("diagnostics", "Diagnostics - RunnerTray")]
     [InlineData("uninstall", "Uninstall RunnerTray")]
     [InlineData("welcome", "Welcome to RunnerTray")]
+    [InlineData("account", "Edit account - RunnerTray")]
+    [InlineData("enterprise-signin", "Sign in to GitHub Enterprise Server - RunnerTray")]
     [InlineData("team-screen", "Team screen - RunnerTray")]
     [InlineData("workflow-rules", "Rules per workflow - RunnerTray")]
     public void Window_has_no_accessibility_errors(string window, string title)
@@ -920,15 +1028,18 @@ public sealed class UiTests : IDisposable
     {
         var settings = Start("settings", "Settings - RunnerTray", TestPolicy);
 
-        SelectTab(settings, "Watch");
-        var owner = Find(settings, "Owner", ControlType.Edit);
+        // Owner and Repos set the first github.com account: its Edit window.
+        var account = EditFirstAccount(settings);
+        var owner = Find(account, "Owner", ControlType.Edit);
         Assert.NotNull(owner);
         Assert.False(owner.IsEnabled, "Owner can be changed although a policy sets it.");
         Assert.Equal("northwind-labs", owner.AsTextBox().Text);
         Assert.Equal(PolicyNote, owner.Patterns.LegacyIAccessible.Pattern.Description.Value);
-        Assert.False(Find(settings, "Repositories", ControlType.Edit)!.IsEnabled);
-        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName(PolicyNote).And(cf.ByControlType(ControlType.Text))));
-        Assert.True(Find(settings, "Branches", ControlType.Edit)!.IsEnabled, "A setting without a policy stays on.");
+        Assert.False(Find(account, "Repositories", ControlType.Edit)!.IsEnabled);
+        Assert.NotNull(account.FindFirstDescendant(cf => cf.ByName(PolicyNote).And(cf.ByControlType(ControlType.Text))));
+        Assert.True(Find(account, "Branches", ControlType.Edit)!.IsEnabled, "A setting without a policy stays on.");
+        Find(account, "Cancel", ControlType.Button)!.AsButton().Invoke();
+        FlaUI.Core.Tools.Retry.WhileTrue(() => settings.ModalWindows.Length > 0, TimeSpan.FromSeconds(5)); // closed before the scans
 
         SelectTab(settings, "General");
         var hotkey = Find(settings, "Shortcut key", ControlType.ComboBox);
@@ -957,6 +1068,17 @@ public sealed class UiTests : IDisposable
             SelectTab(settings, name);
             Assert.Empty(AxeErrors());
         }
+    }
+
+    [Fact]
+    public void Account_on_a_server_the_organization_does_not_allow_is_not_used_and_says_why()
+    {
+        var panel = Start("panel", "RunnerTray", "{\"AllowedHosts\":[\"github.com\"]}");
+
+        var names = panel.FindAllDescendants().Select(e => e.Name).Where(n => !string.IsNullOrEmpty(n)).ToList();
+        Assert.Contains(names, n => n.Contains("Work: Set by your organization: only these servers are allowed: github.com.", StringComparison.Ordinal));
+        Assert.DoesNotContain(RunRows(panel), n => n.Contains("billing-core", StringComparison.Ordinal)); // nothing read from the server
+        Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal)); // github.com still works
     }
 
     [Fact]

@@ -11,14 +11,19 @@ internal sealed class SettingsForm : Form
     private const string QuietNote = "RunnerTray stays quiet while a full-screen app or presentation runs. Windows Do Not Disturb also applies.";
 
     private readonly AppConfig _config;
-    private readonly TextBox _owner = new();
-    private readonly TextBox _repos = new();
+    private readonly Func<AccountConfig, string> _accountState;
+    private readonly Func<AccountConfig, string?> _viewerLogin;
+    private readonly List<AccountConfig> _accountList;
+    private readonly AccountList _accounts = new() { IntegralHeight = false };
+    private readonly Label _accountNote = new() { AutoSize = true, UseMnemonic = false };
+    private readonly Button _addAccount = new() { Text = "&Add…", AutoSize = true };
+    private readonly Button _editAccount = new() { Text = "&Edit…", AutoSize = true };
+    private readonly Button _removeAccount = new() { Text = "Re&move", AutoSize = true };
+    private readonly Button _moveUp = new() { Text = "Move &up", AutoSize = true };
+    private readonly Button _moveDown = new() { Text = "Move do&wn", AutoSize = true };
     private readonly NumericUpDown _lookback = new() { Minimum = 1, Maximum = 90 };
     private readonly NumericUpDown _runCount = new() { Minimum = 5, Maximum = 50 };
     private readonly CheckBox _hidePassing = new() { Text = "&Hide passing runs", AutoSize = true };
-    private readonly TextBox _branches = new();
-    private readonly CheckBox _onlyMine = new() { Text = "Only &my runs", AutoSize = true };
-    private readonly TextBox _pinned = new();
     private readonly CheckBox _showPullRequests = new() { Text = "Show my pull re&quests", AutoSize = true };
     private readonly CheckBox _notifyPullRequests = new() { Text = "Noti&fy about them", AutoSize = true };
     private readonly NumericUpDown _refresh = new() { Minimum = 30, Maximum = 900, Increment = 30 };
@@ -69,9 +74,19 @@ internal sealed class SettingsForm : Form
     private List<WorkflowRule> _rules;
     private readonly Label _rulesSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Anchor = AnchorStyles.Left, Margin = new Padding(8, 7, 0, 4) };
 
-    public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable, string? viewerLogin = null)
+    /// <param name="config">The settings now.</param>
+    /// <param name="accountState">The sign-in of an account in words, for example "Signed in as octo-dev."</param>
+    /// <param name="startup">Start with Windows now.</param>
+    /// <param name="updatesAvailable">True for an installed copy, which can update itself.</param>
+    /// <param name="viewerLogin">The signed-in user of an account, for Only my runs. Null: not known.</param>
+    public SettingsForm(
+        AppConfig config, Func<AccountConfig, string> accountState, StartupState startup, bool updatesAvailable, Func<AccountConfig, string?>? viewerLogin = null)
     {
         _config = config.Clone();
+        _config.Normalize();
+        _accountState = accountState;
+        _viewerLogin = viewerLogin ?? (_ => null);
+        _accountList = _config.Accounts.Select(a => a.Clone()).ToList();
         _rules = _config.WorkflowRules.Select(r => new WorkflowRule(r.Pattern, r.Notify)).ToList();
         var policy = _config.Policy;
 
@@ -157,35 +172,60 @@ internal sealed class SettingsForm : Form
             grid.SetColumnSpan(line, 2);
         }
 
+        // Accounts: a list with its buttons. The owner, repositories and filters of an account are in Edit.
         var watch = Page("Watch");
-        Heading(watch, "Account");
-        var who = new Label { Text = account, AutoSize = true, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 4) };
-        watch.Controls.Add(who);
-        watch.SetColumnSpan(who, 2);
-        Row(watch, "&Owner:", _owner, policy.Owner is null ? "User or organization. Empty: your own account." : PolicySettings.Note);
-        Row(watch, "&Repositories:", _repos, policy.Repos is null ? "Comma-separated names. Empty: all with recent pushes." : PolicySettings.Note);
-        _owner.Enabled = policy.Owner is null;
-        _repos.Enabled = policy.Repos is null;
+        Heading(watch, "Accounts");
+        _accounts.AccessibleName = "Accounts";
+        _accounts.AccessibleDescription = $"Up to {AppConfig.MaxAccounts} accounts, on github.com or a GitHub Enterprise Server. Each has its own section in the panel. Enter edits the selected account.";
+        _accounts.Height = Theme.Scaled(96);
+        _accounts.Dock = DockStyle.Fill;
+        _accounts.Margin = new Padding(0, 0, 0, 4);
+        watch.Controls.Add(_accounts);
+        watch.SetColumnSpan(_accounts, 2);
+        var accountButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        accountButtons.Controls.AddRange(new Control[] { _addAccount, _editAccount, _removeAccount, _moveUp, _moveDown });
+        watch.Controls.Add(accountButtons);
+        watch.SetColumnSpan(accountButtons, 2);
+        _accountNote.MaximumSize = new Size(Theme.Scaled(460), 0);
+        _accountNote.ForeColor = SystemColors.GrayText;
+        _accountNote.Margin = new Padding(0, 2, 0, 6);
+        _accountNote.AccessibleRole = AccessibleRole.StaticText;
+        watch.Controls.Add(_accountNote);
+        watch.SetColumnSpan(_accountNote, 2);
+        _addAccount.AccessibleDescription = "Adds an account on github.com or on a GitHub Enterprise Server.";
+        // The account dialog opens after the click returns, so screen readers and UI Automation get the click done first.
+        _addAccount.Click += (_, _) => BeginInvoke(AddAccount);
+        _editAccount.Click += (_, _) => BeginInvoke(EditAccount);
+        _removeAccount.Click += (_, _) => RemoveAccount();
+        _moveUp.Click += (_, _) => MoveAccount(-1);
+        _moveDown.Click += (_, _) => MoveAccount(1);
+        _accounts.SelectedIndexChanged += (_, _) => SyncAccountButtons();
+        _accounts.DoubleClick += (_, _) => EditAccount();
+        _accounts.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                EditAccount();
+                e.Handled = e.SuppressKeyPress = true;
+            }
+        };
+
+        Heading(watch, "Runs");
         Row(watch, "&Look back (days):", _lookback);
         Row(watch, "Runs &shown:", _runCount);
         Check(watch, _hidePassing);
-        Row(watch, "&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
-        // Only my runs and My pull requests share one line, so the Watch tab stays short (the window fits 700 pixels).
+
+        // My pull requests: both switches on one line, so the Watch tab stays short (the window fits 700 pixels).
         var mine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        _onlyMine.Margin = new Padding(0, 4, 16, 4);
         _showPullRequests.Margin = new Padding(0, 4, 8, 4);
         _notifyPullRequests.Margin = new Padding(0, 4, 0, 4);
-        _showPullRequests.AccessibleDescription = "Your open pull requests with their checks, and the ones that wait for your review, below Recent runs.";
+        _showPullRequests.AccessibleDescription = "Your open pull requests with their checks, and the ones that wait for your review, below Recent runs of each account.";
         _notifyPullRequests.AccessibleName = "Notify about my pull requests";
         _notifyPullRequests.AccessibleDescription = "When checks fail or turn green, and when someone asks for your review. Needs: show my pull requests.";
         _showPullRequests.CheckedChanged += (_, _) => _notifyPullRequests.Enabled = _showPullRequests.Checked;
-        mine.Controls.AddRange(new Control[] { _onlyMine, _showPullRequests, _notifyPullRequests });
+        mine.Controls.AddRange(new Control[] { _showPullRequests, _notifyPullRequests });
         watch.Controls.Add(mine);
         watch.SetColumnSpan(mine, 2);
-        Note(watch, _onlyMine, string.IsNullOrEmpty(viewerLogin)
-            ? "RunnerTray does not know your GitHub login yet, so all runs are shown."
-            : $"Runs started by {viewerLogin}.");
-        Row(watch, "Pi&nned repositories:", _pinned, "Comma-separated names. Their runs come first.");
         Row(watch, "Refresh when &idle (seconds):", _refresh, "Running jobs always refresh every 15 seconds.");
 
         var runners = Page("Runners");
@@ -366,16 +406,12 @@ internal sealed class SettingsForm : Form
         root.Controls.Add(tabs);
         root.Controls.Add(buttons);
         Controls.Add(root);
-        ActiveControl = _owner;
+        ActiveControl = _accounts;
 
-        _owner.Text = _config.Owner;
-        _repos.Text = string.Join(", ", _config.Repos);
+        ShowAccounts(0);
         _lookback.Value = _config.LookbackDays;
         _runCount.Value = _config.RunCount;
         _hidePassing.Checked = _config.HidePassingRuns;
-        _branches.Text = string.Join(", ", _config.BranchFilter);
-        _onlyMine.Checked = _config.OnlyMyRuns;
-        _pinned.Text = string.Join(", ", _config.PinnedRepos);
         _showPullRequests.Checked = _config.ShowPullRequests;
         _notifyPullRequests.Checked = _config.NotifyPullRequests;
         _notifyPullRequests.Enabled = _config.ShowPullRequests;
@@ -477,14 +513,10 @@ internal sealed class SettingsForm : Form
         {
             if (_imported is not null) return _imported; // Import settings closed the window with the imported settings
 
-            _config.Owner = _owner.Text;
-            _config.Repos = _repos.Text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            _config.Accounts = _accountList.Select(a => a.Clone()).ToList();
             _config.LookbackDays = (int)_lookback.Value;
             _config.RunCount = (int)_runCount.Value;
             _config.HidePassingRuns = _hidePassing.Checked;
-            _config.BranchFilter = SplitList(_branches.Text);
-            _config.OnlyMyRuns = _onlyMine.Checked;
-            _config.PinnedRepos = SplitList(_pinned.Text);
             _config.ShowPullRequests = _showPullRequests.Checked;
             _config.NotifyPullRequests = _notifyPullRequests.Checked;
             _config.Hotkey = _hotkey.SelectedItem is string picked && picked != HotkeyOff ? picked : "";
@@ -618,8 +650,111 @@ internal sealed class SettingsForm : Form
         var n => $"{n} rules",
     };
 
+    // ---------- accounts ----------
+
+    /// <summary>Fills the account list and selects one.</summary>
+    private void ShowAccounts(int select)
+    {
+        _accounts.BeginUpdate();
+        _accounts.Items.Clear();
+        foreach (var account in _accountList)
+        {
+            _accounts.Items.Add(account.Describe());
+        }
+
+        _accounts.EndUpdate();
+        _accounts.SelectedIndex = Math.Clamp(select, 0, _accountList.Count - 1);
+        SyncAccountButtons();
+    }
+
+    private void SyncAccountButtons()
+    {
+        var i = _accounts.SelectedIndex;
+        _addAccount.Enabled = _accountList.Count < AppConfig.MaxAccounts;
+        _editAccount.Enabled = i >= 0;
+        _removeAccount.Enabled = i >= 0 && _accountList.Count > 1; // at least one account is watched
+        _moveUp.Enabled = i > 0;
+        _moveDown.Enabled = i >= 0 && i < _accountList.Count - 1;
+        _accountNote.Text = i < 0 ? "" : _accountState(_accountList[i]);
+    }
+
+    private void AddAccount()
+    {
+        if (_accountList.Count >= AppConfig.MaxAccounts)
+        {
+            return;
+        }
+
+        if (ShowAccountForm(AccountConfig.Create(""), adding: true) is { } added)
+        {
+            _accountList.Add(added);
+            ShowAccounts(_accountList.Count - 1);
+        }
+    }
+
+    /// <summary>Settings, Watch: the edit dialog of the selected account. Also opened by Enter and a double-click.</summary>
+    private void EditAccount()
+    {
+        var i = _accounts.SelectedIndex;
+        if (i < 0)
+        {
+            return;
+        }
+
+        if (ShowAccountForm(_accountList[i], adding: false) is { } edited)
+        {
+            _accountList[i] = edited;
+            ShowAccounts(i);
+        }
+    }
+
+    private AccountConfig? ShowAccountForm(AccountConfig account, bool adding)
+    {
+        // The Owner and Repos policies set the first github.com account; the AllowedHosts policy limits the servers.
+        var policyAccount = _accountList.FirstOrDefault(a => a.IsDotCom)?.Id == account.Id;
+        using var form = new AccountForm(account, adding, _viewerLogin(account), _config.Policy, policyAccount);
+        return form.ShowDialog(this) == DialogResult.OK ? form.Result : null;
+    }
+
+    private void RemoveAccount()
+    {
+        var i = _accounts.SelectedIndex;
+        if (i < 0 || _accountList.Count <= 1)
+        {
+            return;
+        }
+
+        var answer = MessageBox.Show(this, $"Remove {_accountList[i].Describe()}? Its sign-in on this PC is removed when you save.",
+            "Remove account - RunnerTray", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (answer == DialogResult.Yes)
+        {
+            _accountList.RemoveAt(i);
+            ShowAccounts(Math.Min(i, _accountList.Count - 1));
+        }
+    }
+
+    private void MoveAccount(int by)
+    {
+        var i = _accounts.SelectedIndex;
+        var j = i + by;
+        if (i < 0 || j < 0 || j >= _accountList.Count)
+        {
+            return;
+        }
+
+        (_accountList[i], _accountList[j]) = (_accountList[j], _accountList[i]);
+        ShowAccounts(j);
+        _accounts.Focus();
+    }
+
     private static List<string> SplitList(string text) =>
         text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    /// <summary>The account list: Enter edits the selected account instead of saving the settings.</summary>
+    private sealed class AccountList : ListBox
+    {
+        protected override bool IsInputKey(Keys keyData) => keyData == Keys.Enter || base.IsInputKey(keyData);
+    }
 
     /// <summary>A tab control as big as its largest page, so the window sizes itself like the other dialogs.</summary>
     private sealed class FittingTabControl : TabControl

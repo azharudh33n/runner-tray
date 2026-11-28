@@ -13,7 +13,6 @@ internal sealed class TrayApp : ApplicationContext
     private readonly StartOptions _options;
     private readonly SynchronizationContext _ui;
     private readonly Services? _services;
-    private readonly IDataSource _source;
     private readonly Updater _updater = new();
     private readonly NotifyIcon _icon;
     private readonly Toasts? _toasts; // null in demo mode and UI tests, or when Windows has no toasts: balloons then
@@ -27,25 +26,22 @@ internal sealed class TrayApp : ApplicationContext
     private readonly FileSystemWatcher? _configWatcher;
     private readonly System.Windows.Forms.Timer _configDebounce = new() { Interval = 700 };
     private readonly ToolStripMenuItem _signInItem = new();
+    private readonly ToolStripMenuItem _openItem = new("Open in &GitHub");
     private readonly ToolStripMenuItem _updateItem = new() { Visible = false };
     private readonly ToolStripMenuItem _startupItem = new("Start with &Windows") { CheckOnClick = true }; // CheckOnClick: screen readers hear "checked" or "not checked"
     private readonly HotkeyWindow _hotkey = new();
 
     private AppConfig _config;
-    private Snapshot? _last;
+    private List<Watch> _watches = new(); // one per account, in the order of the settings
     private IReadOnlyList<LocalJob> _local = Array.Empty<LocalJob>();
     private bool _fetching;
     private bool _refreshAgain;
     private bool _locked;
-    private int _failuresInRow;
-    private string _runsSignature = "";
-    private DateTimeOffset _lastChange = DateTimeOffset.Now;
     private string? _balloonUrl;
     private (NotificationMessage Message, ToolTipIcon Icon, DateTime At)? _balloonShown; // to combine balloons of one refresh
     private DateTime _lastProblemBalloon = DateTime.MinValue;
     private DateTime _ignoreConfigUntil = DateTime.MinValue;
     private string? _hotkeyProblemShown;
-    private NotificationMemory _notified = NotificationMemory.Empty;
     private bool _demoStartup; // demo and UI tests never touch the real Start with Windows entry
 
     // Team screen and CCTray feed.
@@ -69,27 +65,19 @@ internal sealed class TrayApp : ApplicationContext
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
         _popup.RefreshRequested += (_, _) => RefreshNow();
         _popup.BannerActionRequested += (_, a) => OnBannerAction(a);
-        _popup.JobsLoader = (run, ct) => _source!.FetchJobsAsync(run, ct); // _source is set below, before the panel can open.
+        _popup.JobsLoader = (run, ct) => WatchFor(run).Source.FetchJobsAsync(run, ct);
         ApplyAppearance();
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
-        if (options.Demo)
-        {
-            _source = new DemoSource();
-        }
-        else
+        if (!options.Demo)
         {
             _services = Services.Create(_config);
-            _source = _services.Source;
-            _services.SignedIn.Changed += (_, _) => Post(OnSignInChanged);
-            if (SnapshotStore.Load() is { } saved)
-            {
-                _services.Source.Seed(saved);
-                _last = RunFilter.Apply(saved, _config, null); // the login is known after the first refresh
-                _popup.FilterNote = RunFilter.Note(_config, null);
-                _popup.ShowSnapshot(_last);
-            }
+            _services.SignInChanged += (_, account) => Post(() => OnSignInChanged(account.Account.Id));
+        }
 
+        BuildWatches(); // shows the data saved in the last session, until the first refresh finishes
+        if (!options.Demo)
+        {
             _configWatcher = WatchConfig();
             Uninstall.RepairStartup();
         }
@@ -113,7 +101,7 @@ internal sealed class TrayApp : ApplicationContext
         };
 
         // Toasts register RunnerTray with Windows (registry), so demo mode and UI tests never use them.
-        _toasts = options.Demo ? null : Toasts.TryCreate();
+        _toasts = options.Demo ? null : Toasts.TryCreate(() => GitHubHosts.Enterprise(_config));
         if (_toasts is not null)
         {
             _toasts.OnActivated(command => Post(() => OnToastActivated(command)));
@@ -153,6 +141,8 @@ internal sealed class TrayApp : ApplicationContext
             case "diagnostics": Post(OpenDiagnostics); break;
             case "workflow-rules": Post(() => { using var f = new WorkflowRulesForm(_config.WorkflowRules, new[] { "docs-portal" }); f.ShowDialog(); }); break;
             case "welcome": Post(ShowWelcome); break;
+            case "account": Post(() => { using var f = new AccountForm(_config.Accounts[^1], adding: false); f.ShowDialog(); }); break;
+            case "enterprise-signin": Post(() => { using var f = new EnterpriseSignInForm(_config.Accounts[^1], canUseApp: false); f.ShowDialog(); }); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
             case "menu": Post(ShowMenuForTest); break;
             case "team-screen": Post(OpenTeamScreen); break;
@@ -192,19 +182,91 @@ internal sealed class TrayApp : ApplicationContext
 
     private void OnBannerAction(BannerAction action)
     {
+        // The banner is about one account (the first one with a problem).
+        var watch = _watches.FirstOrDefault(w => w.Account.Id == _popup.BannerAccountId) ?? _watches[0];
         switch (action)
         {
-            case BannerAction.SignIn: SignIn(); break;
-            case BannerAction.Install: Proc.Open(_last?.InstallUrl ?? GitHubAppInfo.InstallUrl); break;
+            case BannerAction.SignIn: SignIn(accountId: watch.Account.Id); break;
+            case BannerAction.Install: Proc.Open(watch.Last?.InstallUrl ?? GitHubAppInfo.InstallUrl); break;
             case BannerAction.Retry: RefreshNow(); break;
-            case BannerAction.Status: Proc.Open("https://www.githubstatus.com/"); break;
+            case BannerAction.Status: Proc.Open(watch.Account.IsDotCom ? "https://www.githubstatus.com/" : GitHubHosts.Web(watch.Account.Host)); break;
             case BannerAction.Settings: OpenSettings(); break;
             case BannerAction.Diagnostics: OpenDiagnostics(); break;
             case BannerAction.Authorize or BannerAction.ChooseRepositories or BannerAction.FixPermission:
-                Proc.Open(_last?.Access?.Url ?? _popup.PullRequestHint?.Url ?? GitHubAppInfo.InstallUrl); // a github.com page, checked in AccessCheck
+                // A page on github.com or on the account's server, checked in AccessCheck.
+                Proc.Open(watch.Last?.Access?.Url ?? _popup.PullRequestHint?.Url
+                    ?? (watch.Account.IsDotCom ? GitHubAppInfo.InstallUrl : GitHubHosts.Web(watch.Account.Host)));
                 break;
         }
     }
+
+    // ---------- accounts ----------
+
+    /// <summary>
+    /// One watch per account in the settings. A watch whose account is still there keeps its data and memory;
+    /// a new one shows the data saved in the last session until its first refresh.
+    /// </summary>
+    private void BuildWatches()
+    {
+        var old = _watches;
+        var next = new List<Watch>();
+        foreach (var account in _config.Accounts)
+        {
+            var services = _services?.Find(account.Id);
+            // A server the organization does not allow (AllowedHosts policy): never used, the section says why.
+            var refused = AppConfig.HostRefused(_config.Policy, account.Host);
+            var watch = old.FirstOrDefault(w => w.Account.Id == account.Id && ReferenceEquals(w.Services, services) && (w.Source is BlockedSource) == (refused is not null));
+            if (watch is null)
+            {
+                IDataSource source = refused is not null ? new BlockedSource(account, refused)
+                    : services?.Source ?? (IDataSource)new DemoSource(enterprise: !account.IsDotCom);
+                watch = new Watch(account, source, services);
+                if (services is not null && SnapshotStore.Load(AccountPaths.SnapshotPath(account.Id)) is { } saved)
+                {
+                    services.Source.Seed(saved);
+                    watch.Last = RunFilter.Apply(saved, _config.ForAccount(account), null); // the login is known after the first refresh
+                }
+            }
+
+            watch.Account = account;
+            next.Add(watch);
+        }
+
+        _watches = next;
+        ShowPanel();
+    }
+
+    /// <summary>Every account that has data, in its own section of the panel.</summary>
+    private void ShowPanel()
+    {
+        var sections = _watches
+            .Where(w => w.Last is not null)
+            .Select(w => new PanelSection(w.Account, w.Last!, RunFilter.Note(_config.ForAccount(w.Account), w.Login)))
+            .ToList();
+        if (sections.Count > 0) _popup.ShowAccounts(sections);
+    }
+
+    /// <summary>The account a run belongs to, for its jobs. The first account when it is not known.</summary>
+    private Watch WatchFor(RunInfo run) =>
+        _watches.FirstOrDefault(w => w.Last?.Runs.Contains(run) == true) ?? _watches[0];
+
+    /// <summary>A run in any account's last refresh, by its ID (and page, when known: IDs of two servers can be the same).</summary>
+    private (Watch? Watch, RunInfo? Run) FindRun(long id, string? url)
+    {
+        foreach (var exact in new[] { true, false })
+        {
+            foreach (var watch in _watches)
+            {
+                var run = watch.Last?.Runs.FirstOrDefault(r => r.Id == id && (!exact || url is null || r.Url == url));
+                if (run is not null) return (watch, run);
+            }
+        }
+
+        return (null, null);
+    }
+
+    /// <summary>"Work: Build failed" when there is more than one account.</summary>
+    private string Titled(string title, Watch watch) => AccountLabels.Prefix(title, watch.Account.DisplayName, _watches.Count);
 
     // ---------- refreshing ----------
 
@@ -220,46 +282,29 @@ internal sealed class TrayApp : ApplicationContext
         _ = RefreshAsync();
     }
 
+    /// <summary>Refreshes every account, one after another (never in parallel), and shows each as soon as it is read.</summary>
     private async Task RefreshAsync()
     {
         _fetching = true;
         _pollTimer.Stop();
         try
         {
-            var fetched = await _source.FetchAsync(CancellationToken.None);
-
-            // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
-            // The source keeps every run it read, unfiltered; stale snapshots carry that data, so they are filtered too.
-            var snapshot = RunFilter.Apply(fetched, _config, ViewerLogin);
-            _popup.FilterNote = RunFilter.Note(_config, ViewerLogin);
-            _failuresInRow = snapshot.Failure is FailureKind.Offline or FailureKind.ServerError or FailureKind.Unexpected
-                ? _failuresInRow + 1
-                : 0;
-
-            if (snapshot.Failure == FailureKind.None)
+            foreach (var watch in _watches.ToList())
             {
-                var signature = string.Join(",", snapshot.Runs.Select(r => $"{r.Id}:{r.State}"));
-                if (signature != _runsSignature)
+                try
                 {
-                    _runsSignature = signature;
-                    _lastChange = DateTimeOffset.Now;
+                    await RefreshAccountAsync(watch);
+                }
+                catch (Exception ex)
+                {
+                    Problems.Report("Refresh failed", ex);
+                    watch.FailuresInRow++;
                 }
 
-                Notify(snapshot);
-                NotifyRunnerHealth(snapshot, fetched.Runs);
-                SnapshotStore.Save(fetched); // unfiltered, so a wider filter after a restart still has runs to show
-                StartPullRequests();
+                ShowPanel();
+                UpdateIcon();
+                ShowOnTeamScreenAndFeed();
             }
-
-            _last = snapshot;
-            _popup.ShowSnapshot(snapshot);
-            ShowOnTeamScreenAndFeed(snapshot);
-            UpdateIcon();
-        }
-        catch (Exception ex)
-        {
-            Problems.Report("Refresh failed", ex);
-            _failuresInRow++;
         }
         finally
         {
@@ -276,18 +321,53 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
-    /// <summary>The signed-in user's login for "Only my runs". Null in demo mode and until the first refresh.</summary>
-    private string? ViewerLogin => _services?.Source.Login;
+    private async Task RefreshAccountAsync(Watch watch)
+    {
+        var fetched = await watch.Source.FetchAsync(CancellationToken.None);
 
+        // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
+        // The source keeps every run it read, unfiltered; stale snapshots carry that data, so they are filtered too.
+        var view = _config.ForAccount(watch.Account);
+        var snapshot = RunFilter.Apply(fetched, view, watch.Login);
+        watch.FailuresInRow = snapshot.Failure is FailureKind.Offline or FailureKind.ServerError or FailureKind.Unexpected
+            ? watch.FailuresInRow + 1
+            : 0;
+
+        if (snapshot.Failure == FailureKind.None)
+        {
+            var signature = string.Join(",", snapshot.Runs.Select(r => $"{r.Id}:{r.State}"));
+            if (signature != watch.RunsSignature)
+            {
+                watch.RunsSignature = signature;
+                watch.LastChange = DateTimeOffset.Now;
+            }
+
+            Notify(watch, snapshot, view);
+            NotifyRunnerHealth(watch, snapshot, fetched.Runs, view);
+            if (!_options.Demo)
+            {
+                // Unfiltered, so a wider filter after a restart still has runs to show.
+                SnapshotStore.Save(fetched, AccountPaths.SnapshotPath(watch.Account.Id));
+            }
+
+            StartPullRequests(watch);
+        }
+
+        watch.Last = snapshot;
+    }
+
+    /// <summary>The next refresh: the soonest any account needs (running builds, rate limits, back-off).</summary>
     private void Schedule()
     {
-        if (_locked || _last is null)
+        var known = _watches.Where(w => w.Last is not null).ToList();
+        if (_locked || known.Count == 0)
         {
             return;
         }
 
-        var next = PollPolicy.Next(_last, _config.RefreshSeconds, DateTimeOffset.Now - _lastChange, _failuresInRow,
-            _services?.Api.MinPollInterval, DateTimeOffset.Now);
+        var now = DateTimeOffset.Now;
+        var next = known.Min(w => PollPolicy.Next(w.Last!, _config.RefreshSeconds, now - w.LastChange, w.FailuresInRow,
+            w.Services?.Api.MinPollInterval, now));
         _pollTimer.Interval = (int)Math.Clamp(next.TotalMilliseconds, 5000, int.MaxValue);
         _pollTimer.Start();
     }
@@ -296,7 +376,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         try
         {
-            _local = await _source.FetchLocalAsync(CancellationToken.None);
+            _local = await _watches[0].Source.FetchLocalAsync(CancellationToken.None); // the Docker settings are the same for every account
             _popup.ShowLocal(_local);
             UpdateIcon();
         }
@@ -322,7 +402,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             _locked = false;
             _localTimer.Start();
-            if (_prSource is { Stopped: false }) _prTimer.Start();
+            if (_watches.Any(w => w.PrSource is { Stopped: false })) _prTimer.Start();
             Log.Info("Screen unlocked: refreshing.");
             RefreshNow();
         }
@@ -381,12 +461,13 @@ internal sealed class TrayApp : ApplicationContext
 
     // ---------- notifications and icon ----------
 
-    private void Notify(Snapshot snapshot)
+    private void Notify(Watch watch, Snapshot snapshot, AppConfig view)
     {
-        var result = NotificationPolicy.Evaluate(_notified, snapshot, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
-        _notified = result.Memory;
+        var result = NotificationPolicy.Evaluate(watch.Notified, snapshot, view, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
+        watch.Notified = result.Memory;
         if (NotificationPolicy.Message(result.Notifications, snapshot.Owner) is { } message)
         {
+            message = message with { Title = Titled(message.Title, watch) };
             Show(message, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info);
         }
     }
@@ -407,14 +488,14 @@ internal sealed class TrayApp : ApplicationContext
     /// <summary>Opens the failed job's logs. Reads the run's jobs once (one request, on click); else opens the run.</summary>
     private async Task OpenLogsAsync(ToastCommand command)
     {
-        var run = _last?.Runs.FirstOrDefault(r => r.Id == command.RunId);
+        var (watch, run) = FindRun(command.RunId, command.Url);
         JobsResult? jobs = null;
-        if (run is not null && run.State == RunState.Failure)
+        if (watch is not null && run is not null && run.State == RunState.Failure)
         {
             try
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-                jobs = await _source.FetchJobsAsync(run, timeout.Token);
+                jobs = await watch.Source.FetchJobsAsync(run, timeout.Token);
             }
             catch (Exception ex)
             {
@@ -542,68 +623,45 @@ internal sealed class TrayApp : ApplicationContext
         Balloon("RunnerTray", message, ToolTipIcon.Warning, null);
     });
 
+    /// <summary>The worst state of all accounts. Busy runners on this PC count for the first account.</summary>
     private void UpdateIcon()
     {
-        var s = _last;
-        TrayState state;
-        string tip;
-        if (s is null)
+        var busyHere = _local.Count(j => j.Busy);
+        var status = TrayStatus.Worst(_watches
+            .Select((w, i) => (w.Account.DisplayName, TrayStatus.For(w.Last, i == 0 ? busyHere : 0)))
+            .ToList());
+        var tip = status.Tip;
+        if (_local.Count > 0 && status.State is TrayState.Idle or TrayState.Busy or TrayState.Failing)
         {
-            state = TrayState.Unknown;
-            tip = "loading…";
-        }
-        else if (s.Failure == FailureKind.SignInRequired)
-        {
-            state = TrayState.Error;
-            tip = "sign in needed";
-        }
-        else if (s.Failure is FailureKind.Offline)
-        {
-            state = TrayState.Unknown;
-            tip = "offline";
-        }
-        else if (s.Failure != FailureKind.None)
-        {
-            state = TrayState.Error;
-            tip = s.Failure == FailureKind.RateLimited ? "paused (rate limit)" : "GitHub problem";
-        }
-        else
-        {
-            var failing = RunLogic.Failing(s.Runs).Count;
-            var running = s.Runs.Count(r => r.State == RunState.Running) + _local.Count(j => j.Busy);
-            state = failing > 0 ? TrayState.Failing : running > 0 ? TrayState.Busy : TrayState.Idle;
-            tip = failing > 0 ? $"{failing} failing" : running > 0 ? $"{running} running" : "all passing";
-            if (_local.Count > 0)
-            {
-                tip += $" · this PC {_local.Count(j => j.Busy)}/{_local.Count} busy";
-            }
+            tip += $" · this PC {busyHere}/{_local.Count} busy";
         }
 
-        _icon.Icon = Icons.Get(state);
+        _icon.Icon = Icons.Get(status.State);
         var text = $"RunnerTray: {tip}";
         _icon.Text = text.Length > 63 ? text[..63] : text; // NotifyIcon limit
     }
 
     // ---------- runner health ----------
 
-    private RunnerHealthMemory _health = RunnerHealthMemory.Empty;
-
     /// <summary>Alerts for runners offline too long, runs waiting too long and stopped containers on this PC.</summary>
+    /// <param name="watch">The account. Containers on this PC are checked with the first account only, so each is told once.</param>
     /// <param name="snapshot">The refresh, after the scope filters.</param>
     /// <param name="allRuns">Every run read, unfiltered: a stopped container's job can be in any of them.</param>
-    private void NotifyRunnerHealth(Snapshot snapshot, IReadOnlyList<RunInfo> allRuns)
+    /// <param name="view">The settings as the account sees them.</param>
+    private void NotifyRunnerHealth(Watch watch, Snapshot snapshot, IReadOnlyList<RunInfo> allRuns, AppConfig view)
     {
         _popup.RunnerWaitingMinutes = _config.AlertJobWaiting ? _config.JobWaitingMinutes : 0;
 
         // Null: the containers on this PC are unknown now (not set up, or Docker not reachable), so none "stopped".
         var now = DateTimeOffset.Now;
-        var local = _options.Demo || (_config.DockerJobLabel.Length > 0 && _services?.Docker.Available != false) ? _local : null;
-        var result = RunnerHealth.Evaluate(_health, snapshot, local, _config, now, WindowsQuietState.IsQuiet());
+        var first = ReferenceEquals(watch, _watches.FirstOrDefault());
+        var local = first && (_options.Demo || (_config.DockerJobLabel.Length > 0 && _services?.Docker.Available != false)) ? _local : null;
+        var result = RunnerHealth.Evaluate(watch.Health, snapshot, local, view, now, WindowsQuietState.IsQuiet());
         var (memory, stopped) = RunnerHealth.TakeStopped(result.Memory, now);
-        _health = memory;
+        watch.Health = memory;
         if (!result.Silent && (result.Alerts.Count > 0 || stopped.Count > 0))
         {
-            _ = ShowRunnerAlertsAsync(result.Alerts, stopped, allRuns, snapshot);
+            _ = ShowRunnerAlertsAsync(watch, result.Alerts, stopped, allRuns, snapshot);
         }
     }
 
@@ -613,19 +671,19 @@ internal sealed class TrayApp : ApplicationContext
     /// most one jobs request per incident, through ApiClient with ETags.
     /// </summary>
     private async Task ShowRunnerAlertsAsync(
-        IReadOnlyList<RunnerAlert> alerts, IReadOnlyList<StoppedContainer> stopped, IReadOnlyList<RunInfo> allRuns, Snapshot snapshot)
+        Watch watch, IReadOnlyList<RunnerAlert> alerts, IReadOnlyList<StoppedContainer> stopped, IReadOnlyList<RunInfo> allRuns, Snapshot snapshot)
     {
         try
         {
             alerts = alerts.Concat(await RunnerHealth.ResolveStoppedAsync(
-                stopped, allRuns, run => _source.FetchJobsAsync(run, CancellationToken.None), DateTimeOffset.Now)).ToList();
+                stopped, allRuns, run => watch.Source.FetchJobsAsync(run, CancellationToken.None), DateTimeOffset.Now)).ToList();
             var withLabels = new List<RunnerAlert>(alerts.Count);
             var reads = 0;
             foreach (var alert in alerts)
             {
                 if (alert.Kind == RunnerAlertKind.JobWaiting && alert.Run is { } run && reads++ < RunnerHealth.MaxLines)
                 {
-                    var jobs = await _source.FetchJobsAsync(run, CancellationToken.None);
+                    var jobs = await watch.Source.FetchJobsAsync(run, CancellationToken.None);
                     withLabels.Add(alert with { Labels = RunnerHealth.WaitingLabels(jobs) });
                 }
                 else
@@ -637,7 +695,7 @@ internal sealed class TrayApp : ApplicationContext
             foreach (var alert in withLabels) Log.Info($"Runner alert: {RunnerHealth.Line(alert)}");
             if (RunnerHealth.Message(withLabels, snapshot) is { } message && !_options.Demo) // demo mode shows no real notifications
             {
-                Balloon(message.Title, message.Text, message.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info, message.Url);
+                Balloon(Titled(message.Title, watch), message.Text, message.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info, message.Url);
             }
         }
         catch (Exception ex)
@@ -651,11 +709,9 @@ internal sealed class TrayApp : ApplicationContext
 
     // A little longer than the source's minimum interval, so each tick finds a refresh due.
     private readonly System.Windows.Forms.Timer _prTimer = new() { Interval = (int)(PullRequestSource.MinInterval + TimeSpan.FromSeconds(5)).TotalMilliseconds };
-    private PullRequestSource? _prSource; // made after the first refresh, when the login is known; one per account
-    private PullRequestMemory _prMemory = PullRequestMemory.Empty;
     private bool _prFetching;
 
-    /// <summary>Wires My pull requests: the panel section, its open or closed state and its own timer.</summary>
+    /// <summary>Wires My pull requests: the panel sections, their open or closed state and one timer for every account.</summary>
     private void SetUpPullRequests()
     {
         _popup.PullRequestsCollapsed = _config.PullRequestsCollapsed;
@@ -665,73 +721,49 @@ internal sealed class TrayApp : ApplicationContext
             TrySaveConfig(); // remembered; demo mode saves nothing
         };
         _prTimer.Tick += async (_, _) => await RefreshPullRequestsAsync();
-        if (_options.Demo && _config.ShowPullRequests)
+        ShowDemoPullRequests();
+    }
+
+    /// <summary>Demo mode: the made-up pull requests, in the first account's section.</summary>
+    private void ShowDemoPullRequests()
+    {
+        if (_options.Demo && _watches.Count > 0 && _watches[0].Source is DemoSource demo)
         {
-            _popup.ShowPullRequests(((DemoSource)_source).PullRequests());
+            _popup.ShowPullRequests(_config.ShowPullRequests ? demo.PullRequests() : null, _watches[0].Account.Id);
         }
     }
 
     /// <summary>
-    /// After a good refresh: starts reading pull requests once the login is known. The source reads at most every
-    /// two minutes, so a run refresh never reads pull requests more often.
+    /// After a good refresh of an account: starts reading its pull requests once its login is known. Each account
+    /// has its own source (its own server and login), read at most every two minutes, one account after another.
     /// </summary>
-    private void StartPullRequests()
+    private void StartPullRequests(Watch watch)
     {
-        if (_services is null || !_config.ShowPullRequests || _prSource is not null || _locked)
+        if (watch.Services is not { } services || !_config.ShowPullRequests || watch.PrSource is not null || _locked)
         {
             return;
         }
 
-        _prSource = new PullRequestSource(_services.Api, ViewerLogin ?? "");
+        watch.PrSource = new PullRequestSource(services.Api, watch.Login ?? "");
         _prTimer.Start();
         _ = RefreshPullRequestsAsync();
     }
 
-    /// <summary>Reads pull requests (bounded by the source), updates the panel and notifies about changes.</summary>
+    /// <summary>Reads pull requests of every account that is due (bounded by each source), updates the panel and notifies.</summary>
     private async Task RefreshPullRequestsAsync()
     {
-        if (_prSource is not { } source || _prFetching || _locked || !source.Due)
+        if (_prFetching || _locked)
         {
             return;
-        }
-
-        if (_services?.Api.PausedUntil is { } paused && paused > DateTimeOffset.UtcNow)
-        {
-            return; // GitHub asked to wait: the run refresh shows why
         }
 
         _prFetching = true;
         try
         {
-            var result = await source.FetchAsync(CancellationToken.None);
-            if (!ReferenceEquals(source, _prSource))
+            foreach (var watch in _watches.ToList())
             {
-                return; // signed out or turned off while reading
+                await RefreshPullRequestsAsync(watch);
             }
-
-            if (result.PermissionProblem is { } problem)
-            {
-                _popup.PullRequestHint = problem; // once; polling stops until the settings change
-                _prTimer.Stop();
-            }
-
-            if (result.Error is null && result.Requests > 0)
-            {
-                var (memory, events) = PullRequestNotifications.Evaluate(
-                    _prMemory, result.PullRequests, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
-                _prMemory = memory;
-                if (PullRequestNotifications.Message(events) is { } message)
-                {
-                    Show(message, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info);
-                }
-            }
-
-            _popup.ShowPullRequests(result);
-        }
-        catch (Exception ex)
-        {
-            // Pull requests must never break the run refresh.
-            Log.Error("Reading pull requests failed", ex);
         }
         finally
         {
@@ -739,8 +771,54 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
+    private async Task RefreshPullRequestsAsync(Watch watch)
+    {
+        if (watch.PrSource is not { } source || !source.Due)
+        {
+            return;
+        }
+
+        if (watch.Services?.Api.PausedUntil is { } paused && paused > DateTimeOffset.UtcNow)
+        {
+            return; // GitHub asked to wait: the run refresh shows why
+        }
+
+        try
+        {
+            var result = await source.FetchAsync(CancellationToken.None);
+            if (!ReferenceEquals(source, watch.PrSource))
+            {
+                return; // signed out or turned off while reading
+            }
+
+            if (result.PermissionProblem is { } problem)
+            {
+                _popup.PullRequestHint = problem; // once; this account's polling stops until the settings change
+            }
+
+            if (result.Error is null && result.Requests > 0)
+            {
+                var (memory, events) = PullRequestNotifications.Evaluate(
+                    watch.PrMemory, result.PullRequests, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
+                watch.PrMemory = memory;
+                if (PullRequestNotifications.Message(events) is { } message)
+                {
+                    message = message with { Title = Titled(message.Title, watch) };
+                    Show(message, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info);
+                }
+            }
+
+            _popup.ShowPullRequests(result, watch.Account.Id);
+        }
+        catch (Exception ex)
+        {
+            // Pull requests must never break the run refresh.
+            Log.Error("Reading pull requests failed", ex);
+        }
+    }
+
     /// <summary>
-    /// Settings changed: hides or shows the section, and starts over after a missing permission stopped polling.
+    /// Settings changed: hides or shows the sections, and starts over after a missing permission stopped polling.
     /// The SHA cache is kept otherwise, so a theme change costs no requests.
     /// </summary>
     private void ApplyPullRequestConfig()
@@ -748,31 +826,35 @@ internal sealed class TrayApp : ApplicationContext
         _popup.PullRequestsCollapsed = _config.PullRequestsCollapsed;
         if (_options.Demo)
         {
-            _popup.ShowPullRequests(_config.ShowPullRequests ? ((DemoSource)_source).PullRequests() : null);
+            ShowDemoPullRequests();
             return;
         }
 
-        if (!_config.ShowPullRequests || _prSource?.Stopped == true)
+        foreach (var watch in _watches)
         {
-            StopPullRequests(forget: !_config.ShowPullRequests);
-        }
+            if (!_config.ShowPullRequests || watch.PrSource?.Stopped == true)
+            {
+                StopPullRequests(watch, forget: !_config.ShowPullRequests);
+            }
 
-        StartPullRequests();
+            StartPullRequests(watch);
+        }
     }
 
-    /// <summary>Stops reading pull requests and hides the section. <paramref name="forget"/>: notifications start over too.</summary>
-    private void StopPullRequests(bool forget)
+    /// <summary>Stops reading an account's pull requests and hides them. <paramref name="forget"/>: its notifications start over too.</summary>
+    private void StopPullRequests(Watch watch, bool forget)
     {
-        _prTimer.Stop();
-        _prSource = null;
+        watch.PrSource = null;
+        if (!_watches.Any(w => w.PrSource is not null)) _prTimer.Stop();
         _popup.PullRequestHint = null;
-        _popup.ShowPullRequests(null);
-        if (forget) _prMemory = PullRequestMemory.Empty;
+        _popup.ShowPullRequests(null, watch.Account.Id);
+        if (forget) watch.PrMemory = PullRequestMemory.Empty;
     }
 
     // ---------- sign-in ----------
 
-    private void SignIn(bool demo = false)
+    /// <summary>Sign in to one account (the first when not given), with the way its server offers.</summary>
+    private void SignIn(bool demo = false, string? accountId = null)
     {
         if (_services is null && !demo)
         {
@@ -781,74 +863,160 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _popup.Hide();
-        if (ShowSignInDialog(null, demo))
+        var account = accountId is null ? null : _services?.Find(accountId);
+        if (ShowSignInDialog(null, demo, account))
         {
-            Balloon("RunnerTray", "Signed in to GitHub.", ToolTipIcon.Info, null);
+            var name = account is not null && _watches.Count > 1 ? $" ({account.Account.DisplayName})" : "";
+            Balloon("RunnerTray", $"Signed in to {account?.Account.Host ?? GitHubHosts.DotCom}{name}.", ToolTipIcon.Info, null);
         }
     }
 
-    /// <summary>Shows "Sign in with GitHub" and saves the tokens. True when the user signed in. Demo mode never signs in.</summary>
-    private bool ShowSignInDialog(IWin32Window? owner, bool demo)
+    /// <summary>
+    /// Signs in and saves the tokens. github.com: "Sign in with GitHub" with the RunnerTray app. A GitHub Enterprise
+    /// Server: the GitHub CLI, a pasted token, or the administrator's app. True when the user signed in.
+    /// Demo mode never signs in.
+    /// </summary>
+    private bool ShowSignInDialog(IWin32Window? owner, bool demo, AccountServices? account = null)
     {
-        using var form = demo || _services is null
-            ? new SignInForm(
-                _ => Task.FromResult(new DeviceCode("demo", "ABCD-1234", "https://github.com/login/device", TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(5))),
-                (_, ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith<TokenSet>(_ => throw new OperationCanceledException(), TaskScheduler.Default))
-            : new SignInForm(_services.Flow.StartAsync, _services.Flow.WaitForTokenAsync);
-
-        if (form.ShowDialog(owner) == DialogResult.OK && form.Result is { } tokens && _services is not null)
+        account ??= _services?.First;
+        if (demo || account is null)
         {
-            _services.SignedIn.Save(tokens); // raises Changed → OnSignInChanged
+            using var demoForm = new SignInForm(
+                _ => Task.FromResult(new DeviceCode("demo", "ABCD-1234", "https://github.com/login/device", TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(5))),
+                (_, ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith<TokenSet>(_ => throw new OperationCanceledException(), TaskScheduler.Default));
+            demoForm.ShowDialog(owner);
+            return false;
+        }
+
+        if (!account.Account.IsDotCom)
+        {
+            using var choose = new EnterpriseSignInForm(account.Account, account.Flow is not null);
+            if (choose.ShowDialog(owner) != DialogResult.OK)
+            {
+                return false;
+            }
+
+            if (choose.PastedToken is { } token)
+            {
+                account.SignedIn.SavePasted(token); // raises Changed → OnSignInChanged
+                return true;
+            }
+        }
+
+        if (account.Flow is not { } flow)
+        {
+            return false;
+        }
+
+        using var form = new SignInForm(flow.StartAsync, flow.WaitForTokenAsync);
+        if (form.ShowDialog(owner) == DialogResult.OK && form.Result is { } tokens)
+        {
+            account.SignedIn.Save(tokens); // raises Changed → OnSignInChanged
             return true;
         }
 
         return false;
     }
 
-    private void SignOut()
+    private void SignOut(AccountServices account)
     {
-        if (_services is null)
-        {
-            return;
-        }
-
-        var answer = MessageBox.Show(
-            "Sign out of GitHub in RunnerTray?\n\nTo remove RunnerTray's access completely, also revoke it on GitHub (Settings > Applications). Open that page now?",
-            "Sign out - RunnerTray", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
+        var pasted = account.SignedIn.Kind == TokenKind.Pasted;
+        var where = account.Account.IsDotCom ? "GitHub" : account.Account.Host;
+        var name = _watches.Count > 1 ? $" ({account.Account.DisplayName})" : "";
+        var text = pasted
+            ? $"Remove the saved token for {where}{name} from RunnerTray?\n\nTo stop the token working, also delete it on {where} (Settings > Developer settings). Open that page now?"
+            : $"Sign out of {where}{name} in RunnerTray?\n\nTo remove RunnerTray's access completely, also revoke it on {where} (Settings > Applications). Open that page now?";
+        var answer = MessageBox.Show(text, "Sign out - RunnerTray", MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         if (answer == DialogResult.Cancel)
         {
             return;
         }
 
-        _services.SignedIn.SignOut();
+        account.SignedIn.SignOut();
         if (answer == DialogResult.Yes)
         {
-            Proc.Open("https://github.com/settings/apps/authorizations");
+            Proc.Open(pasted ? $"{GitHubHosts.Web(account.Account.Host)}settings/tokens" : GitHubHosts.AuthorizationsPage(account.Account.Host));
         }
     }
 
-    private void OnSignInChanged()
+    private void OnSignInChanged(string accountId)
     {
-        if (_services is null)
+        var account = _services?.Find(accountId);
+        var watch = _watches.FirstOrDefault(w => w.Account.Id == accountId);
+        if (account is null || watch is null)
         {
             return;
         }
 
-        _services.Api.ClearCache();
-        _services.Source.ResetIdentity();
-        SnapshotStore.Delete();
-        _notified = NotificationMemory.Empty;
-        _health = RunnerHealthMemory.Empty;
-        StopPullRequests(forget: true); // another account: started again after the next refresh
-        UpdateSignInItem();
+        account.Api.ClearCache();
+        account.Source.ResetIdentity();
+        SnapshotStore.Delete(AccountPaths.SnapshotPath(accountId));
+        watch.Notified = NotificationMemory.Empty;
+        watch.Health = RunnerHealthMemory.Empty;
+        StopPullRequests(watch, forget: true); // another user: started again after the next refresh
         RefreshNow();
     }
 
-    private void UpdateSignInItem()
+    /// <summary>
+    /// One account: "Sign in with GitHub…" or "Sign out", as before accounts existed. Several: "Accounts" with
+    /// sign in or sign out for each. Built again each time the menu opens.
+    /// </summary>
+    private void SyncSignInItem()
     {
-        var signedIn = _services?.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
-        _signInItem.Text = signedIn ? "Sign ou&t" : "&Sign in with GitHub…";
-        _signInItem.Enabled = _services is not null;
+        _signInItem.DropDownItems.Clear();
+        _signInItem.Enabled = _services is not null || _watches.Count > 1;
+        if (_watches.Count <= 1)
+        {
+            var signedIn = _services?.First?.SignedIn.IsSignedIn == true || _options.TestUi == "menu"; // UI test checks the Sign out text
+            _signInItem.Text = signedIn ? "Sign ou&t" : "&Sign in with GitHub…";
+            _signInItem.Enabled = _services is not null;
+            return;
+        }
+
+        _signInItem.Text = "Acco&unts";
+        foreach (var watch in _watches)
+        {
+            var account = watch.Services;
+            var signedIn = account?.SignedIn.IsSignedIn == true;
+            var item = new ToolStripMenuItem($"{watch.Account.DisplayName}: {(signedIn ? "sign out" : "sign in…")}")
+            {
+                Enabled = account is not null,
+                ToolTipText = watch.Account.Describe(),
+            };
+            item.Click += (_, _) =>
+            {
+                if (account is null) return;
+                if (account.SignedIn.IsSignedIn) SignOut(account);
+                else SignIn(accountId: account.Account.Id);
+            };
+            _signInItem.DropDownItems.Add(item);
+        }
+    }
+
+    /// <summary>The sign-in of an account in words, for Settings.</summary>
+    private string AccountState(AccountConfig config)
+    {
+        if (_services is null)
+        {
+            return "Demo mode: no account.";
+        }
+
+        var account = _services.Find(config.Id);
+        if (account is null || !account.Account.Host.Equals(config.Host, StringComparison.OrdinalIgnoreCase))
+        {
+            return "New account: after you save, sign in from the panel or the tray menu.";
+        }
+
+        var login = account.Source.Login;
+        var who = login is null ? "" : $" as {login}";
+        return account.Tokens.Kind switch
+        {
+            TokenKind.SignedIn => $"Signed in{who} with {(config.IsDotCom ? "GitHub" : "your server's app")}.",
+            TokenKind.Pasted => $"Signed in{who} with a personal access token.",
+            TokenKind.Environment => $"Using the GITHUB_TOKEN environment variable{who}.",
+            TokenKind.GitHubCli => $"Using the GitHub CLI sign-in{who}. You can also sign in from the tray menu.",
+            _ => "Not signed in. Sign in from the panel or the tray menu.",
+        };
     }
 
     // ---------- settings ----------
@@ -856,18 +1024,10 @@ internal sealed class TrayApp : ApplicationContext
     private void OpenSettings()
     {
         _popup.Hide();
-        var account = _services is null
-            ? "Demo mode: no account."
-            : _services.Tokens.Kind switch
-            {
-                TokenKind.SignedIn => $"Signed in with GitHub{(_last is { Stale: false } ? $", watching {_last.Owner}" : "")}.",
-                TokenKind.Environment => "Using the GITHUB_TOKEN environment variable.",
-                TokenKind.GitHubCli => "Using the GitHub CLI sign-in (gh). You can also sign in with GitHub from the menu.",
-                _ => "Not signed in. Use Sign in with GitHub from the menu.",
-            };
         var startup = CurrentStartup;
         var mutedAtOpen = _config.MutedWorkflows.ToList(); // "Mute workflow" on a toast can add to it while Settings is open
-        using var form = new SettingsForm(_config, account, startup, _updater.Installed, ViewerLogin);
+        using var form = new SettingsForm(_config, AccountState, startup, _updater.Installed,
+            account => _watches.FirstOrDefault(w => w.Account.Id == account.Id)?.Login);
         if (form.ShowDialog() != DialogResult.OK)
         {
             return;
@@ -904,21 +1064,37 @@ internal sealed class TrayApp : ApplicationContext
     private void ApplyConfig(AppConfig config)
     {
         var channelChanged = config.UpdateChannel != _config.UpdateChannel;
+
+        // A removed account's sign-in is removed too, and so is the sign-in of an account that moved to another
+        // server: a token is never sent to a server it was not made for. Also after a hand edit or an import.
+        // Demo mode has no services and touches nothing; a broken settings file (defaults until fixed) removes nothing.
+        var keep = _services is null || config.LoadError is not null;
+        foreach (var id in keep ? Array.Empty<string>() : AccountSecrets.Obsolete(_config.Accounts, config.Accounts))
+        {
+            _services!.Store.Delete(AccountSecrets.Key(id));
+            SnapshotStore.Delete(AccountPaths.SnapshotPath(id));
+        }
+
         _config = config;
         ApplyStartupPolicy(); // a reload reads the policies again
         _popup.ConfigError = config.LoadError;
         _popup.HidePassingRuns = config.HidePassingRuns;
         ApplyAppearance();
         ApplyHotkey();
-        _services?.Source.UpdateConfig(config);
-        _services?.Api.ClearCache();
-        _notified = NotificationMemory.Empty;
+        _services?.Sync(config);
+        BuildWatches();
+        foreach (var watch in _watches)
+        {
+            watch.Services?.Api.ClearCache();
+            watch.Notified = NotificationMemory.Empty;
+        }
+
         ApplyPullRequestConfig();
         ApplyFeed();
         _teamScreen?.MoveTo(config.TeamScreenMonitor);
 
-        // _health is kept: RunnerHealth starts over by itself when the owner, Docker label or a runner alert
-        // setting changes (RunnerHealthMemory.Scope), so a theme or shortcut change does not lose offline runners.
+        // Each watch keeps its runner health memory: RunnerHealth starts over by itself when the owner, Docker label or
+        // a runner alert setting changes (RunnerHealthMemory.Scope), so a theme or shortcut change does not lose offline runners.
         RefreshNow();
         _ = RefreshLocalAsync();
         if (channelChanged) _ = CheckUpdatesAsync(); // forgets the old channel's update, then checks the new one
@@ -1021,20 +1197,31 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"RunnerTray {AppVersion.Text} ({(_updater.Installed ? "installed" : "portable")}{(_options.Demo ? ", demo" : "")})");
         sb.AppendLine($"Windows {Environment.OSVersion.Version}, .NET {Environment.Version}, text scale {Theme.TextScale:P0}, high contrast {Theme.HighContrast}");
         sb.AppendLine();
-        if (_services is { } s)
+        // One block per account: its server, where its token comes from, and its own rate limit.
+        foreach (var watch in _watches)
         {
-            sb.AppendLine($"Token source:        {s.Tokens.Kind}");
-            sb.AppendLine($"Rate limit left:     {s.Api.RateRemaining?.ToString() ?? "?"} of {s.Api.RateLimit?.ToString() ?? "?"}{(s.Api.RateReset is { } r ? $" (resets {r.ToLocalTime():HH:mm})" : "")}");
-            sb.AppendLine($"Requests:            {s.Api.RequestCount} ({s.Api.NotModifiedCount} answered from cache with 304)");
-            sb.AppendLine($"Last success:        {s.Api.LastSuccess?.ToLocalTime().ToString("T") ?? "never"}");
-            sb.AppendLine($"Paused until:        {s.Api.PausedUntil?.ToLocalTime().ToString("T") ?? "-"}");
-            sb.AppendLine($"Repositories:        {s.Source.WatchedRepos.Count} watched");
-            sb.AppendLine($"Access:              {s.Source.Access.Describe()}");
-            sb.AppendLine($"Docker:              {(string.IsNullOrEmpty(_config.DockerJobLabel) ? "off" : s.Docker.Available ? "available" : "not available")}");
+            sb.AppendLine($"Account:             {watch.Account.Describe()}{(_watches.Count > 1 ? $" [{watch.Account.DisplayName}]" : "")}");
+            sb.AppendLine($"  Server:            {watch.Account.Host} ({(watch.Services?.Api.BaseAddress ?? GitHubHosts.ApiBase(watch.Account.Host)).AbsoluteUri})");
+            if (watch.Services is { } s)
+            {
+                sb.AppendLine($"  Token source:      {s.Tokens.Kind} ({AccountTokens.Describe(s.Tokens.Kind)})");
+                sb.AppendLine($"  Rate limit left:   {s.Api.RateRemaining?.ToString() ?? "?"} of {s.Api.RateLimit?.ToString() ?? "?"}{(s.Api.RateReset is { } r ? $" (resets {r.ToLocalTime():HH:mm})" : "")}");
+                sb.AppendLine($"  Requests:          {s.Api.RequestCount} ({s.Api.NotModifiedCount} answered from cache with 304)");
+                sb.AppendLine($"  Last success:      {s.Api.LastSuccess?.ToLocalTime().ToString("T") ?? "never"}");
+                sb.AppendLine($"  Paused until:      {s.Api.PausedUntil?.ToLocalTime().ToString("T") ?? "-"}");
+                sb.AppendLine($"  Repositories:      {s.Source.WatchedRepos.Count} watched");
+                sb.AppendLine($"  Access:            {s.Source.Access.Describe()}");
+            }
+
+            sb.AppendLine($"  Last result:       {watch.Last?.Failure.ToString() ?? "-"}{(watch.Last?.Error is { } e ? $": {e}" : "")}");
+        }
+
+        if (_services is { } services)
+        {
+            sb.AppendLine($"Docker:              {(string.IsNullOrEmpty(_config.DockerJobLabel) ? "off" : services.Docker.Available ? "available" : "not available")}");
         }
 
         sb.AppendLine($"Next refresh in:     {(_pollTimer.Enabled ? $"{_pollTimer.Interval / 1000} s" : _locked ? "paused (screen locked)" : "-")}");
-        sb.AppendLine($"Last result:         {_last?.Failure.ToString() ?? "-"}{(_last?.Error is { } e ? $": {e}" : "")}");
         sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
         sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}" : "off")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
@@ -1070,17 +1257,28 @@ internal sealed class TrayApp : ApplicationContext
             if (ReferenceEquals(s, _teamScreen)) _teamScreen = null;
             ((Form)s!).Dispose();
         };
-        _teamScreen.ShowSnapshot(_last);
+        _teamScreen.ShowSnapshot(AllAccounts());
         _teamScreen.Show();
         _teamScreen.Activate();
     }
 
-    /// <summary>A new refresh for the team screen and the feed. Both use this snapshot; neither makes requests.</summary>
-    private void ShowOnTeamScreenAndFeed(Snapshot snapshot)
+    /// <summary>A new refresh for the team screen and the feed: every account's runs. Neither makes requests.</summary>
+    private void ShowOnTeamScreenAndFeed()
     {
+        if (AllAccounts() is not { } snapshot)
+        {
+            return;
+        }
+
         _teamScreen?.ShowSnapshot(snapshot);
         _feed?.Publish(snapshot);
     }
+
+    /// <summary>Every account's last refresh in one snapshot; with several accounts, each run names its account. Null: no data yet.</summary>
+    private Snapshot? AllAccounts() => AccountSnapshots.Combine(_watches
+        .Where(w => w.Last is not null)
+        .Select(w => (w.Account.DisplayName, w.Last!))
+        .ToList());
 
     /// <summary>Starts, moves or stops the feed to match the settings. Says once per port when it cannot listen.</summary>
     private void ApplyFeed()
@@ -1097,7 +1295,7 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        if (_last is not null) _feed.Publish(_last);
+        if (AllAccounts() is { } all) _feed.Publish(all);
         if (_feed.Running && _feed.Port == _config.FeedPort)
         {
             return;
@@ -1192,7 +1390,11 @@ internal sealed class TrayApp : ApplicationContext
     {
         _popup.Hide();
         var startup = CurrentStartup == StartupState.On;
-        var options = new WelcomeOptions(DetectSignInAsync, owner => ShowSignInDialog(owner, demo: _services is null), LoadOwnersAsync, startup, _config.Owner);
+        var options = new WelcomeOptions(DetectSignInAsync, owner => ShowSignInDialog(owner, demo: _services is null), LoadOwnersAsync, startup,
+            _options.Demo ? "" : _config.Owner) // demo mode shows a first start
+        {
+            AddEnterpriseAccount = AddEnterpriseAccount,
+        };
         using var form = new WelcomeForm(options);
         if (form.ShowDialog() != DialogResult.OK)
         {
@@ -1205,8 +1407,8 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var updated = _config.Clone();
-        updated.Owner = form.ChosenOwner;
-        updated.Repos = form.Repos.ToList();
+        updated.Accounts[0].Owner = form.ChosenOwner; // the welcome window sets up the first account
+        updated.Accounts[0].Repos = form.Repos.ToList();
         updated.Normalize();
         updated.ApplyPolicy(_config.Policy); // an owner or repositories the organization sets stay set
         if (!_options.Demo && _config.LoadError is null) // demo mode never writes; a broken file is kept for the user to fix
@@ -1226,6 +1428,53 @@ internal sealed class TrayApp : ApplicationContext
         OpenPopup();
     }
 
+    /// <summary>
+    /// Welcome window: "Add a GitHub Enterprise Server account" opens the account dialog. The new account is saved
+    /// at once (demo mode: kept until RunnerTray closes) and gets its own section in the panel. True when added.
+    /// </summary>
+    private bool AddEnterpriseAccount(IWin32Window owner)
+    {
+        if (_config.Accounts.Count >= AppConfig.MaxAccounts)
+        {
+            MessageBox.Show(owner, $"RunnerTray watches at most {AppConfig.MaxAccounts} accounts. Remove one in Settings first.",
+                "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return false;
+        }
+
+        using var form = new AccountForm(AccountConfig.Create(""), adding: true, policy: _config.Policy);
+        if (form.ShowDialog(owner) != DialogResult.OK)
+        {
+            return false;
+        }
+
+        var updated = _config.Clone();
+        updated.Accounts.Add(form.Result);
+        updated.Normalize();
+        if (!_options.Demo && _config.LoadError is null && !TrySave(updated))
+        {
+            return false;
+        }
+
+        ApplyConfig(updated);
+        return true;
+    }
+
+    /// <summary>Saves the settings; says so when they cannot be saved.</summary>
+    private bool TrySave(AppConfig config)
+    {
+        try
+        {
+            _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
+            config.Save();
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"The settings could not be saved: {ex.Message}", "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+    }
+
     private async Task<TokenKind> DetectSignInAsync(CancellationToken ct)
     {
         if (_services is null)
@@ -1234,8 +1483,13 @@ internal sealed class TrayApp : ApplicationContext
             return TokenKind.GitHubCli; // demo: shows both sign-in choices
         }
 
-        await _services.Tokens.GetTokenAsync(ct);
-        return _services.Tokens.Kind;
+        if (_services.First is not { } first)
+        {
+            return TokenKind.None; // the organization allows none of the servers
+        }
+
+        await first.Tokens.GetTokenAsync(ct);
+        return first.Tokens.Kind;
     }
 
     private async Task<OwnerList> LoadOwnersAsync(CancellationToken ct)
@@ -1250,7 +1504,9 @@ internal sealed class TrayApp : ApplicationContext
             });
         }
 
-        return await OwnerChoices.LoadAsync(_services.Api, ct);
+        return _services.First is { } account
+            ? await OwnerChoices.LoadAsync(account.Api, ct)
+            : throw new InvalidOperationException("No account may be used.");
     }
 
     // ---------- menu ----------
@@ -1264,18 +1520,21 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         _signInItem.Click += (_, _) =>
         {
-            if (_services?.SignedIn.IsSignedIn == true) SignOut();
+            if (_signInItem.HasDropDownItems || _services is null) return; // several accounts: each has its own item
+            if (_services.First is not { } first) return;
+            if (first.SignedIn.IsSignedIn) SignOut(first);
             else SignIn();
         };
-        UpdateSignInItem();
+        SyncSignInItem();
+        menu.Opening += (_, _) => SyncSignInItem();
         menu.Items.Add(_signInItem);
-        menu.Items.Add("Open in &GitHub", null, (_, _) =>
+        _openItem.Click += (_, _) =>
         {
-            if (_last is { } s && s.Owner.Length > 0)
-            {
-                Proc.Open(s.OwnerIsOrg ? $"https://github.com/organizations/{s.Owner}/settings/actions/runners" : $"https://github.com/{s.Owner}");
-            }
-        });
+            if (!_openItem.HasDropDownItems && _watches.Count > 0) OpenOnGitHub(_watches[0]);
+        };
+        menu.Opening += (_, _) => SyncOpenItem();
+        SyncOpenItem();
+        menu.Items.Add(_openItem);
         menu.Items.Add("S&ettings…", null, (_, _) => OpenSettings());
         menu.Items.Add("&Diagnostics…", null, (_, _) => OpenDiagnostics());
         menu.Items.Add(new ToolStripMenuItem("Te&am screen", null, (_, _) => OpenTeamScreen())
@@ -1313,6 +1572,31 @@ internal sealed class TrayApp : ApplicationContext
         });
         menu.Items.Add("E&xit", null, (_, _) => ExitThread());
         return menu;
+    }
+
+    /// <summary>"Open in GitHub": one account opens its page; several have one item each.</summary>
+    private void SyncOpenItem()
+    {
+        _openItem.DropDownItems.Clear();
+        if (_watches.Count <= 1)
+        {
+            return;
+        }
+
+        foreach (var watch in _watches)
+        {
+            var w = watch;
+            _openItem.DropDownItems.Add(new ToolStripMenuItem(w.Account.DisplayName, null, (_, _) => OpenOnGitHub(w)) { ToolTipText = w.Account.Describe() });
+        }
+    }
+
+    /// <summary>The watched owner's page on github.com or on the account's server: its runners for an organization.</summary>
+    private static void OpenOnGitHub(Watch watch)
+    {
+        if (watch.Last is { } s && s.Owner.Length > 0)
+        {
+            Proc.Open(s.OwnerIsOrg ? GitHubHosts.RunnersPage(s.Host, s.Owner) : GitHubHosts.OwnerPage(s.Host, s.Owner));
+        }
     }
 
     /// <summary>UI tests: show the tray menu near the top-left corner and keep it open.</summary>
@@ -1394,11 +1678,15 @@ internal sealed class TrayApp : ApplicationContext
         ? PolicySettings.Read(DictionaryPolicyStore.FromJson(Environment.GetEnvironmentVariable("RUNNERTRAY_TEST_POLICY")))
         : PolicySettings.Read(RegistryPolicyStore.Machine, RegistryPolicyStore.User);
 
-    /// <summary>Default settings with a few rules per workflow for the demo runs, so screenshots and UI tests show them.</summary>
+    /// <summary>
+    /// Default settings with two made-up accounts (one on github.com, one on a GitHub Enterprise Server) and a few
+    /// rules per workflow for the demo runs, so screenshots and UI tests show them.
+    /// </summary>
     private static AppConfig DemoConfig(PolicySettings policy)
     {
         var config = new AppConfig
         {
+            Accounts = DemoSource.Accounts(),
             WorkflowRules = new List<WorkflowRule>
             {
                 new("atlas-mobile/Android release", WorkflowNotify.All),
@@ -1406,6 +1694,7 @@ internal sealed class TrayApp : ApplicationContext
                 new("*/Link check", WorkflowNotify.Off),
             },
         };
+        config.Normalize();
         config.ApplyPolicy(policy);
         return config;
     }
@@ -1430,6 +1719,48 @@ internal sealed class TrayApp : ApplicationContext
         {
             Balloon("Start with Windows is off", "RunnerTray does not start when you sign in. Turn it on in the tray menu or in Settings.", ToolTipIcon.Info, null);
         }
+    }
+
+    /// <summary>
+    /// One account as the tray sees it: where its data comes from, its last refresh, and what it notified about.
+    /// Each account has its own memory, so a run in one account never hides a notification of another.
+    /// </summary>
+    private sealed class Watch
+    {
+        public Watch(AccountConfig account, IDataSource source, AccountServices? services)
+        {
+            Account = account;
+            Source = source;
+            Services = services;
+        }
+
+        public AccountConfig Account { get; set; }
+
+        public IDataSource Source { get; }
+
+        /// <summary>Null in demo mode.</summary>
+        public AccountServices? Services { get; }
+
+        /// <summary>The last refresh, after the scope filters. Null until the first one (or saved data) is there.</summary>
+        public Snapshot? Last { get; set; }
+
+        public NotificationMemory Notified { get; set; } = NotificationMemory.Empty;
+
+        public RunnerHealthMemory Health { get; set; } = RunnerHealthMemory.Empty;
+
+        public string RunsSignature { get; set; } = "";
+
+        public DateTimeOffset LastChange { get; set; } = DateTimeOffset.Now;
+
+        public int FailuresInRow { get; set; }
+
+        /// <summary>The signed-in user's login for "Only my runs". Null in demo mode and until the first refresh.</summary>
+        public string? Login => Services?.Source.Login;
+
+        /// <summary>My pull requests of this account: made after its first good refresh, when the login is known.</summary>
+        public PullRequestSource? PrSource { get; set; }
+
+        public PullRequestMemory PrMemory { get; set; } = PullRequestMemory.Empty;
     }
 
     protected override void ExitThreadCore()

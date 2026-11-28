@@ -22,7 +22,7 @@ internal sealed class PopupForm : Form
     private readonly ToolTip _headerTips = new() { ShowAlways = true, AutoPopDelay = 15000 };
 
     private readonly List<RowControl> _noticeRows = new();
-    private Snapshot? _snapshot;
+    private IReadOnlyList<PanelSection> _sections = Array.Empty<PanelSection>();
     private IReadOnlyList<LocalJob> _local = Array.Empty<LocalJob>();
     private bool _hidePassing;
     private long? _expandedRun;
@@ -58,12 +58,16 @@ internal sealed class PopupForm : Form
         {
             if (_hidePassing == value) return;
             _hidePassing = value;
-            if (_snapshot is not null) Rebuild();
+            if (_sections.Count > 0) Rebuild();
         }
     }
 
     /// <summary>Line under Recent runs when the branch or my-runs filter hid runs, for example "Filtered: branch main". Null: none.</summary>
+    /// <remarks>For <see cref="ShowSnapshot"/>; each <see cref="PanelSection"/> has its own.</remarks>
     public string? FilterNote { get; set; }
+
+    /// <summary>The account the banner's action is for (sign in, install, authorize).</summary>
+    public string BannerAccountId { get; private set; } = AccountConfig.DefaultId;
 
     /// <summary>Hide when the popup loses focus (off for screenshots).</summary>
     public bool AutoHide { get; set; } = true;
@@ -73,7 +77,7 @@ internal sealed class PopupForm : Form
 
     // ---------- pull requests ----------
 
-    private PullRequestResult? _pullRequests;
+    private readonly Dictionary<string, PullRequestResult> _pullRequests = new(StringComparer.Ordinal); // per account ID
     private bool _pullRequestsCollapsed;
     private AccessProblem? _pullRequestHint;
     private bool _pullRequestHintSeen;
@@ -89,7 +93,7 @@ internal sealed class PopupForm : Form
         {
             if (_pullRequestsCollapsed == value) return;
             _pullRequestsCollapsed = value;
-            if (_snapshot is not null) Rebuild();
+            if (_sections.Count > 0) Rebuild();
         }
     }
 
@@ -104,15 +108,18 @@ internal sealed class PopupForm : Form
         {
             _pullRequestHint = value;
             _pullRequestHintSeen = false;
-            if (_snapshot is not null) UpdateBanner(_snapshot);
+            if (_sections.Count > 0) UpdateBanner(_sections);
         }
     }
 
     /// <summary>Shows My pull requests below Recent runs. Null or no pull requests: the section is hidden.</summary>
-    public void ShowPullRequests(PullRequestResult? result)
+    /// <param name="result">The pull requests, or null to hide them.</param>
+    /// <param name="accountId">The account they belong to: each account shows its own below its runs. Default: the first account.</param>
+    public void ShowPullRequests(PullRequestResult? result, string accountId = AccountConfig.DefaultId)
     {
-        _pullRequests = result;
-        if (_snapshot is not null) Rebuild();
+        if (result is null) _pullRequests.Remove(accountId);
+        else _pullRequests[accountId] = result;
+        if (_sections.Count > 0) Rebuild();
     }
 
     public PopupForm()
@@ -280,9 +287,17 @@ internal sealed class PopupForm : Form
         };
     }
 
-    public void ShowSnapshot(Snapshot snapshot)
+    /// <summary>One account, without an account header: screenshots and the self-test.</summary>
+    public void ShowSnapshot(Snapshot snapshot) =>
+        ShowAccounts(new[] { new PanelSection(new AccountConfig { Id = AccountConfig.DefaultId, Host = snapshot.Host }, snapshot, FilterNote) });
+
+    /// <summary>
+    /// Shows every account. One account looks as before accounts existed; with several, each has its own section
+    /// with its name, owner and summary.
+    /// </summary>
+    public void ShowAccounts(IReadOnlyList<PanelSection> sections)
     {
-        _snapshot = snapshot;
+        _sections = sections;
         Rebuild();
     }
 
@@ -406,7 +421,8 @@ internal sealed class PopupForm : Form
 
     private void Rebuild()
     {
-        var s = _snapshot;
+        var sections = _sections;
+        var multi = sections.Count > 1;
         var hadFocus = _list.ContainsFocus;
         RunInfo? reload = null;
 
@@ -426,54 +442,32 @@ internal sealed class PopupForm : Form
             c.Dispose();
         }
 
-        if (s is not null)
+        _matches = 0;
+        if (sections.Count > 0)
         {
-            SetTitle($"RunnerTray  ·  {s.Owner}");
-            var status = RunView.Status(s.At.ToLocalTime(), s.Stale ? s.DataAt?.ToLocalTime() : null, s.Runs.Count);
+            // One account: its owner in the title and its summary in the header, as before accounts existed.
+            // Several: each account has its own section with its name, owner and summary.
+            var at = sections.Max(x => x.Snapshot.At);
+            var stale = sections.Where(x => x.Snapshot.Stale).Select(x => x.Snapshot.DataAt).Min();
+            SetTitle(multi ? "RunnerTray" : $"RunnerTray  ·  {sections[0].Snapshot.Owner}");
+            var status = RunView.Status(at.ToLocalTime(), stale?.ToLocalTime(), sections.Sum(x => x.Snapshot.Runs.Count));
             _status.Text = status.Text;
             _status.AccessibleName = status.Spoken;
             _headerTips.SetToolTip(_status, RunView.KeyHelp);
+            _summary.Visible = !multi;
+            if (!multi) _summary.Parts = SummaryParts(sections[0].Snapshot);
 
-            var running = s.Runs.Count(r => r.State == RunState.Running);
-            var queued = s.Runs.Count(r => r.State == RunState.Queued);
-            var failingRuns = Failing(s.Runs);
-            var failing = failingRuns.Count;
-            var culprits = RunInsights.Culprits(failingRuns.Select(r => s.Insights.BrokenBy(r)).OfType<RunBreak>());
-            var parts = new List<SummaryPart>
-            {
-                running > 0 ? new($"{running} running", Theme.Blue, Glyph.Play) : new("nothing running", Theme.Gray, Glyph.Dash),
-            };
-            if (queued > 0) parts.Add(new($"{queued} queued", Theme.Yellow, Glyph.Clock));
-            parts.Add(failing > 0
-                ? new(culprits is null ? $"{failing} failing" : $"{failing} failing, {culprits}", Theme.Red, Glyph.Cross)
-                : new("no failures", Theme.Green, Glyph.Check));
-            if (s.Runners.Count > 0)
-            {
-                var online = s.Runners.Count(r => r.Online);
-                parts.Add(online == s.Runners.Count
-                    ? new($"{online}/{s.Runners.Count} runners online", Theme.Green, Glyph.Check)
-                    : new($"{online}/{s.Runners.Count} runners online", Theme.Yellow, Glyph.Bang));
-            }
-
-            _summary.Parts = parts;
-
-            UpdateBanner(s);
-
-            foreach (var notice in s.Notices)
-            {
-                _noticeRows.Add(new RowControl
-                {
-                    Compact = true, Dot = Theme.Yellow, Glyph = Glyph.Bang, StateWords = "Note", Title = notice,
-                });
-            }
+            UpdateBanner(sections);
+            if (!multi) AddNotices(sections[0].Snapshot);
         }
 
         foreach (var row in _noticeRows) AddRow(row);
         _noticeRows.Clear();
 
-        // 1. Runner containers on this machine.
+        // 1. Runner containers on this machine. They belong to the first account.
         if (_local.Count > 0)
         {
+            var first = sections.Count > 0 ? sections[0].Snapshot : null;
             var busy = _local.Where(j => j.Busy).ToList();
             AddSection($"THIS MACHINE   {busy.Count} of {_local.Count} busy");
             foreach (var j in busy)
@@ -485,7 +479,7 @@ internal sealed class PopupForm : Form
                     Title = j.Repo ?? "(checking out)", Subtitle = j.Job ?? "",
                     RightText = () => started is null ? "" : Theme.Elapsed(started.Value),
                     RightWords = () => started is null ? "" : Theme.ElapsedWords(started.Value),
-                    Url = j.Repo is null || s is null ? null : $"https://github.com/{s.Owner}/{j.Repo}/actions",
+                    Url = j.Repo is null || first is null ? null : $"{GitHubHosts.Web(first.Host)}{first.Owner}/{j.Repo}/actions",
                 });
             }
 
@@ -500,115 +494,27 @@ internal sealed class PopupForm : Form
             }
         }
 
-        if (s is not null)
+        var shownIds = new HashSet<long>();
+        foreach (var section in sections)
         {
-            // 2. Recent runs.
-            var visible = RunLogic.Visible(s.Runs, _hidePassing);
-            var hidden = s.Runs.Count - visible.Count;
-            var query = _search.Text.Trim();
-            var shown = RunView.Search(visible, query);
-            _matches = shown.Count;
-            AddSection(query.Length > 0 ? $"RECENT RUNS   {shown.Count} of {visible.Count} match"
-                : hidden > 0 ? $"RECENT RUNS   {hidden} passing hidden" : "RECENT RUNS");
-            if (FilterNote is not null)
+            var s = section.Snapshot;
+            if (multi)
             {
-                _list.Controls.Add(new Label
-                {
-                    Text = FilterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
-                    Height = LogicalToDeviceUnits(Theme.Scaled(22)), Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, 0),
-                    Margin = Padding.Empty, AccessibleRole = AccessibleRole.StaticText, AccessibleName = FilterNote,
-                });
+                AddAccountHeader(section);
+                var summary = new SummaryControl { Margin = new Padding(LogicalToDeviceUnits(6), 0, 0, 0) };
+                summary.Parts = SummaryParts(s);
+                _list.Controls.Add(summary);
+                AddNotices(s);
+                foreach (var row in _noticeRows) AddRow(row);
+                _noticeRows.Clear();
             }
 
-            if (s.Runs.Count == 0)
-            {
-                AddRow(new RowControl { Compact = true, Title = "No runs yet", Subtitle = FilterNote is null ? "in the watched repositories" : "that match the filters" });
-            }
-            else if (shown.Count == 0 && query.Length > 0)
-            {
-                AddRow(new RowControl { Compact = true, Title = $"No runs match \"{query}\"", Subtitle = "Esc clears the search" });
-            }
-            else if (shown.Count == 0)
-            {
-                AddRow(new RowControl { Compact = true, Title = "All recent runs passed", Subtitle = "passing runs are hidden" });
-            }
+            reload = AddRuns(section, shownIds) ?? reload;
+        }
 
-            var insights = s.Insights;
-            var groups = shown.Count == 0 ? new List<RunGroup>() : RunView.Group(shown, _groupBy);
-            foreach (var (group, r) in groups.SelectMany(g => g.Runs.Select(run => (g, run))))
-            {
-                if (group.Title.Length > 0 && ReferenceEquals(group.Runs[0], r)) AddGroupHeader(group);
-                var run = r;
-                var start = run.Started ?? run.Created;
-                var running = run.State == RunState.Running;
-                var brokenBy = run.State == RunState.Failure ? insights.BrokenBy(run)?.Describe() : null;
-                var row = new RowControl
-                {
-                    Dot = Theme.For(run.State),
-                    Glyph = Badge.For(run.State),
-                    Live = running,
-                    StateWords = Theme.Words(run.State),
-                    Title = $"{run.Repo}  ·  {run.Workflow}",
-                    Subtitle = $"{run.Branch}   ·   {EventName(run.Event)}   ·   {run.Actor}",
-                    Description = string.Join("\n", new[] { run.Message, brokenBy }.Where(t => !string.IsNullOrEmpty(t))),
-                    RightText = () => running ? Theme.Elapsed(start)
-                        : run.State == RunState.Queued ? RunnerHealth.WaitingText(run, DateTimeOffset.Now) : Theme.Age(run.Updated),
-                    RightDetail = () => running ? insights.Estimate(run, DateTimeOffset.Now)?.Text ?? "" : "",
-                    RightWords = () => running
-                        ? Theme.ElapsedWords(start) + (insights.Estimate(run, DateTimeOffset.Now) is { } e ? $", {e.Words}" : "")
-                        : run.State == RunState.Queued ? RunnerHealth.WaitingText(run, DateTimeOffset.Now) : Theme.Age(run.Updated),
-                    Url = run.Url,
-                    Expandable = true,
-                    Expanded = run.Id == _expandedRun,
-                    Compact = _compactRows,
-                    Tag = run.Id,
-                };
-                row.ToggleRequested += (_, _) => ToggleDetails(row, run);
-                AddRow(row);
-                if (row.Expanded)
-                {
-                    // The run changed (for example it failed) since its jobs were read: read them again, once.
-                    if (_jobsReadFor is { } read && JobLogic.Outdated(read, run))
-                    {
-                        _expandedJobs = null;
-                        reload = run;
-                    }
-
-                    AddDetails(run);
-                }
-            }
-
-            if (_expandedRun is { } open && !shown.Any(r => r.Id == open))
-            {
-                ForgetDetails(); // The run left the list.
-            }
-
-            AddPullRequests();
-
-            // 3. Self-hosted runners.
-            if (s.Runners.Count > 0)
-            {
-                AddSection($"SELF-HOSTED RUNNERS   {s.Runners.Count(r => r.Busy)} busy · {s.Runners.Count(r => r.Online)} online");
-                var runnerSummary = new RunnerSummaryControl();
-                runnerSummary.SetRunners(RunnerHealth.Summarize(s.Runners), RunnerWaitingMinutes > 0
-                    ? RunnerHealth.WaitingTooLong(s.Runs, RunnerWaitingMinutes, DateTimeOffset.Now) : Array.Empty<RunInfo>(), RunnerWaitingMinutes);
-                _list.Controls.Add(runnerSummary);
-                foreach (var r in s.Runners)
-                {
-                    var words = !r.Online ? "offline" : r.Busy ? "busy" : "idle";
-                    AddRow(new RowControl
-                    {
-                        Compact = true,
-                        Dot = !r.Online ? Theme.Gray : r.Busy ? Theme.Blue : Theme.Green,
-                        Glyph = !r.Online ? Glyph.Dash : r.Busy ? Glyph.Play : Glyph.Check,
-                        StateWords = $"Runner {words}",
-                        Title = r.Name,
-                        Subtitle = string.Join(", ", r.Labels),
-                        RightText = () => words,
-                        Url = s.OwnerIsOrg ? $"https://github.com/organizations/{s.Owner}/settings/actions/runners" : null,
-                    });
-                }
-            }
+        if (_expandedRun is { } open && !shownIds.Contains(open))
+        {
+            ForgetDetails(); // The run left the list.
         }
 
         FitRows();
@@ -622,6 +528,174 @@ internal sealed class PopupForm : Form
         }
 
         if (reload is not null) _ = LoadJobsAsync(reload);
+    }
+
+    /// <summary>Running, queued and failing counts with "who broke it", and the runners online, each with a badge.</summary>
+    private static List<SummaryPart> SummaryParts(Snapshot s)
+    {
+        var running = s.Runs.Count(r => r.State == RunState.Running);
+        var queued = s.Runs.Count(r => r.State == RunState.Queued);
+        var failingRuns = Failing(s.Runs);
+        var failing = failingRuns.Count;
+        var culprits = RunInsights.Culprits(failingRuns.Select(r => s.Insights.BrokenBy(r)).OfType<RunBreak>());
+        var parts = new List<SummaryPart>
+        {
+            running > 0 ? new($"{running} running", Theme.Blue, Glyph.Play) : new("nothing running", Theme.Gray, Glyph.Dash),
+        };
+        if (queued > 0) parts.Add(new($"{queued} queued", Theme.Yellow, Glyph.Clock));
+        parts.Add(failing > 0
+            ? new(culprits is null ? $"{failing} failing" : $"{failing} failing, {culprits}", Theme.Red, Glyph.Cross)
+            : new("no failures", Theme.Green, Glyph.Check));
+        if (s.Runners.Count > 0)
+        {
+            var online = s.Runners.Count(r => r.Online);
+            parts.Add(online == s.Runners.Count
+                ? new($"{online}/{s.Runners.Count} runners online", Theme.Green, Glyph.Check)
+                : new($"{online}/{s.Runners.Count} runners online", Theme.Yellow, Glyph.Bang));
+        }
+
+        return parts;
+    }
+
+    private void AddNotices(Snapshot s)
+    {
+        foreach (var notice in s.Notices)
+        {
+            _noticeRows.Add(new RowControl
+            {
+                Compact = true, Dot = Theme.Yellow, Glyph = Glyph.Bang, StateWords = "Note", Title = notice,
+            });
+        }
+    }
+
+    /// <summary>
+    /// The header of an account's section when there are several accounts, for example "Work  ·  contoso  ·
+    /// ghes.example.com". Not focusable: Tab goes from run to run. Screen readers read it as a heading.
+    /// </summary>
+    private void AddAccountHeader(PanelSection section)
+    {
+        var text = AccountLabels.Section(section.Account, section.Snapshot.Owner);
+        _list.Controls.Add(new Label
+        {
+            Text = text, Font = Theme.Strong, ForeColor = Theme.Fg, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
+            Height = LogicalToDeviceUnits(Theme.Scaled(34)), TextAlign = ContentAlignment.BottomLeft,
+            Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, LogicalToDeviceUnits(4)), Margin = Padding.Empty,
+            AccessibleRole = AccessibleRole.StaticText, AccessibleName = $"Account {text.Replace("  ·  ", ", ", StringComparison.Ordinal)}",
+        });
+    }
+
+    /// <summary>The recent runs and self-hosted runners of one account. Returns a run whose jobs must be read again, or null.</summary>
+    private RunInfo? AddRuns(PanelSection section, HashSet<long> shownIds)
+    {
+        var s = section.Snapshot;
+        var filterNote = section.FilterNote;
+        RunInfo? reload = null;
+
+        // 2. Recent runs.
+        var visible = RunLogic.Visible(s.Runs, _hidePassing);
+        var hidden = s.Runs.Count - visible.Count;
+        var query = _search.Text.Trim();
+        var shown = RunView.Search(visible, query);
+        _matches += shown.Count;
+        AddSection(query.Length > 0 ? $"RECENT RUNS   {shown.Count} of {visible.Count} match"
+            : hidden > 0 ? $"RECENT RUNS   {hidden} passing hidden" : "RECENT RUNS");
+        if (filterNote is not null)
+        {
+            _list.Controls.Add(new Label
+            {
+                Text = filterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
+                Height = LogicalToDeviceUnits(Theme.Scaled(22)), Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, 0),
+                Margin = Padding.Empty, AccessibleRole = AccessibleRole.StaticText, AccessibleName = filterNote,
+            });
+        }
+
+        if (s.Runs.Count == 0)
+        {
+            AddRow(new RowControl { Compact = true, Title = "No runs yet", Subtitle = filterNote is null ? "in the watched repositories" : "that match the filters" });
+        }
+        else if (shown.Count == 0 && query.Length > 0)
+        {
+            AddRow(new RowControl { Compact = true, Title = $"No runs match \"{query}\"", Subtitle = "Esc clears the search" });
+        }
+        else if (shown.Count == 0)
+        {
+            AddRow(new RowControl { Compact = true, Title = "All recent runs passed", Subtitle = "passing runs are hidden" });
+        }
+
+        var insights = s.Insights;
+        var groups = shown.Count == 0 ? new List<RunGroup>() : RunView.Group(shown, _groupBy);
+        foreach (var (group, r) in groups.SelectMany(g => g.Runs.Select(run => (g, run))))
+        {
+            if (group.Title.Length > 0 && ReferenceEquals(group.Runs[0], r)) AddGroupHeader(group);
+            var run = r;
+            shownIds.Add(run.Id);
+            var start = run.Started ?? run.Created;
+            var running = run.State == RunState.Running;
+            var brokenBy = run.State == RunState.Failure ? insights.BrokenBy(run)?.Describe() : null;
+            var row = new RowControl
+            {
+                Dot = Theme.For(run.State),
+                Glyph = Badge.For(run.State),
+                Live = running,
+                StateWords = Theme.Words(run.State),
+                Title = $"{run.Repo}  ·  {run.Workflow}",
+                Subtitle = $"{run.Branch}   ·   {EventName(run.Event)}   ·   {run.Actor}",
+                Description = string.Join("\n", new[] { run.Message, brokenBy }.Where(t => !string.IsNullOrEmpty(t))),
+                RightText = () => running ? Theme.Elapsed(start)
+                    : run.State == RunState.Queued ? RunnerHealth.WaitingText(run, DateTimeOffset.Now) : Theme.Age(run.Updated),
+                RightDetail = () => running ? insights.Estimate(run, DateTimeOffset.Now)?.Text ?? "" : "",
+                RightWords = () => running
+                    ? Theme.ElapsedWords(start) + (insights.Estimate(run, DateTimeOffset.Now) is { } e ? $", {e.Words}" : "")
+                    : run.State == RunState.Queued ? RunnerHealth.WaitingText(run, DateTimeOffset.Now) : Theme.Age(run.Updated),
+                Url = run.Url,
+                Expandable = true,
+                Expanded = run.Id == _expandedRun,
+                Compact = _compactRows,
+                Tag = run.Id,
+            };
+            row.ToggleRequested += (_, _) => ToggleDetails(row, run);
+            AddRow(row);
+            if (row.Expanded)
+            {
+                // The run changed (for example it failed) since its jobs were read: read them again, once.
+                if (_jobsReadFor is { } read && JobLogic.Outdated(read, run))
+                {
+                    _expandedJobs = null;
+                    reload = run;
+                }
+
+                AddDetails(run);
+            }
+        }
+
+        AddPullRequests(section.Account.Id);
+
+        // 3. Self-hosted runners.
+        if (s.Runners.Count > 0)
+        {
+            AddSection($"SELF-HOSTED RUNNERS   {s.Runners.Count(r => r.Busy)} busy · {s.Runners.Count(r => r.Online)} online");
+            var runnerSummary = new RunnerSummaryControl();
+            runnerSummary.SetRunners(RunnerHealth.Summarize(s.Runners), RunnerWaitingMinutes > 0
+                ? RunnerHealth.WaitingTooLong(s.Runs, RunnerWaitingMinutes, DateTimeOffset.Now) : Array.Empty<RunInfo>(), RunnerWaitingMinutes);
+            _list.Controls.Add(runnerSummary);
+            foreach (var r in s.Runners)
+            {
+                var words = !r.Online ? "offline" : r.Busy ? "busy" : "idle";
+                AddRow(new RowControl
+                {
+                    Compact = true,
+                    Dot = !r.Online ? Theme.Gray : r.Busy ? Theme.Blue : Theme.Green,
+                    Glyph = !r.Online ? Glyph.Dash : r.Busy ? Glyph.Play : Glyph.Check,
+                    StateWords = $"Runner {words}",
+                    Title = r.Name,
+                    Subtitle = string.Join(", ", r.Labels),
+                    RightText = () => words,
+                    Url = s.OwnerIsOrg ? GitHubHosts.RunnersPage(s.Host, s.Owner) : null,
+                });
+            }
+        }
+
+        return reload;
     }
 
     // ---------- run details ----------
@@ -719,85 +793,80 @@ internal sealed class PopupForm : Form
             System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, text);
     }
 
-    /// <summary>One banner at a time, most important first, each with a way out.</summary>
-    private void UpdateBanner(Snapshot s)
+    /// <summary>
+    /// One banner at a time, most important first, each with a way out. With several accounts, the first account
+    /// with a problem, its name first; <see cref="BannerAccountId"/> says which one the action is for.
+    /// </summary>
+    private void UpdateBanner(IReadOnlyList<PanelSection> sections)
     {
-        string? text = null;
-        BannerAction? action = null;
-        var urgent = true;
+        BannerAccountId = sections[0].Account.Id;
         if (ConfigError is not null)
         {
-            text = ConfigError;
-            action = BannerAction.Settings;
+            _banner.Show(ConfigError, BannerAction.Settings, true);
+            return;
         }
-        else if (s.Access is { } access && s.Failure is FailureKind.None or FailureKind.Forbidden or FailureKind.NotFound)
+
+        foreach (var section in sections)
+        {
+            var (text, action, urgent) = BannerFor(section.Snapshot);
+            if (text is not null)
+            {
+                BannerAccountId = section.Account.Id;
+                _banner.Show(sections.Count > 1 ? $"{section.Account.DisplayName}: {text}" : text, action, urgent);
+                return;
+            }
+        }
+
+        if (_pullRequestHint is { } hint)
+        {
+            _banner.Show(hint.Message, BannerAction.FixPermission, false); // pull requests need a permission: a hint, not an error
+            if (Visible) _pullRequestHintSeen = true;
+            return;
+        }
+
+        _banner.Show(null, null, true);
+    }
+
+    /// <summary>The banner for one account's refresh: text (null: none), action and whether it is urgent.</summary>
+    private static (string? Text, BannerAction? Action, bool Urgent) BannerFor(Snapshot s)
+    {
+        if (s.Access is { } access && s.Failure is FailureKind.None or FailureKind.Forbidden or FailureKind.NotFound)
         {
             // Organization access problems (R4): each names the cause and opens the page that fixes it.
-            text = access.Message;
-            action = access.Kind switch
+            return (access.Message, access.Kind switch
             {
                 AccessProblemKind.SingleSignOn => BannerAction.Authorize,
                 AccessProblemKind.SomeRepositories => BannerAction.ChooseRepositories,
                 _ => BannerAction.FixPermission,
-            };
-            urgent = access.Kind != AccessProblemKind.SomeRepositories;
+            }, access.Kind != AccessProblemKind.SomeRepositories);
         }
-        else switch (s.Failure)
+
+        return s.Failure switch
         {
-            case FailureKind.SignInRequired:
-                text = "Sign in to GitHub to see your runs.";
-                action = BannerAction.SignIn;
-                urgent = false;
-                break;
-            case FailureKind.RateLimited:
-                text = s.RetryAt is { } retry
-                    ? $"GitHub rate limit reached. RunnerTray waits until {retry.ToLocalTime():HH:mm}."
-                    : "GitHub rate limit reached. RunnerTray waits and tries again.";
-                break;
-            case FailureKind.Offline:
-                text = s.DataAt is { } at ? $"Offline. Showing data from {at.ToLocalTime():HH:mm}." : "Offline. No data yet.";
-                action = BannerAction.Retry;
-                break;
-            case FailureKind.ServerError:
-                text = "GitHub is having problems. RunnerTray keeps trying.";
-                action = BannerAction.Status;
-                break;
-            case FailureKind.None:
-                if (s.InstallUrl is not null)
-                {
-                    text = $"Install RunnerTray on {s.Owner} to see its repositories.";
-                    action = BannerAction.Install;
-                    urgent = false;
-                }
-
-                break;
-            default:
-                text = s.Error ?? "Something went wrong.";
-                action = BannerAction.Diagnostics;
-                break;
-        }
-
-        if (text is null && _pullRequestHint is { } hint)
-        {
-            text = hint.Message; // pull requests need a permission: a hint, not an error
-            action = BannerAction.FixPermission;
-            urgent = false;
-            if (Visible) _pullRequestHintSeen = true;
-        }
-
-        _banner.Show(text, action, urgent);
+            FailureKind.SignInRequired => ("Sign in to GitHub to see your runs.", BannerAction.SignIn, false),
+            FailureKind.RateLimited => (s.RetryAt is { } retry
+                ? $"GitHub rate limit reached. RunnerTray waits until {retry.ToLocalTime():HH:mm}."
+                : "GitHub rate limit reached. RunnerTray waits and tries again.", null, true),
+            FailureKind.Offline => (s.DataAt is { } at ? $"Offline. Showing data from {at.ToLocalTime():HH:mm}." : "Offline. No data yet.", BannerAction.Retry, true),
+            FailureKind.ServerError => ("GitHub is having problems. RunnerTray keeps trying.", BannerAction.Status, true),
+            FailureKind.None when s.InstallUrl is not null => ($"Install RunnerTray on {s.Owner} to see its repositories.", BannerAction.Install, false),
+            FailureKind.None => (null, null, true),
+            _ => (s.Error ?? "Something went wrong.", BannerAction.Diagnostics, true),
+        };
     }
 
     /// <summary>
     /// My pull requests, below Recent runs: a header row that opens or closes the section (remembered), then one
     /// row per pull request. Enter or a click opens it; Ctrl+Enter opens the failing check. Hidden without pull requests.
     /// </summary>
-    private void AddPullRequests()
+    private void AddPullRequests(string accountId)
     {
-        if (_pullRequests is not { PullRequests.Count: > 0 } result)
+        if (_pullRequests.GetValueOrDefault(accountId) is not { PullRequests.Count: > 0 } result)
         {
             return;
         }
+
+        var tag = $"pull-requests:{accountId}";
 
         var prs = result.PullRequests;
         var view = PullRequestView.Summary(prs);
@@ -805,7 +874,7 @@ internal sealed class PopupForm : Form
         {
             Compact = true, Dot = Theme.Get(view.Color), Glyph = MarkGlyph(view.Mark),
             Title = "My pull requests", Subtitle = view.Subtitle, ToggleWords = "pull requests",
-            Expandable = true, Expanded = !_pullRequestsCollapsed, Tag = "pull-requests",
+            Expandable = true, Expanded = !_pullRequestsCollapsed, Tag = tag,
             KeyHelp = "Press Enter to show or hide your pull requests.",
         };
         header.ToggleRequested += (_, _) =>
@@ -813,7 +882,7 @@ internal sealed class PopupForm : Form
             _pullRequestsCollapsed = !_pullRequestsCollapsed;
             PullRequestsCollapsedChanged?.Invoke(this, _pullRequestsCollapsed);
             Rebuild();
-            var again = _list.Controls.OfType<RowControl>().FirstOrDefault(r => Equals(r.Tag, "pull-requests"));
+            var again = _list.Controls.OfType<RowControl>().FirstOrDefault(r => Equals(r.Tag, tag));
             if (again is not null)
             {
                 again.Focus();
@@ -924,7 +993,7 @@ internal sealed class PopupForm : Form
 
     private void OnSearchChanged()
     {
-        if (_snapshot is null) return;
+        if (_sections.Count == 0) return;
         Rebuild();
         if (_search.Text.Trim().Length > 0) Announce(_search, RunView.MatchWords(_matches));
     }
@@ -1042,6 +1111,9 @@ internal sealed class PopupForm : Form
 }
 
 internal sealed record SummaryPart(string Text, Color Color, Glyph Glyph);
+
+/// <summary>One account in the panel: its settings, its last refresh (after the filters) and its filter line.</summary>
+internal sealed record PanelSection(AccountConfig Account, Snapshot Snapshot, string? FilterNote);
 
 /// <summary>
 /// Status parts in the header, each with a badge shape and words.

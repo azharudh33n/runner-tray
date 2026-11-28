@@ -130,11 +130,28 @@ own value stays in `config.json`; when you remove the policy, the user's value c
 | `UpdateChannel` | String | `stable`: only stable releases. `beta`: stable releases and pre-releases. |
 | `DisableStartWithWindows` | DWORD | `1`: RunnerTray removes its Start with Windows entry and the user cannot turn it on. This wins over `ForceStartWithWindows`. |
 | `ForceStartWithWindows` | DWORD | `1`: RunnerTray adds its Start with Windows entry and the user cannot turn it off. RunnerTray must run once to add the entry. |
-| `Owner` | String | The GitHub user or organization to watch, for example `contoso`. Empty: the account each user signs in with. |
-| `Repos` | String | Repositories to watch, comma-separated, for example `web, api, mobile`. At most 100. Empty: every repository with recent pushes. |
-| `AllowedHosts` | Multi-string | The GitHub servers RunnerTray may connect to, one host name per line, for example `github.com` and `github.contoso.com` (GitHub Enterprise Server). |
+| `Owner` | String | The GitHub user or organization to watch, for example `contoso`. Empty: the account each user signs in with. Applies to the first github.com account only (see below). |
+| `Repos` | String | Repositories to watch, comma-separated, for example `web, api, mobile`. At most 100. Empty: every repository with recent pushes. Applies to the first github.com account only. |
+| `AllowedHosts` | Multi-string | The GitHub servers RunnerTray may connect to, one host name per line, for example `github.com` and `github.contoso.com` (GitHub Enterprise Server). Include `github.com` if users may watch github.com accounts. |
 | `FeedAllowed` | DWORD | `1`: the user may turn on the local CCTray feed. `0`: the feed stays off. |
 | `Hotkey` | String | The shortcut key that opens the panel, for example `Ctrl+Alt+Shift+R`. Empty: no shortcut. |
+
+### Policies and several accounts
+
+Users can watch up to 5 accounts, on github.com and on GitHub Enterprise Server servers (see the README,
+"Several accounts").
+
+- **`Owner` and `Repos`** set the **first github.com account** in the user's account list only: the
+  account that RunnerTray 1.2 and older had. In that account's Edit window, Owner and Repositories are
+  turned off with "Set by your organization". Other github.com accounts and every GitHub Enterprise Server
+  account keep the user's own owner and repositories. If the user moves another github.com account to
+  the top, the policy moves with it and the first account gets the user's own values back.
+- **`AllowedHosts`** applies to every account. Adding an account on another server is refused with
+  "Set by your organization: only these servers are allowed: ...". An account that is already in the
+  settings (for example from an imported file or a hand-edited `config.json`) is not used: RunnerTray
+  sends no request and no token to that server, and the panel shows the same sentence in the account's
+  section. Notifications and the panel open pages only on github.com and on the allowed servers of the
+  user's accounts.
 
 ### Group Policy templates
 

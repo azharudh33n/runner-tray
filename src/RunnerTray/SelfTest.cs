@@ -21,10 +21,20 @@ internal static class SelfTest
                 popup.ShowLocal(local);
                 popup.ShowSnapshot(snapshot with { Failure = FailureKind.SignInRequired });
                 popup.ShowSnapshot(snapshot with { Failure = FailureKind.RateLimited, RetryAt = DateTimeOffset.Now.AddMinutes(5) });
+                var accounts = DemoSource.Accounts();
+                var work = new DemoSource(enterprise: true).FetchAsync(CancellationToken.None).GetAwaiter().GetResult();
+                popup.ShowAccounts(new[]
+                {
+                    new PanelSection(accounts[0], snapshot, "Filtered: branch main"),
+                    new PanelSection(accounts[1], work with { Failure = FailureKind.SignInRequired }, null),
+                });
                 Render(popup);
             }
 
-            using (var settings = new SettingsForm(new AppConfig(), "Self-test", StartupState.DisabledInWindows, false)) Render(settings);
+            var demoConfig = new AppConfig { Accounts = DemoSource.Accounts() };
+            using (var settings = new SettingsForm(demoConfig, _ => "Self-test", StartupState.DisabledInWindows, false)) Render(settings);
+            using (var account = new AccountForm(demoConfig.Accounts[1], adding: false)) Render(account);
+            using (var enterprise = new EnterpriseSignInForm(demoConfig.Accounts[1], canUseApp: false)) Render(enterprise);
             using (var diagnostics = new DiagnosticsForm(() => "self-test")) Render(diagnostics);
             using (var rules = new WorkflowRulesForm(new[] { new WorkflowRule("web/Deploy", WorkflowNotify.All) }, new[] { "docs" })) Render(rules);
             using (var welcome = new WelcomeForm(new WelcomeOptions(

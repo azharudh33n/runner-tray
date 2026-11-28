@@ -5,25 +5,38 @@ namespace RunnerTray;
 /// <summary>
 /// Tokens from "Sign in with GitHub". Refreshes them before they expire (8 hours) and after a 401.
 /// Refresh tokens work only once, so refreshing is one at a time and the new pair is saved first.
+/// Also keeps a token the user pasted (<see cref="TokenKind.Pasted"/>), which is never refreshed.
+/// Each account has its own place in the store (<see cref="AccountSecrets.Key"/>).
 /// </summary>
 public sealed class SignedInTokenSource : ITokenSource, IDisposable
 {
-    private const string Key = "github";
     private static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(10);
 
     private readonly ISecretStore _store;
     private readonly Func<string, CancellationToken, Task<TokenSet>> _refresh;
     private readonly Func<DateTimeOffset> _now;
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly string _key;
+    private TokenKind _kind = TokenKind.SignedIn;
 
-    public SignedInTokenSource(ISecretStore store, Func<string, CancellationToken, Task<TokenSet>> refresh, Func<DateTimeOffset>? now = null)
+    /// <param name="store">Where the tokens are kept.</param>
+    /// <param name="refresh">Gets a new token pair from a refresh token.</param>
+    /// <param name="now">For tests: the clock.</param>
+    /// <param name="key">The account's place in the store. Default: "github", the place used before 1.3.</param>
+    public SignedInTokenSource(
+        ISecretStore store, Func<string, CancellationToken, Task<TokenSet>> refresh, Func<DateTimeOffset>? now = null, string key = AccountSecrets.DefaultKey)
     {
         _store = store;
         _refresh = refresh;
         _now = now ?? (() => DateTimeOffset.UtcNow);
+        _key = key;
     }
 
-    public TokenKind Kind => TokenKind.SignedIn;
+    /// <summary>SignedIn, or Pasted when the saved token is one the user pasted.</summary>
+    public TokenKind Kind => _kind;
+
+    /// <summary>The account's place in the store.</summary>
+    public string Key => _key;
 
     /// <summary>Raised after sign-in, sign-out, or when the sign-in expired and was removed.</summary>
     public event EventHandler? Changed;
@@ -32,13 +45,18 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
 
     public void Save(TokenSet tokens)
     {
-        _store.Write(Key, JsonSerializer.Serialize(tokens));
+        _store.Write(_key, JsonSerializer.Serialize(tokens));
+        _kind = tokens.Pasted ? TokenKind.Pasted : TokenKind.SignedIn;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Saves a token the user pasted. It is used as it is: never refreshed.</summary>
+    public void SavePasted(string token) => Save(new TokenSet(token.Trim(), null, null, null) { Pasted = true });
+
     public void SignOut()
     {
-        _store.Delete(Key);
+        _store.Delete(_key);
+        _kind = TokenKind.SignedIn;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -50,7 +68,7 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
             return null;
         }
 
-        if (set.AccessExpires is { } expires && expires - _now() < RefreshMargin)
+        if (!set.Pasted && set.AccessExpires is { } expires && expires - _now() < RefreshMargin)
         {
             set = await RefreshAsync(force: false, ct);
         }
@@ -75,6 +93,11 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
             if (!force && set.AccessExpires is { } exp && exp - _now() >= RefreshMargin)
             {
                 return set;
+            }
+
+            if (set.Pasted)
+            {
+                return null; // a pasted token cannot be refreshed; the user pastes a new one
             }
 
             if (set.RefreshToken is null || (set.RefreshExpires is { } rexp && rexp <= _now()))
@@ -111,7 +134,7 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
 
     private TokenSet? Load()
     {
-        var json = _store.Read(Key);
+        var json = _store.Read(_key);
         if (json is null)
         {
             return null;
@@ -119,12 +142,14 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
 
         try
         {
-            return JsonSerializer.Deserialize<TokenSet>(json);
+            var set = JsonSerializer.Deserialize<TokenSet>(json);
+            if (set is not null) _kind = set.Pasted ? TokenKind.Pasted : TokenKind.SignedIn;
+            return set;
         }
         catch (JsonException)
         {
             Log.Warn("Saved sign-in is damaged; removing it.");
-            _store.Delete(Key);
+            _store.Delete(_key);
             return null;
         }
     }

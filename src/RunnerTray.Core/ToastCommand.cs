@@ -34,7 +34,9 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
     }
 
     /// <summary>Reads the text from <see cref="Format"/>. Null when it is empty or not from RunnerTray.</summary>
-    public static ToastCommand? Parse(string? text)
+    /// <param name="text">The text Windows gave back.</param>
+    /// <param name="hosts">The GitHub Enterprise Servers of the configured accounts: their pages may be opened too.</param>
+    public static ToastCommand? Parse(string? text, IEnumerable<string>? hosts = null)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -64,7 +66,7 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
         }
 
         var url = values.GetValueOrDefault("url");
-        if (url is not null && !IsWebPage(url))
+        if (url is not null && !GitHubHosts.IsPage(url, hosts))
         {
             url = null; // only open GitHub pages, never a file, another site or another program
         }
@@ -78,13 +80,6 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
         _ = long.TryParse(values.GetValueOrDefault("run"), out var runId);
         return new ToastCommand(action.Value, url, runId, string.IsNullOrWhiteSpace(mute) ? null : mute);
     }
-
-    /// <summary>Only GitHub pages (https://github.com/...) are opened, as in <see cref="AccessCheck"/>.</summary>
-    private static bool IsWebPage(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri)
-        && uri.Scheme == Uri.UriSchemeHttps
-        && uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
-        && uri.IsDefaultPort;
 
     private static string Name(ToastAction action) => action switch
     {

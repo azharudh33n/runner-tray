@@ -2,8 +2,6 @@ using System.Drawing.Drawing2D;
 
 namespace RunnerTray;
 
-public enum TrayState { Unknown, Idle, Busy, Failing, Error }
-
 public enum Glyph { None, Check, Cross, Play, Clock, Dash, Bang, Dots }
 
 /// <summary>

@@ -19,6 +19,8 @@ public sealed record SettingsImport(AppConfig? Config, IReadOnlyList<string> Cha
 /// Shares settings with a team as a JSON file: the watch list, filters and notification rules.
 /// Personal and machine settings stay on this PC: the shortcut key, refresh interval, updates, a pause,
 /// and the Docker settings unless the user asks for them. RunnerTray keeps no tokens in its settings.
+/// The accounts (server, owner, repositories, filters) are shared without their IDs; the first account is also
+/// written in the top-level settings of older versions, so RunnerTray 1.2 reads the file too.
 /// </summary>
 public static class SettingsTransfer
 {
@@ -67,6 +69,10 @@ public static class SettingsTransfer
     /// <summary>Names people see in the change summary. Other settings get words from their name.</summary>
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
+        ["accounts"] = "Accounts",
+        ["host"] = "Server",
+        ["name"] = "Name",
+        ["clientId"] = "Client ID",
         ["owner"] = "Owner",
         ["repos"] = "Repositories",
         ["lookbackDays"] = "Look back (days)",
@@ -94,12 +100,18 @@ public static class SettingsTransfer
     public static string Export(AppConfig config, bool includeDocker, DateTimeOffset now)
     {
         var settings = new JsonObject();
-        foreach (var (name, value) in ToObject(config))
+        foreach (var (name, value) in ToObject(Normalized(config)))
         {
             if (IsShared(name, includeDocker))
             {
                 settings[name] = value?.DeepClone();
             }
+        }
+
+        // An account's ID names its sign-in on this PC; it means nothing on another PC.
+        foreach (var account in (settings["accounts"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+        {
+            account.Remove("id");
         }
 
         var file = new JsonObject
@@ -155,6 +167,7 @@ public static class SettingsTransfer
             return SettingsImport.Failed("This file is not a RunnerTray settings file. Choose a file made with Export settings.");
         }
 
+        current = Normalized(current);
         var before = ToObject(current);
         var merged = ToObject(current);
         foreach (var (key, value) in settings)
@@ -166,6 +179,19 @@ public static class SettingsTransfer
             }
         }
 
+        if (settings["accounts"] is JsonArray accounts)
+        {
+            KeepSignIns(accounts, merged, current);
+        }
+        else if (merged["accounts"] is JsonArray { Count: > 0 } mine && mine[0] is JsonObject first)
+        {
+            // A file from RunnerTray 1.2 or older: its watch settings are for the first account.
+            foreach (var legacy in AppConfig.LegacyWatchNames.Where(settings.ContainsKey))
+            {
+                first[legacy] = settings[legacy]?.DeepClone();
+            }
+        }
+
         AppConfig result;
         try
         {
@@ -173,7 +199,7 @@ public static class SettingsTransfer
         }
         catch (JsonException ex)
         {
-            var setting = ex.Path is { Length: > 2 } path ? path.TrimStart('$', '.') : "a setting";
+            var setting = ex.Path is { Length: > 2 } path ? path[(path.LastIndexOf('.') + 1)..] : "a setting";
             return SettingsImport.Failed($"The file has a value RunnerTray cannot read ({setting}). Nothing was changed.");
         }
 
@@ -183,22 +209,106 @@ public static class SettingsTransfer
         foreach (var (key, value) in after)
         {
             var old = before[key];
-            if (IsShared(key, includeDocker: true) && !JsonNode.DeepEquals(old, value))
+            if (key == "accounts")
+            {
+                changes.AddRange(AccountChanges(current.Accounts, result.Accounts));
+            }
+            else if (IsShared(key, includeDocker: true) && !AppConfig.LegacyWatchNames.Contains(key) && !JsonNode.DeepEquals(old, value))
             {
                 changes.Add($"{Label(key)}: {Show(key, old)} → {Show(key, value)}");
             }
         }
 
-        return new SettingsImport(result, changes, null) { Warnings = LimitWarnings(settings) };
+        var warnings = LimitWarnings(settings);
+        foreach (var account in (settings["accounts"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
+        {
+            warnings.AddRange(LimitWarnings(account));
+        }
+
+        if (settings["accounts"] is JsonArray { Count: > AppConfig.MaxAccounts } many)
+        {
+            warnings.Insert(0, $"{many.Count} accounts; only the first {AppConfig.MaxAccounts} are kept.");
+        }
+
+        return new SettingsImport(result, changes, null) { Warnings = warnings.Distinct().ToList() };
+    }
+
+    /// <summary>A normalized copy, so settings from before 1.3 have their account.</summary>
+    private static AppConfig Normalized(AppConfig config)
+    {
+        var copy = config.Clone();
+        copy.Normalize();
+        return copy;
+    }
+
+    /// <summary>
+    /// The file has no account IDs. An imported account on the same server as one of this PC's accounts takes its
+    /// ID, so its sign-in is kept; other accounts get a new ID and need a sign-in.
+    /// </summary>
+    private static void KeepSignIns(JsonArray imported, JsonObject merged, AppConfig current)
+    {
+        var free = current.Accounts.ToList();
+        var copy = new JsonArray();
+        foreach (var node in imported)
+        {
+            if (node is not JsonObject account)
+            {
+                copy.Add(node?.DeepClone());
+                continue;
+            }
+
+            var clone = account.DeepClone().AsObject();
+            var host = GitHubHosts.Normalize(clone["host"] is JsonValue h && h.TryGetValue<string>(out var text) ? text : GitHubHosts.DotCom);
+            var same = free.FirstOrDefault(a => a.Host.Equals(host.Length == 0 ? GitHubHosts.DotCom : host, StringComparison.OrdinalIgnoreCase));
+            clone.Remove("id");
+            if (same is not null)
+            {
+                clone["id"] = same.Id;
+                free.Remove(same);
+            }
+
+            copy.Add(clone);
+        }
+
+        merged["accounts"] = copy;
+    }
+
+    /// <summary>
+    /// What changes in the accounts, in words. The same number of accounts on the same servers: each changed
+    /// setting, with the account's name first when there are several. Otherwise one line with both lists.
+    /// </summary>
+    private static IEnumerable<string> AccountChanges(IReadOnlyList<AccountConfig> before, IReadOnlyList<AccountConfig> after)
+    {
+        var sameShape = before.Count == after.Count
+            && before.Zip(after).All(p => p.First.Host.Equals(p.Second.Host, StringComparison.OrdinalIgnoreCase));
+        if (!sameShape)
+        {
+            yield return $"Accounts: {string.Join(", ", before.Select(a => a.Describe()))} → {string.Join(", ", after.Select(a => a.Describe()))}";
+            yield break;
+        }
+
+        for (var i = 0; i < after.Count; i++)
+        {
+            var old = JsonSerializer.SerializeToNode(before[i], Options)!.AsObject();
+            var now = JsonSerializer.SerializeToNode(after[i], Options)!.AsObject();
+            var prefix = after.Count > 1 ? $"{after[i].DisplayName}: " : "";
+            foreach (var (key, value) in now)
+            {
+                if (key != "id" && !JsonNode.DeepEquals(old[key], value))
+                {
+                    yield return $"{prefix}{Label(key)}: {Show(key, old[key])} → {Show(key, value)}";
+                }
+            }
+        }
     }
 
     /// <summary>"500 repositories; only the first 100 are kept." for each list in the file over its limit.</summary>
-    private static List<string> LimitWarnings(JsonObject settings)
+    private static List<string> LimitWarnings(JsonObject? settings)
     {
         var warnings = new List<string>();
         foreach (var (key, noun, max) in Limits)
         {
-            if (settings[key] is JsonArray list)
+            if (settings?[key] is JsonArray list)
             {
                 var count = list
                     .Select(v => v switch
