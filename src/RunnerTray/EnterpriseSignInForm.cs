@@ -9,9 +9,9 @@ internal sealed class EnterpriseSignInForm : Form
 {
     /// <summary>The read-only permissions a token needs, as the dialog and the README list them.</summary>
     public const string TokenScopes =
-        "Read-only is enough. Fine-grained token: Actions (read) and Metadata (read) on the repositories, and the "
-        + "organization permission Self-hosted runners (read) to see runners. Classic token: repo, and admin:org only "
-        + "to see the organization's runners. RunnerTray never changes anything.";
+        "Read-only is enough. Fine-grained token: Actions (read), Metadata (read), Pull requests (read) and Checks (read) "
+        + "on the repositories, and the organization permission Self-hosted runners (read) to see runners. Classic token: "
+        + "repo, and admin:org only to see the organization's runners. RunnerTray never changes anything.";
 
     private readonly TextBox _token = new() { UseSystemPasswordChar = true };
 
@@ -61,7 +61,7 @@ internal sealed class EnterpriseSignInForm : Form
         var tokenRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         tokenRow.Controls.AddRange(new Control[] { tokenLabel, _token });
         var create = new LinkLabel { Text = $"Create a token on {host}", AutoSize = true, Margin = new Padding(0, 0, 0, 6) };
-        create.LinkClicked += (_, _) => Proc.Open(GitHubHosts.NewTokenPage(host));
+        create.LinkClicked += (_, _) => Proc.OpenPage(GitHubHosts.NewTokenPage(host));
         var save = new Button { Text = "&Save token", AutoSize = true };
         save.Click += (_, _) => SaveToken();
 

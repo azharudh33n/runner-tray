@@ -89,6 +89,9 @@ public sealed record Snapshot(
     /// <summary>"github.com" or the GitHub Enterprise Server the data is from, for links to its pages.</summary>
     public string Host { get; init; } = GitHubHosts.DotCom;
 
+    /// <summary>True for an account the organization does not allow (AllowedHosts policy): never read. <see cref="Error"/> says why.</summary>
+    public bool Blocked { get; init; }
+
     /// <summary>True when the data is not from the latest refresh.</summary>
     public bool Stale => Failure != FailureKind.None;
 

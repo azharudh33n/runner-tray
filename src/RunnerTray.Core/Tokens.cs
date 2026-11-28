@@ -70,9 +70,12 @@ public sealed class GitHubCliTokenSource : ITokenSource
     }
 
     /// <summary>The `gh` arguments: "auth token", and "--hostname HOST" for a GitHub Enterprise Server.</summary>
-    public static IReadOnlyList<string> Arguments(string? host) => GitHubHosts.IsDotCom(host)
-        ? new[] { "auth", "token" }
-        : new[] { "auth", "token", "--hostname", host! };
+    /// <remarks>
+    /// Always with --hostname, also for github.com: without it, GH_HOST or a login on a GitHub Enterprise Server
+    /// only would give that server's token, which would then go to api.github.com.
+    /// </remarks>
+    public static IReadOnlyList<string> Arguments(string? host) =>
+        new[] { "auth", "token", "--hostname", GitHubHosts.IsDotCom(host) ? GitHubHosts.DotCom : host! };
 
     public TokenKind Kind => TokenKind.GitHubCli;
 

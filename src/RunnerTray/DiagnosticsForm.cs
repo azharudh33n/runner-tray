@@ -33,10 +33,10 @@ internal sealed class DiagnosticsForm : Form
         logs.Click += (_, _) =>
         {
             Directory.CreateDirectory(Log.Dir);
-            Proc.Open(Log.Dir);
+            Proc.OpenLocal(Log.Dir);
         };
         var issue = new Button { Text = "Report an &issue", AutoSize = true };
-        issue.Click += (_, _) => Proc.Open(IssueUrl());
+        issue.Click += (_, _) => Proc.OpenPage(IssueUrl());
         buttons.Controls.AddRange(new Control[] { close, copy, refresh, logs, issue });
         CancelButton = close;
 

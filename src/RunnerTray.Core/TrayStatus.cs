@@ -6,12 +6,20 @@ public enum TrayState { Unknown, Idle, Busy, Failing, Error }
 /// <summary>The tray icon's state and the words of its tooltip, for example "2 failing".</summary>
 public sealed record TrayStatus(TrayState State, string Tip)
 {
+    /// <summary>An account the organization does not allow: it does not count for the icon.</summary>
+    public bool Blocked { get; init; }
+
     /// <summary>The state of one account's last refresh. <paramref name="localBusy"/> adds busy runners on this PC.</summary>
     public static TrayStatus For(Snapshot? s, int localBusy = 0)
     {
         if (s is null)
         {
             return new(TrayState.Unknown, "loading…");
+        }
+
+        if (s.Blocked)
+        {
+            return new(TrayState.Unknown, "not used (set by your organization)") { Blocked = true };
         }
 
         switch (s.Failure)
@@ -62,7 +70,9 @@ public sealed record TrayStatus(TrayState State, string Tip)
             return accounts[0].Status;
         }
 
-        var ordered = accounts.OrderByDescending(a => Rank(a.Status.State)).ToList();
-        return new(ordered[0].Status.State, string.Join("; ", ordered.Select(a => $"{a.Name}: {a.Status.Tip}")));
+        // A blocked account is not a problem to fix: the icon shows the others; the tooltip names it last.
+        var ordered = accounts.OrderBy(a => a.Status.Blocked).ThenByDescending(a => Rank(a.Status.State)).ToList();
+        var state = ordered[0].Status.Blocked ? TrayState.Unknown : ordered[0].Status.State;
+        return new(state, string.Join("; ", ordered.Select(a => $"{a.Name}: {a.Status.Tip}")));
     }
 }

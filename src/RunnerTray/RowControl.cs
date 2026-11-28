@@ -121,13 +121,13 @@ internal sealed class RowControl : Control
         if (e.KeyCode == Keys.Enter && e.Control && Expandable && Url is not null)
         {
             // Ctrl+Enter opens an expandable row on GitHub without showing its details.
-            Proc.Open(Url);
+            Proc.OpenPage(Url);
             e.Handled = true;
         }
         else if (e.KeyCode == Keys.Enter && e.Control && AltUrl is not null)
         {
             // Ctrl+Enter opens the second page, for example the failing check of a pull request.
-            Proc.Open(AltUrl);
+            Proc.OpenPage(AltUrl);
             e.Handled = true;
         }
         else if (e.KeyCode is Keys.Enter or Keys.Space && !e.Control)
@@ -145,7 +145,7 @@ internal sealed class RowControl : Control
     public void Activate()
     {
         if (Expandable) ToggleRequested?.Invoke(this, EventArgs.Empty);
-        else if (Url is not null) Proc.Open(Url);
+        else if (Url is not null) Proc.OpenPage(Url);
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -364,7 +364,7 @@ internal sealed class RunDetails : FlowLayoutPanel
             LinkColor = color, ActiveLinkColor = color, VisitedLinkColor = color, LinkBehavior = LinkBehavior.AlwaysUnderline,
             Margin = new Padding(indent ? Theme.Scaled(14) : 0, 2, 0, 4),
         };
-        link.LinkClicked += (_, _) => Proc.Open(url);
+        link.LinkClicked += (_, _) => Proc.OpenPage(url);
         link.GotFocus += (_, _) => (Parent as ScrollableControl)?.ScrollControlIntoView(link);
         return link;
     }

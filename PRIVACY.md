@@ -18,8 +18,9 @@ RunnerTray is a desktop app. It has no server and no account of its own.
 | Cache, last data, logs | RunnerTray | `%LOCALAPPDATA%\RunnerTray-data` (logs kept 7 days, never contain tokens) | Nobody |
 | Runner containers on your PC (optional) | Docker on your PC | Memory | Nobody |
 
-RunnerTray connects only to `github.com` and `api.github.com`, plus Docker on your PC if you turn it
-on, and GitHub Releases to check for updates.
+RunnerTray connects only to `github.com` and `api.github.com`, the GitHub Enterprise Servers you add
+as accounts, Docker on your PC if you turn it on, and GitHub Releases to check for updates. The
+optional CCTray feed listens on `127.0.0.1` only, so other PCs cannot reach it.
 
 ## The RunnerTray GitHub App
 

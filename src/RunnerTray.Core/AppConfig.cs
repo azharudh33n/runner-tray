@@ -230,6 +230,11 @@ public sealed class AppConfig
             {
                 var config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path), Options) ?? new AppConfig();
                 config.Normalize();
+                if (config._generatedIds.Count > 0 && !config.TrySave(path))
+                {
+                    Log.Warn("New account IDs could not be saved in config.json.");
+                }
+
                 return config;
             }
         }
@@ -362,6 +367,7 @@ public sealed class AppConfig
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, ToFileJson());
             File.Move(tmp, path, overwrite: true);
+            _generatedIds.Clear();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -434,12 +440,22 @@ public sealed class AppConfig
             while (account.Id.Length == 0 || !ids.Add(account.Id))
             {
                 account.Id = AccountConfig.NewId();
+                _generatedIds.Add(account.Id); // saved right after loading, so the account keeps its sign-in
             }
         }
 
         Accounts = accounts.Take(MaxAccounts).ToList();
         MirrorFirstAccount();
     }
+
+    private HashSet<string> _generatedIds = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Account IDs that <see cref="Normalize"/> made (the file had none, or the same one twice) and that are not in
+    /// the file yet. A sign-in is never removed because such an ID changed.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyCollection<string> UnsavedIds => _generatedIds;
 
     /// <summary>The old top-level watch settings show the first account, for code and files that know one account.</summary>
     private void MirrorFirstAccount()
@@ -484,6 +500,7 @@ public sealed class AppConfig
         copy.Policy = Policy;
         copy._ownValues = _ownValues.ToDictionary(p => p.Key, p => p.Value?.DeepClone(), StringComparer.Ordinal);
         copy._own = _own is null ? null : _own with { Repos = _own.Repos?.ToList() };
+        copy._generatedIds = new HashSet<string>(_generatedIds, StringComparer.Ordinal);
         copy.MirrorFirstAccount();
         return copy;
     }

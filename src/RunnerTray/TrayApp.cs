@@ -97,11 +97,12 @@ internal sealed class TrayApp : ApplicationContext
         };
         _icon.BalloonTipClicked += (_, _) =>
         {
-            if (_balloonUrl is not null) Proc.Open(_balloonUrl);
+            if (_balloonUrl is not null) Proc.OpenPage(_balloonUrl);
         };
 
         // Toasts register RunnerTray with Windows (registry), so demo mode and UI tests never use them.
         _toasts = options.Demo ? null : Toasts.TryCreate(() => GitHubHosts.Enterprise(_config));
+        Proc.PageHosts = () => GitHubHosts.Enterprise(_config); // links open only on github.com and the accounts' servers
         if (_toasts is not null)
         {
             _toasts.OnActivated(command => Post(() => OnToastActivated(command)));
@@ -187,14 +188,14 @@ internal sealed class TrayApp : ApplicationContext
         switch (action)
         {
             case BannerAction.SignIn: SignIn(accountId: watch.Account.Id); break;
-            case BannerAction.Install: Proc.Open(watch.Last?.InstallUrl ?? GitHubAppInfo.InstallUrl); break;
+            case BannerAction.Install: Proc.OpenPage(watch.Last?.InstallUrl ?? GitHubAppInfo.InstallUrl); break;
             case BannerAction.Retry: RefreshNow(); break;
-            case BannerAction.Status: Proc.Open(watch.Account.IsDotCom ? "https://www.githubstatus.com/" : GitHubHosts.Web(watch.Account.Host)); break;
+            case BannerAction.Status: Proc.OpenPage(watch.Account.IsDotCom ? "https://www.githubstatus.com/" : GitHubHosts.Web(watch.Account.Host)); break;
             case BannerAction.Settings: OpenSettings(); break;
             case BannerAction.Diagnostics: OpenDiagnostics(); break;
             case BannerAction.Authorize or BannerAction.ChooseRepositories or BannerAction.FixPermission:
                 // A page on github.com or on the account's server, checked in AccessCheck.
-                Proc.Open(watch.Last?.Access?.Url ?? _popup.PullRequestHint?.Url
+                Proc.OpenPage(watch.Last?.Access?.Url ?? _popup.PullRequestHint?.Url
                     ?? (watch.Account.IsDotCom ? GitHubAppInfo.InstallUrl : GitHubHosts.Web(watch.Account.Host)));
                 break;
         }
@@ -323,7 +324,16 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task RefreshAccountAsync(Watch watch)
     {
+        if (!_watches.Contains(watch))
+        {
+            return; // removed by an earlier step of this refresh
+        }
+
         var fetched = await watch.Source.FetchAsync(CancellationToken.None);
+        if (!_watches.Contains(watch))
+        {
+            return; // the account was removed or changed while it was read: no notifications, nothing saved
+        }
 
         // Scope filters (branch, only my runs) apply to the icon, notifications and panel alike.
         // The source keeps every run it read, unfiltered; stale snapshots carry that data, so they are filtered too.
@@ -478,7 +488,7 @@ internal sealed class TrayApp : ApplicationContext
         Log.Info($"Toast clicked: {command.Action}.");
         switch (command.Action)
         {
-            case ToastAction.Open when command.Url is not null: Proc.Open(command.Url); break;
+            case ToastAction.Open when command.Url is not null: Proc.OpenPage(command.Url); break;
             case ToastAction.Open: OpenPopup(); break;
             case ToastAction.OpenLogs: _ = OpenLogsAsync(command); break;
             case ToastAction.Mute when command.Mute is not null: MuteWorkflow(command.Mute); break;
@@ -506,7 +516,7 @@ internal sealed class TrayApp : ApplicationContext
         var url = run is not null ? NotificationPolicy.LogsUrl(run, jobs) : command.Url;
         if (url is not null)
         {
-            Proc.Open(url);
+            Proc.OpenPage(url);
         }
         else
         {
@@ -786,7 +796,7 @@ internal sealed class TrayApp : ApplicationContext
         try
         {
             var result = await source.FetchAsync(CancellationToken.None);
-            if (!ReferenceEquals(source, watch.PrSource))
+            if (!ReferenceEquals(source, watch.PrSource) || !_watches.Contains(watch))
             {
                 return; // signed out or turned off while reading
             }
@@ -935,7 +945,7 @@ internal sealed class TrayApp : ApplicationContext
         account.SignedIn.SignOut();
         if (answer == DialogResult.Yes)
         {
-            Proc.Open(pasted ? $"{GitHubHosts.Web(account.Account.Host)}settings/tokens" : GitHubHosts.AuthorizationsPage(account.Account.Host));
+            Proc.OpenPage(pasted ? $"{GitHubHosts.Web(account.Account.Host)}settings/tokens" : GitHubHosts.AuthorizationsPage(account.Account.Host));
         }
     }
 
@@ -1069,10 +1079,10 @@ internal sealed class TrayApp : ApplicationContext
         // server: a token is never sent to a server it was not made for. Also after a hand edit or an import.
         // Demo mode has no services and touches nothing; a broken settings file (defaults until fixed) removes nothing.
         var keep = _services is null || config.LoadError is not null;
-        foreach (var id in keep ? Array.Empty<string>() : AccountSecrets.Obsolete(_config.Accounts, config.Accounts))
+        // Its cache folder and last data go too. An ID that was only made up at load and never saved keeps its sign-in.
+        foreach (var id in keep ? Array.Empty<string>() : AccountSecrets.Obsolete(_config.Accounts, config.Accounts, _config.UnsavedIds))
         {
-            _services!.Store.Delete(AccountSecrets.Key(id));
-            SnapshotStore.Delete(AccountPaths.SnapshotPath(id));
+            AccountSecrets.Forget(id, _services!.Store);
         }
 
         _config = config;
@@ -1605,7 +1615,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         if (watch.Last is { } s && s.Owner.Length > 0)
         {
-            Proc.Open(s.OwnerIsOrg ? GitHubHosts.RunnersPage(s.Host, s.Owner) : GitHubHosts.OwnerPage(s.Host, s.Owner));
+            Proc.OpenPage(s.OwnerIsOrg ? GitHubHosts.RunnersPage(s.Host, s.Owner) : GitHubHosts.OwnerPage(s.Host, s.Owner));
         }
     }
 
