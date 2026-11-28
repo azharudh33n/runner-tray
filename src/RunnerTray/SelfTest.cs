@@ -26,6 +26,11 @@ internal static class SelfTest
 
             using (var settings = new SettingsForm(new AppConfig(), "Self-test", StartupState.DisabledInWindows, false)) Render(settings);
             using (var diagnostics = new DiagnosticsForm(() => "self-test")) Render(diagnostics);
+            using (var welcome = new WelcomeForm(new WelcomeOptions(
+                _ => Task.FromResult(TokenKind.None), _ => false, _ => Task.FromException<OwnerList>(new OperationCanceledException()), true, "")))
+            {
+                Render(welcome);
+            }
             using (var uninstall = new UninstallForm(installed: true)) Render(uninstall);
             using (var signIn = new SignInForm(_ => Task.FromException<DeviceCode>(new OperationCanceledException()), (_, _) => Task.FromException<TokenSet>(new OperationCanceledException())))
             {

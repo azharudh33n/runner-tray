@@ -9,7 +9,7 @@ namespace RunnerTray;
 ///   --demo                      made-up data, no GitHub account needed
 ///   --screenshot DIR [--live]   render README images and exit
 ///   --selftest                  create every window once and exit (exit code 0 = ok)
-///   --test-ui [settings|signin] for UI tests: open a window at start and keep the panel open
+///   --test-ui [settings|signin|welcome] for UI tests: open a window at start and keep the panel open
 /// </summary>
 internal static class Program
 {
