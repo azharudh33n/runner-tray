@@ -140,6 +140,23 @@ internal sealed class SettingsForm : Form
             grid.SetColumnSpan(note, 2);
         }
 
+        // A check box that the organization sets: turned off, with the note on the same line, so the window
+        // stays within 700 pixels.
+        static void Enforced(TableLayoutPanel grid, CheckBox box)
+        {
+            box.Enabled = false;
+            box.AccessibleDescription = PolicySettings.Note;
+            var index = grid.Controls.GetChildIndex(box);
+            var line = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = box.Margin };
+            grid.Controls.Remove(box);
+            box.Margin = new Padding(0, 0, 8, 0);
+            line.Controls.Add(box);
+            line.Controls.Add(new Label { Text = PolicySettings.Note, AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(0, 1, 0, 0) });
+            grid.Controls.Add(line);
+            grid.Controls.SetChildIndex(line, index);
+            grid.SetColumnSpan(line, 2);
+        }
+
         var watch = Page("Watch");
         Heading(watch, "Account");
         var who = new Label { Text = account, AutoSize = true, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 4) };
@@ -273,8 +290,7 @@ internal sealed class SettingsForm : Form
         Check(general, _startup);
         if (policy.StartWithWindows is not null)
         {
-            _startup.Enabled = false;
-            Note(general, _startup, PolicySettings.Note);
+            Enforced(general, _startup);
         }
         else if (startup == StartupState.DisabledInWindows)
         {
@@ -291,7 +307,7 @@ internal sealed class SettingsForm : Form
 
         if (policy.AutoUpdate is not null)
         {
-            Note(general, _autoUpdate, PolicySettings.Note);
+            Enforced(general, _autoUpdate);
         }
 
         Row(general, "&Get updates from:", _channel, policy.UpdateChannel is null
@@ -323,8 +339,7 @@ internal sealed class SettingsForm : Form
         _shareFeed.AccessibleDescription = "Other build monitors on this PC, for example CCMenu or Nevergreen, can read the status. Other PCs cannot.";
         if (policy.FeedAllowed == false)
         {
-            _shareFeed.Enabled = false;
-            Note(general, _shareFeed, PolicySettings.Note);
+            Enforced(general, _shareFeed);
         }
         var portLabel = new Label { Text = "P&ort:", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(20, 3, 12, 3) };
         var portRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, Dock = DockStyle.Fill };
