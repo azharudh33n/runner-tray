@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0-beta.1 (beta)
+
+First beta of 1.3. It includes everything planned for 1.1, 1.2 and 1.3 (see docs/REVAMP.md). Only copies on the beta update channel install it; 0.9.9 users are not updated automatically.
 
 - **Languages:** RunnerTray speaks English, German, Spanish, French and Japanese, and follows the Windows display language. Choose another one in **Settings > General > Language** (applies after a restart). The translations are machine-made: corrections are welcome, see [Translating RunnerTray](docs/TRANSLATION.md).
 - **Several accounts:** watch up to 5 accounts at the same time, for example personal and work. Add them in **Settings > Watch** (Add, Edit, Remove, Move up and down); each has its own owner, repositories and filters, its own sign-in, and its own section in the panel. The tray icon shows the worst state of all accounts, and notifications start with the account name. With one account, nothing changes, and you stay signed in after the update.
