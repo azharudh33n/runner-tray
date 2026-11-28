@@ -171,8 +171,8 @@ internal sealed class PopupForm : Form
             Height = _search.PreferredHeight + 10,
         };
         _searchBorder.Controls.Add(searchInner);
-        _search.GotFocus += (_, _) => _searchBorder.BackColor = Theme.Focus;
-        _search.LostFocus += (_, _) => _searchBorder.BackColor = Theme.Muted;
+        _search.GotFocus += (_, _) => Theme.Paint(_searchBorder, ColorRole.Focus);
+        _search.LostFocus += (_, _) => Theme.Paint(_searchBorder, ColorRole.Muted);
 
         var searchLabel = new Label
         {
@@ -211,6 +211,17 @@ internal sealed class PopupForm : Form
         Controls.Add(_searchBar);
         Controls.Add(_banner);
         Controls.Add(header);
+
+        // Colour roles: after a theme change (light, dark, high contrast) every part is coloured again by what it is
+        // for. Matching old colours cannot work: in high contrast mode many roles share one system colour.
+        Theme.Paint(this, ColorRole.Bg, ColorRole.Fg);
+        foreach (var c in new Control[] { header, titleRow, buttons, _searchBar, _viewport, _list }) Theme.Paint(c, ColorRole.Bg);
+        Theme.Paint(_title, fore: ColorRole.Fg);
+        Theme.Paint(_status, fore: ColorRole.Muted);
+        Theme.Paint(searchLabel, fore: ColorRole.Muted);
+        Theme.Paint(_search, ColorRole.Surface, ColorRole.Fg);
+        Theme.Paint(searchInner, ColorRole.Surface);
+        Theme.Paint(_searchBorder, ColorRole.Muted);
 
         _tick = new System.Windows.Forms.Timer { Interval = 1000 };
         _tick.Tick += (_, _) =>
@@ -372,8 +383,10 @@ internal sealed class PopupForm : Form
         if (s is not null)
         {
             SetTitle($"RunnerTray  ·  {s.Owner}");
-            _status.Text = (s.Stale && s.DataAt is { } dataAt ? $"Showing data from {dataAt.ToLocalTime():HH:mm}" : $"Updated {s.At.ToLocalTime():HH:mm:ss}")
-                           + $"   ·   {s.Runs.Count} recent runs   ·   F5 refresh, Ctrl+F search, Esc close";
+            var status = RunView.Status(s.At.ToLocalTime(), s.Stale ? s.DataAt?.ToLocalTime() : null, s.Runs.Count);
+            _status.Text = status.Text;
+            _status.AccessibleName = status.Spoken;
+            _headerTips.SetToolTip(_status, RunView.KeyHelp);
 
             var running = s.Runs.Count(r => r.State == RunState.Running);
             var queued = s.Runs.Count(r => r.State == RunState.Queued);
@@ -805,14 +818,13 @@ internal sealed class PopupForm : Form
     /// </summary>
     public void ApplyAppearance(string theme, string groupBy, bool compactRows)
     {
-        var before = Theme.Swatches();
         var recolor = Theme.Use(theme);
         var relist = recolor || groupBy != _groupBy || compactRows != _compactRows;
         _groupBy = groupBy;
         _compactRows = compactRows;
         if (recolor)
         {
-            Recolor(this, before, Theme.Swatches());
+            Theme.Repaint(this);
             if (_brand is not null)
             {
                 var old = _brand.Image;
@@ -825,33 +837,6 @@ internal sealed class PopupForm : Form
 
         if (relist) Rebuild();
         if (recolor) Invalidate(true);
-    }
-
-    /// <summary>Gives each control the colour at the same place in the new palette. Other colours stay.</summary>
-    private static void Recolor(Control control, Color[] from, Color[] to)
-    {
-        Color Map(Color c)
-        {
-            if (c.A == 0) return c;
-            var i = Array.FindIndex(from, f => f.ToArgb() == c.ToArgb());
-            return i >= 0 ? to[i] : c;
-        }
-
-        control.BackColor = Map(control.BackColor);
-        control.ForeColor = Map(control.ForeColor);
-        if (control is Button { FlatStyle: FlatStyle.Flat } button)
-        {
-            button.FlatAppearance.BorderColor = Map(button.FlatAppearance.BorderColor);
-            button.FlatAppearance.MouseOverBackColor = Map(button.FlatAppearance.MouseOverBackColor);
-        }
-        else if (control is LinkLabel link)
-        {
-            link.LinkColor = Map(link.LinkColor);
-            link.ActiveLinkColor = Map(link.ActiveLinkColor);
-            link.VisitedLinkColor = Map(link.VisitedLinkColor);
-        }
-
-        foreach (Control child in control.Controls) Recolor(child, from, to);
     }
 
     private void SetTitle(string text)
@@ -870,8 +855,7 @@ internal sealed class PopupForm : Form
             Font = Theme.Icon, Cursor = Cursors.Hand, AccessibleName = words, UseMnemonic = false,
             Padding = Padding.Empty, Size = new Size(size, size), Margin = new Padding(0, 3, 6, 3),
         };
-        button.FlatAppearance.BorderColor = Theme.Border;
-        button.FlatAppearance.MouseOverBackColor = Theme.Hover;
+        Theme.Paint(button, ColorRole.Surface, ColorRole.Fg, ColorRole.Border, ColorRole.Hover);
         _headerTips.SetToolTip(button, words);
         return button;
     }
@@ -950,7 +934,7 @@ internal sealed class SummaryControl : Control
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint
                  | ControlStyles.ResizeRedraw, true);
-        BackColor = Theme.Bg;
+        Theme.Paint(this, ColorRole.Bg);
         AccessibleRole = AccessibleRole.StaticText;
     }
 
@@ -1046,7 +1030,8 @@ internal sealed class Banner : Panel
             AutoSize = true, FlatStyle = FlatStyle.Flat, Font = Theme.Small, ForeColor = Theme.Fg, BackColor = Theme.Surface,
             Anchor = AnchorStyles.Right, MinimumSize = new Size(Theme.Scaled(28), Theme.Scaled(28)), Cursor = Cursors.Hand,
         };
-        _button.FlatAppearance.BorderColor = Theme.Border;
+        Theme.Paint(_text, fore: ColorRole.Fg);
+        Theme.Paint(_button, ColorRole.Surface, ColorRole.Fg, ColorRole.Border);
         _button.Click += (_, _) => { if (_action is { } a) ActionClicked?.Invoke(this, a); };
         layout.Controls.Add(_text, 0, 0);
         layout.Controls.Add(_button, 1, 0);
@@ -1065,7 +1050,7 @@ internal sealed class Banner : Panel
         }
 
         var changed = text != _text.Text;
-        BackColor = urgent ? Theme.ErrorBg : Theme.Surface;
+        Theme.Paint(this, urgent ? ColorRole.ErrorBg : ColorRole.Surface);
         _text.Text = text;
         _action = action;
         _button.Visible = action is not null;

@@ -53,7 +53,10 @@ public static class RunGroupings
 /// <param name="Spoken">What screen readers say for the header, for example "Repository atlas-mobile, 3 runs".</param>
 public sealed record RunGroup(string Title, string Spoken, IReadOnlyList<RunInfo> Runs);
 
-/// <summary>Search and grouping for the Recent runs list.</summary>
+/// <summary>The status line in the panel header: short visible text and the complete text for screen readers.</summary>
+public sealed record StatusLine(string Text, string Spoken);
+
+/// <summary>Search, grouping and the status line for the panel.</summary>
 public static class RunView
 {
     /// <summary>
@@ -106,6 +109,23 @@ public static class RunView
             default:
                 return new List<RunGroup> { new("", "", runs.ToList()) };
         }
+    }
+
+    /// <summary>All panel keys in words, for the tooltip and screen readers.</summary>
+    public const string KeyHelp = "Ctrl+F search, F5 refresh, Esc close";
+
+    /// <summary>
+    /// The status line under the panel title. <see cref="StatusLine.Text"/> fits on one line of the 480-pixel panel
+    /// (the other keys are in the tooltip); <see cref="StatusLine.Spoken"/> has every key for screen readers.
+    /// </summary>
+    /// <param name="at">When the snapshot was made (local time).</param>
+    /// <param name="staleDataAt">When the data shown was read, if the last refresh failed (local time). Null: fresh.</param>
+    /// <param name="runs">How many recent runs there are.</param>
+    public static StatusLine Status(DateTimeOffset at, DateTimeOffset? staleDataAt, int runs)
+    {
+        var when = staleDataAt is { } data ? $"Showing data from {data:HH:mm}" : $"Updated {at:HH:mm:ss}";
+        var count = runs == 1 ? "1 recent run" : $"{runs} recent runs";
+        return new StatusLine($"{when}  ·  {count}  ·  Ctrl+F search", $"{when}, {count}. Keys: {KeyHelp}.");
     }
 
     private static string Count(int n) => n == 1 ? "1 run" : $"{n} runs";

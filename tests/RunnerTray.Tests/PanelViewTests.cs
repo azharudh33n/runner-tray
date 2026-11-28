@@ -261,3 +261,155 @@ public class RunViewTests
         Assert.Empty(RunView.Group(Array.Empty<RunInfo>(), "repository"));
     }
 }
+
+public class ColorRoleTests
+{
+    // A high contrast theme: black window, white text, cyan highlight.
+    private static Rgb HighContrast(ColorRole role) => ColorRoles.HighContrast(role) switch
+    {
+        SystemColorRole.Window => Rgb.Parse("#000000"),
+        SystemColorRole.Highlight => Rgb.Parse("#1AEBFF"),
+        _ => Rgb.Parse("#FFFFFF"),
+    };
+
+    private sealed class Element
+    {
+        public Dictionary<ColorPart, Rgb> Colors { get; } = new();
+    }
+
+    // The panel's long-lived parts: background, muted status text, surface buttons with borders, the search border, the error banner.
+    private static (Element Element, ColorPart Part, ColorRole Role)[] Parts()
+    {
+        var form = new Element();
+        var status = new Element();
+        var button = new Element();
+        var search = new Element();
+        var banner = new Element();
+        return new[]
+        {
+            (form, ColorPart.Back, ColorRole.Bg), (form, ColorPart.Fore, ColorRole.Fg),
+            (status, ColorPart.Fore, ColorRole.Muted),
+            (button, ColorPart.Back, ColorRole.Surface), (button, ColorPart.Fore, ColorRole.Fg),
+            (button, ColorPart.Border, ColorRole.Border), (button, ColorPart.HoverBack, ColorRole.Hover),
+            (search, ColorPart.Back, ColorRole.Focus),
+            (banner, ColorPart.Back, ColorRole.ErrorBg),
+        };
+    }
+
+    [Theory]
+    [InlineData(ColorRole.Bg, SystemColorRole.Window)]
+    [InlineData(ColorRole.Surface, SystemColorRole.Window)]
+    [InlineData(ColorRole.ErrorBg, SystemColorRole.Window)]
+    [InlineData(ColorRole.OnBadge, SystemColorRole.Window)]
+    [InlineData(ColorRole.Hover, SystemColorRole.Highlight)]
+    [InlineData(ColorRole.Focus, SystemColorRole.Highlight)]
+    [InlineData(ColorRole.Fg, SystemColorRole.WindowText)]
+    [InlineData(ColorRole.Muted, SystemColorRole.WindowText)]
+    [InlineData(ColorRole.Border, SystemColorRole.WindowText)]
+    [InlineData(ColorRole.Red, SystemColorRole.WindowText)]
+    public void High_contrast_uses_system_colours_by_role(ColorRole role, SystemColorRole expected)
+    {
+        Assert.Equal(expected, ColorRoles.HighContrast(role));
+    }
+
+    [Fact]
+    public void Every_role_has_a_colour_in_both_palettes()
+    {
+        foreach (var role in Enum.GetValues<ColorRole>())
+        {
+            _ = Palette.Light.Get(role); // throws for a role without a colour
+            _ = Palette.Dark.Get(role);
+        }
+
+        Assert.Equal(Palette.Dark.Muted, Palette.Dark.Get(ColorRole.Muted));
+        Assert.Equal(Palette.Light.ErrorBg, Palette.Light.Get(ColorRole.ErrorBg));
+    }
+
+    [Theory]
+    [InlineData("dark")]
+    [InlineData("light")]
+    public void Colours_by_role_come_back_exactly_after_high_contrast(string name)
+    {
+        var palette = name == "light" ? Palette.Light : Palette.Dark;
+        var roles = new ColorRoleMap<Element>();
+        var parts = Parts();
+        foreach (var (element, part, role) in parts) roles.Set(element, part, role);
+
+        void Paint(Func<ColorRole, Rgb> colour)
+        {
+            foreach (var element in parts.Select(p => p.Element).Distinct())
+            {
+                foreach (var (part, role) in roles.Get(element)) element.Colors[part] = colour(role);
+            }
+        }
+
+        Paint(palette.Get);
+        var before = parts.Select(p => p.Element.Colors[p.Part]).ToList();
+        Paint(HighContrast);
+        Paint(palette.Get);
+
+        Assert.Equal(before, parts.Select(p => p.Element.Colors[p.Part]).ToList());
+        Assert.Equal(palette.Muted, parts.Single(p => p.Role == ColorRole.Muted).Element.Colors[ColorPart.Fore]);
+    }
+
+    [Fact]
+    public void Matching_colours_cannot_restore_roles_after_high_contrast()
+    {
+        // The old way: find the high contrast colour in the old swatch list (this order) and take the first role with it.
+        var all = new[]
+        {
+            ColorRole.Bg, ColorRole.Fg, ColorRole.Surface, ColorRole.Muted, ColorRole.Hover, ColorRole.Border, ColorRole.Focus,
+            ColorRole.Blue, ColorRole.Green, ColorRole.Red, ColorRole.Yellow, ColorRole.Gray, ColorRole.ErrorBg, ColorRole.OnBadge,
+        };
+        ColorRole Guess(Rgb c) => all.First(r => HighContrast(r) == c);
+
+        Assert.Equal(ColorRole.Fg, Guess(HighContrast(ColorRole.Muted)));       // muted text would come back as text colour
+        Assert.Equal(ColorRole.Bg, Guess(HighContrast(ColorRole.ErrorBg)));     // the error banner would lose its colour
+        Assert.Equal(ColorRole.Hover, Guess(HighContrast(ColorRole.Focus)));    // the focus border would become hover
+    }
+
+    [Fact]
+    public void Role_map_keeps_the_latest_role_and_is_empty_for_unknown_elements()
+    {
+        var roles = new ColorRoleMap<Element>();
+        var search = new Element();
+
+        roles.Set(search, ColorPart.Back, ColorRole.Muted);
+        roles.Set(search, ColorPart.Back, ColorRole.Focus);
+
+        Assert.Equal(ColorRole.Focus, roles.Get(search)[ColorPart.Back]);
+        Assert.Empty(roles.Get(new Element()));
+    }
+}
+
+public class StatusLineTests
+{
+    private static readonly DateTimeOffset At = new(2026, 11, 28, 13, 40, 5, TimeSpan.Zero);
+
+    [Fact]
+    public void Status_line_is_short_and_screen_readers_hear_every_key()
+    {
+        var status = RunView.Status(At, null, 10);
+
+        Assert.Equal("Updated 13:40:05  ·  10 recent runs  ·  Ctrl+F search", status.Text);
+        Assert.Equal("Updated 13:40:05, 10 recent runs. Keys: Ctrl+F search, F5 refresh, Esc close.", status.Spoken);
+    }
+
+    [Fact]
+    public void Status_line_says_when_the_data_is_old()
+    {
+        var status = RunView.Status(At, At.AddMinutes(-20), 1);
+
+        Assert.Equal("Showing data from 13:20  ·  1 recent run  ·  Ctrl+F search", status.Text);
+        Assert.StartsWith("Showing data from 13:20, 1 recent run. Keys:", status.Spoken, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Status_line_stays_shorter_than_the_line_that_wrapped()
+    {
+        // "Updated 13:40:05   ·   10 recent runs   ·   F5 refresh, Ctrl+F search, Esc close" (82 characters) wrapped
+        // in the 480-pixel panel; "...F5 refresh, Esc close" (68 characters) fitted.
+        Assert.True(RunView.Status(At, null, 50).Text.Length <= 62);
+        Assert.True(RunView.Status(At, At, 50).Text.Length <= 62);
+    }
+}
