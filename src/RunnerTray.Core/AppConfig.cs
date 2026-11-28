@@ -174,6 +174,28 @@ public sealed class AppConfig
         return created;
     }
 
+    /// <summary>
+    /// Saves like <see cref="Save"/>, but never throws. False when nothing was saved: the file has an error
+    /// (<see cref="LoadError"/>; it is kept for the user to fix) or it cannot be written.
+    /// </summary>
+    public bool TrySave(string? path = null)
+    {
+        if (LoadError is not null)
+        {
+            return false;
+        }
+
+        try
+        {
+            Save(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Writes the file atomically (temporary file, then rename).</summary>
     public void Save(string? path = null)
     {

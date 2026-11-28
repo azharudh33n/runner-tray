@@ -28,7 +28,11 @@ public class ToastCommandTests
     [InlineData("file:///C:/Windows/System32/calc.exe")]
     [InlineData("http://example.com")]
     [InlineData("not a url")]
-    public void Only_https_pages_are_opened(string url)
+    [InlineData("https://example.com/acme")]
+    [InlineData("https://github.com.evil.example/acme")]
+    [InlineData("https://evil.example/https://github.com/")]
+    [InlineData("http://github.com/acme")]
+    public void Only_GitHub_pages_are_opened(string url)
     {
         var command = ToastCommand.Parse($"action=open;url={Uri.EscapeDataString(url)}");
         Assert.NotNull(command);
@@ -76,6 +80,10 @@ public sealed class ToastRegistrationTests : IDisposable
     [InlineData(@"""C:\Users\a\AppData\Local\RunnerTray\current\RunnerTray.exe""", false)]
     [InlineData(@"""C:\Users\a\AppData\Local\RunnerTray-other\RunnerTray.exe"" -ToastActivated", false)]
     [InlineData(@"""C:\Program Files\Other\Other.exe"" -ToastActivated", false)]
+    [InlineData(@"""C:\Users\a\AppData\Local\RunnerTray\tools\Other.exe"" -ToastActivated", false)] // another app in a subfolder
+    [InlineData(@"""C:\Users\a\AppData\Local\RunnerTray\sub\RunnerTray.exe"" -ToastActivated", false)] // a copy in a subfolder
+    [InlineData(@"""C:\Users\a\AppData\Local\RunnerTray\Other.exe"" -ToastActivated", false)] // another exe in the same folder
+    [InlineData(@"""C:\Users\a\AppData\Local\RunnerTray\current\..\RunnerTray.exe"" -ToastActivated", true)] // normalized
     [InlineData(null, false)]
     public void Recognises_its_own_click_handler(string? command, bool ours) =>
         Assert.Equal(ours, ToastRegistration.IsOurs(command, @"C:\Users\a\AppData\Local\RunnerTray\"));
@@ -105,6 +113,21 @@ public sealed class ToastRegistrationTests : IDisposable
         using var clsids = Registry.CurrentUser.OpenSubKey($@"{_base}\CLSID")!;
         Assert.Equal(new[] { "{33333333-0000-0000-0000-000000000000}" }, clsids.GetSubKeyNames());
         Assert.Equal(new[] { "Other.App" }, Directory.GetDirectories(_apps).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void A_portable_copy_in_Downloads_removes_only_itself()
+    {
+        const string downloads = @"C:\Users\a\Downloads";
+        Add("C:/Users/a/Downloads/RunnerTray.exe", "{44444444-0000-0000-0000-000000000000}", $"\"{downloads}\\RunnerTray.exe\" -ToastActivated");
+        Add("Some.App", "{55555555-0000-0000-0000-000000000000}", $"\"{downloads}\\SomeApp\\SomeApp.exe\" -ToastActivated");
+        Add("Next.App", "{66666666-0000-0000-0000-000000000000}", $"\"{downloads}\\NextApp.exe\" -ToastActivated");
+
+        Assert.Equal(1, _registration.Remove(downloads));
+
+        using var ids = Registry.CurrentUser.OpenSubKey($@"{_base}\AppUserModelId")!;
+        Assert.Equal(new[] { "Next.App", "Some.App" }, ids.GetSubKeyNames().Order());
+        Assert.Equal(new[] { "Next.App", "Some.App" }, Directory.GetDirectories(_apps).Select(Path.GetFileName).Order());
     }
 
     [Fact]
