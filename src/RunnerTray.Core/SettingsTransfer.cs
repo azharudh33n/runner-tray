@@ -30,6 +30,7 @@ public static class SettingsTransfer
     {
         "hotkey", "refreshSeconds", "autoUpdate", "updateChannel", "notificationsPausedUntil",
         "playSound", // a personal choice, like the shortcut key
+        "theme", "groupRunsBy", "compactRows", // how the panel looks on this PC
     };
 
     /// <summary>Settings about this PC's Docker containers, shared only when the user ticks "include Docker settings".</summary>

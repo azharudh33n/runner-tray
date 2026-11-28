@@ -31,6 +31,15 @@ public sealed class AppConfig
     /// <summary>Global shortcut that opens or closes the panel, for example "Ctrl+Alt+Shift+R". Empty: off.</summary>
     public string Hotkey { get; set; } = GlobalHotkey.Default;
 
+    /// <summary>Panel colours: "system" follows the Windows app mode, "light" or "dark". High contrast mode always wins.</summary>
+    public string Theme { get; set; } = ThemeModes.System;
+
+    /// <summary>Headers in the Recent runs list: "none", "repository" or "status".</summary>
+    public string GroupRunsBy { get; set; } = RunGroupings.None;
+
+    /// <summary>Smaller rows: one line per run.</summary>
+    public bool CompactRows { get; set; }
+
     /// <summary>Refresh interval while nothing is running. Runs in progress refresh every 15 seconds.</summary>
     public int RefreshSeconds { get; set; } = 60;
 
@@ -195,6 +204,8 @@ public sealed class AppConfig
             : NotificationPolicy.EventGroups.Where(g => NotifyEvents.Any(e => g.Equals((e ?? "").Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
 
         UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
+        Theme = ThemeModes.Normalize(Theme);
+        GroupRunsBy = RunGroupings.Normalize(GroupRunsBy);
 
         // A shortcut that cannot be read is kept as written, so the app can say which text is wrong.
         Hotkey = string.IsNullOrWhiteSpace(Hotkey) ? ""

@@ -19,22 +19,14 @@ internal static class Screenshots
         var snapshot = Task.Run(() => source.FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
         var local = Task.Run(() => source.FetchLocalAsync(CancellationToken.None)).GetAwaiter().GetResult();
 
-        using var popup = new PopupForm { AutoHide = false, Opacity = 0, Location = new Point(-4000, -4000) };
-        popup.Show();
-        popup.ShowSnapshot(snapshot);
-        popup.ShowLocal(local);
-        popup.PerformLayout();
-        Application.DoEvents();
-
-        using var panel = new Bitmap(popup.Width, popup.Height);
-        popup.DrawToBitmap(panel, new Rectangle(Point.Empty, popup.Size));
-        using var rounded = RoundCorners(panel, 10);
-        rounded.Save(Path.Combine(folder, "popup.png"), ImageFormat.Png);
-        popup.Close();
+        using var panel = RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, "popup.png"));
         if (live)
         {
             return;
         }
+
+        // The same panel in the light theme, grouped by repository.
+        RenderPopup(snapshot, local, ThemeModes.Light, Path.Combine(folder, "popup-light.png"), RunGroupings.Repository).Dispose();
 
         using var hero = Hero(panel);
         hero.Save(Path.Combine(folder, "hero.png"), ImageFormat.Png);
@@ -58,6 +50,26 @@ internal static class Screenshots
         {
             SaveWindow(settings, Path.Combine(folder, "settings.png"));
         }
+    }
+
+    /// <summary>Renders the panel with a theme, saves it with rounded corners and returns the square image.</summary>
+    private static Bitmap RenderPopup(Snapshot snapshot, IReadOnlyList<LocalJob> local, string theme, string path, string groupBy = RunGroupings.None)
+    {
+        using var popup = new PopupForm { AutoHide = false, Opacity = 0, Location = new Point(-4000, -4000) };
+        popup.ApplyAppearance(theme, groupBy, compactRows: false);
+        popup.Show();
+        popup.ShowSnapshot(snapshot);
+        popup.ShowLocal(local);
+        popup.PerformLayout();
+        Application.DoEvents();
+
+        var panel = new Bitmap(popup.Width, popup.Height);
+        popup.DrawToBitmap(panel, new Rectangle(Point.Empty, popup.Size));
+        using var rounded = RoundCorners(panel, 10);
+        rounded.Save(path, ImageFormat.Png);
+        popup.Close();
+        Theme.Use(ThemeModes.Dark); // the other images are dark
+        return panel;
     }
 
     /// <summary>The popup above a mock Windows desktop and taskbar, with a notification.</summary>

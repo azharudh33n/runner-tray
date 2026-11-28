@@ -70,6 +70,7 @@ public sealed class UiTests : IDisposable
         Assert.Contains(names, n => n.StartsWith("Running", StringComparison.Ordinal));
         Assert.Contains(names, n => n.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
         Assert.Contains(names, n => n.StartsWith("Passed", StringComparison.Ordinal));
+        Assert.Contains(names, n => n.StartsWith("Queued", StringComparison.Ordinal) && n.EndsWith(" min", StringComparison.Ordinal) && n.Contains("waiting ", StringComparison.Ordinal));
         Assert.All(names, n => Assert.False(string.IsNullOrWhiteSpace(n)));
         Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("Refresh now").And(cf.ByControlType(ControlType.Button))));
     }
@@ -404,6 +405,175 @@ public sealed class UiTests : IDisposable
         Assert.Equal(ToggleState.On, item.Patterns.Toggle.Pattern.ToggleState.Value);
         Assert.Equal("Start with Windows: on", item.Name); // the state in words, not only a check mark
         Assert.False(menu.IsOffscreen, "The menu closed, so the user cannot see the new state.");
+    }
+
+    /// <summary>Names of the run rows (expandable buttons whose name starts with the state in words).</summary>
+    private static List<string> RunRows(AutomationElement panel) => panel
+        .FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
+        .Select(e => e.Name)
+        .Where(n => new[] { "Passed. ", "Failed. ", "Running. ", "Queued. ", "Cancelled. " }.Any(p => n.StartsWith(p, StringComparison.Ordinal)))
+        .ToList();
+
+    [Fact]
+    public void Search_filters_runs_and_esc_clears_it_then_closes_the_panel()
+    {
+        var panel = Start("panel", "RunnerTray");
+        var before = RunRows(panel);
+        Assert.Contains(before, n => !n.Contains("atlas-mobile", StringComparison.Ordinal));
+
+        // Ctrl+F when the panel has the focus; otherwise the search button, as a mouse or screen reader user would.
+        panel.Focus();
+        Thread.Sleep(300);
+        var usedKeys = _automation.FocusedElement().Properties.ProcessId.ValueOrDefault == _process!.Id;
+        if (usedKeys)
+        {
+            Keyboard.TypeSimultaneously(VirtualKeyShort.CONTROL, VirtualKeyShort.KEY_F);
+        }
+        else
+        {
+            _output.WriteLine("Focus taken by another window; using the search button.");
+            panel.FindFirstDescendant(cf => cf.ByName("Search runs (Ctrl+F)").And(cf.ByControlType(ControlType.Button)))!.AsButton().Invoke();
+        }
+
+        AutomationElement? box = null;
+        FlaUI.Core.Tools.Retry.WhileNull(() => box = panel.FindFirstDescendant(cf => cf.ByName("Search runs").And(cf.ByControlType(ControlType.Edit))), TimeSpan.FromSeconds(3));
+        Assert.NotNull(box);
+        box.AsTextBox().Text = "atlas";
+        Thread.Sleep(500);
+
+        var after = RunRows(panel);
+        foreach (var n in after) _output.WriteLine(n);
+        Assert.NotEmpty(after);
+        Assert.True(after.Count < before.Count, "The search should hide runs of other repositories.");
+        Assert.All(after, n => Assert.Contains("atlas-mobile", n, StringComparison.Ordinal));
+        Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName($"RECENT RUNS   {after.Count} of {before.Count} match")));
+
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process.Id).Build());
+        var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors).ToList();
+        foreach (var e in errors) _output.WriteLine($"{e.Rule.ID}: {e.Element.Properties?.GetValueOrDefault("Name")}");
+        Assert.Empty(errors);
+
+        box.Focus();
+        Thread.Sleep(300);
+        if (_automation.FocusedElement().Properties.ProcessId.ValueOrDefault != _process.Id)
+        {
+            _output.WriteLine("Focus taken by another window; Esc part skipped.");
+            return;
+        }
+
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        Thread.Sleep(500);
+        Assert.Null(panel.FindFirstDescendant(cf => cf.ByName("Search runs").And(cf.ByControlType(ControlType.Edit))));
+        Assert.Equal(before.Count, RunRows(panel).Count);
+        Assert.False(panel.IsOffscreen, "The first Esc only clears the search.");
+
+        if (_automation.FocusedElement().Properties.ProcessId.ValueOrDefault != _process.Id)
+        {
+            _output.WriteLine("Focus taken by another window; second Esc skipped.");
+            return;
+        }
+
+        Keyboard.Press(VirtualKeyShort.ESCAPE);
+        bool PanelShown()
+        {
+            try
+            {
+                return _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id))
+                    .Any(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal) && !w.IsOffscreen);
+            }
+            catch (System.Runtime.InteropServices.COMException)
+            {
+                return true; // the window is going away while it is read: ask again
+            }
+        }
+
+        FlaUI.Core.Tools.Retry.WhileTrue(PanelShown, TimeSpan.FromSeconds(3));
+        Assert.False(PanelShown(), "The second Esc closes the panel.");
+    }
+
+    [Fact]
+    public void Appearance_settings_group_runs_and_switch_to_light_theme()
+    {
+        var settings = Start("settings-then-panel", "Settings - RunnerTray");
+
+        SelectTab(settings, "General");
+        Assert.NotNull(Find(settings, "Appearance", ControlType.Group));
+        Assert.NotNull(Find(settings, "Compact rows (one line per run)", ControlType.CheckBox));
+
+        // Pick Light and Repository with the Down key, as a keyboard user would. Combo boxes in WinForms do not let
+        // UI Automation select an item, so skip the rest when another window holds the focus (UI tests run side by side).
+        foreach (var name in new[] { "Theme", "Group runs by" })
+        {
+            var combo = Find(settings, name, ControlType.ComboBox)!;
+            settings.Focus();
+            combo.Focus();
+            Thread.Sleep(300);
+            if (_automation.FocusedElement().Name != name)
+            {
+                _output.WriteLine("Focus taken by another window; keyboard part skipped.");
+                return;
+            }
+
+            Keyboard.Press(VirtualKeyShort.DOWN);
+            Thread.Sleep(200);
+        }
+
+        Find(settings, "Save", ControlType.Button)!.AsButton().Invoke();
+
+        Window? panel = null;
+        AutomationElement? header = null;
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (header is null && DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(250);
+            panel = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id))
+                .Select(w => w.AsWindow()).FirstOrDefault(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal));
+            header = panel?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+                .FirstOrDefault(e => e.Name.StartsWith("Repository atlas-mobile, ", StringComparison.Ordinal));
+        }
+
+        Assert.NotNull(header);
+        Assert.False(header.Properties.IsKeyboardFocusable.ValueOrDefault, "Group headers are read, not focused.");
+
+        // The panel background is light now: its most common colour (the background) is bright.
+        // PrintWindow draws the panel itself, so other windows on top of it (other UI tests) do not matter.
+        using var bitmap = PrintWindow(panel!);
+        var pixel = Enumerable.Range(0, bitmap.Width / 4).SelectMany(x => Enumerable.Range(0, bitmap.Height / 4).Select(y => bitmap.GetPixel(x * 4, y * 4)))
+            .GroupBy(c => c.ToArgb()).OrderByDescending(g => g.Count()).First().First();
+        _output.WriteLine($"Background {pixel}");
+        Assert.True(pixel.GetBrightness() > 0.8f, $"Expected a light background, got {pixel}.");
+
+        Thread.Sleep(1500); // let the refresh that follows Save finish, so the scan does not see rows that are being replaced
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors).ToList();
+        foreach (var e in errors) _output.WriteLine($"{e.Rule.ID}: {string.Join("; ", e.Element.Properties?.Select(kv => $"{kv.Key}={kv.Value}") ?? Array.Empty<string>())} | parent: {e.Element.Parent?.Properties?.GetValueOrDefault("Name")} {e.Element.Parent?.Properties?.GetValueOrDefault("ControlType")}");
+        Assert.Empty(errors);
+    }
+
+    /// <summary>An image of a window drawn by the window itself, even when other windows cover it.</summary>
+    private static System.Drawing.Bitmap PrintWindow(AutomationElement window)
+    {
+        var r = window.BoundingRectangle;
+        var bitmap = new System.Drawing.Bitmap(r.Width, r.Height);
+        using var g = System.Drawing.Graphics.FromImage(bitmap);
+        var hdc = g.GetHdc();
+        try
+        {
+            NativeMethods.PrintWindow(window.Properties.NativeWindowHandle.Value, hdc, 2); // PW_RENDERFULLCONTENT
+        }
+        finally
+        {
+            g.ReleaseHdc(hdc);
+        }
+
+        return bitmap;
+    }
+
+    private static class NativeMethods
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+        public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
     }
 
     [Theory]
