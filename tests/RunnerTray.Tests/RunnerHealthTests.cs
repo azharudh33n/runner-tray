@@ -366,6 +366,29 @@ public class RunnerHealthTests
     }
 
     [Fact]
+    public void Unrelated_setting_change_keeps_the_memory_and_an_offline_runner_still_alerts()
+    {
+        var online = S(new[] { Runner("r1", true) });
+        var offline = S(new[] { Runner("r1", false) });
+        var before = Config();
+        var after = Config(c =>
+        {
+            c.Theme = ThemeModes.Light;
+            c.Hotkey = "Ctrl+Alt+R";
+            c.NotifyOnSuccess = true;
+            c.HidePassingRuns = true;
+            c.RefreshSeconds = 120;
+        });
+
+        var first = RunnerHealth.Evaluate(RunnerHealthMemory.Empty, online, null, before, T, false);
+        var gone = RunnerHealth.Evaluate(first.Memory, offline, null, before, T.AddMinutes(1), false);
+        var alert = RunnerHealth.Evaluate(gone.Memory, offline, null, after, T.AddMinutes(7), false);
+
+        Assert.Equal(RunnerHealth.Scope(online, before), RunnerHealth.Scope(online, after));
+        Assert.Equal(RunnerAlertKind.Offline, Assert.Single(alert.Alerts).Kind);
+    }
+
+    [Fact]
     public void Runner_alert_setting_change_is_a_first_load()
     {
         var runs = new[] { Queued(1, 2) };
