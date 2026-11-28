@@ -232,7 +232,7 @@ public sealed class UiTests : IDisposable
         {
             Thread.Sleep(250);
             note = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id))
-                .Where(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal))
+                .Where(w => IsRunnerTrayWindow(w))
                 .Select(w => w.FindFirstDescendant(cf => cf.ByName("Filtered: branch main")))
                 .FirstOrDefault(e => e is not null);
         }
@@ -683,7 +683,7 @@ public sealed class UiTests : IDisposable
             try
             {
                 return _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process.Id))
-                    .Any(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal) && !w.IsOffscreen);
+                    .Any(w => IsShownRunnerTrayWindow(w));
             }
             catch (System.Runtime.InteropServices.COMException)
             {
@@ -731,7 +731,7 @@ public sealed class UiTests : IDisposable
         {
             Thread.Sleep(250);
             panel = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id))
-                .Select(w => w.AsWindow()).FirstOrDefault(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal));
+                .Select(w => w.AsWindow()).FirstOrDefault(w => IsRunnerTrayWindow(w));
             header = panel?.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
                 .FirstOrDefault(e => e.Name.StartsWith("Repository atlas-mobile, ", StringComparison.Ordinal));
         }
@@ -935,10 +935,38 @@ public sealed class UiTests : IDisposable
         {
             Thread.Sleep(250);
             panel = _automation.GetDesktop().FindAllChildren(cf => cf.ByProcessId(_process!.Id))
-                .FirstOrDefault(w => w.Name.StartsWith("RunnerTray", StringComparison.Ordinal) && !w.IsOffscreen);
+                .FirstOrDefault(w => IsShownRunnerTrayWindow(w));
         }
 
         Assert.NotNull(panel);
+    }
+
+    /// <summary>
+    /// True for a RunnerTray window. A window that closes while the test reads it (for example the welcome
+    /// window handing over to the panel) throws a COM or "not available" error; it is not the window wanted.
+    /// </summary>
+    private static bool IsRunnerTrayWindow(AutomationElement w)
+    {
+        try
+        {
+            return w.Name.StartsWith("RunnerTray", StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or FlaUI.Core.Exceptions.ElementNotAvailableException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsShownRunnerTrayWindow(AutomationElement w)
+    {
+        try
+        {
+            return IsRunnerTrayWindow(w) && !w.IsOffscreen;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or FlaUI.Core.Exceptions.ElementNotAvailableException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A window of RunnerTray whose title has the text, or null after 5 seconds.</summary>

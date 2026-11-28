@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0-beta.1 (beta)
+## 1.3.0-beta.2 (beta)
 
 First beta of 1.3. It includes everything planned for 1.1, 1.2 and 1.3 (see docs/REVAMP.md). Only copies on the beta update channel install it; 0.9.9 users are not updated automatically.
 
