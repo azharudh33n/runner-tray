@@ -300,8 +300,8 @@ public static class NotificationPolicy
 
         var until = TimeZoneInfo.ConvertTime(config.NotificationsPausedUntil!.Value, zone);
         var today = TimeZoneInfo.ConvertTime(now, zone).Date;
-        var day = until.Date == today ? "" : until.Date == today.AddDays(1) ? "tomorrow " : $"{until:d} ";
-        return $"paused until {day}{until:t}";
+        var format = until.Date == today ? Strings.PausedUntil : until.Date == today.AddDays(1) ? Strings.PausedUntilTomorrow : Strings.PausedUntilDay;
+        return Lang.Format(format, until);
     }
 
     /// <summary>One notification for the events of one refresh, or null when there are none.</summary>
@@ -319,8 +319,10 @@ public static class NotificationPolicy
         if (notifications.Count == 1)
         {
             var run = notifications[0].Run;
-            var actor = notifications[0].Kind == NotificationKind.Passed ? "" : $" ({run.Actor})";
-            return new NotificationMessage($"{run.Repo} {Verb(notifications[0].Kind)}", $"{run.Workflow} on {run.Branch}{actor}", isError, run.Url)
+            var text = notifications[0].Kind == NotificationKind.Passed
+                ? Lang.Format(Strings.NotifyWorkflowOnBranch, run.Workflow, run.Branch)
+                : Lang.Format(Strings.NotifyWorkflowOnBranchBy, run.Workflow, run.Branch, run.Actor);
+            return new NotificationMessage(Lang.Format(TitleFormat(notifications[0].Kind), run.Repo), text, isError, run.Url)
             {
                 Run = run,
                 MutePattern = MutePattern(run, owner),
@@ -329,16 +331,16 @@ public static class NotificationPolicy
 
         var groups = notifications.GroupBy(n => n.Kind).OrderBy(g => g.Key).ToList();
         var title = groups.Count == 1
-            ? $"{notifications.Count} runs {Verb(groups[0].Key)}"
-            : string.Join(", ", groups.Select(g => $"{g.Count()} {Verb(g.Key)}"));
+            ? Lang.Format(RunsFormat(groups[0].Key), notifications.Count)
+            : string.Join(Strings.ListSeparator, groups.Select(g => Lang.Format(CountFormat(g.Key), g.Count())));
 
         var ordered = notifications.OrderBy(n => n.Kind).ThenByDescending(n => n.Run.Updated).ToList();
         var lines = ordered.Take(MaxLines).Select(n => groups.Count == 1
-            ? $"{n.Run.Repo}: {n.Run.Workflow} on {n.Run.Branch}"
-            : $"{n.Run.Repo}: {n.Run.Workflow} {Verb(n.Kind)}").ToList();
+            ? Lang.Format(Strings.NotifyLineOnBranch, n.Run.Repo, n.Run.Workflow, n.Run.Branch)
+            : Lang.Format(LineFormat(n.Kind), n.Run.Repo, n.Run.Workflow)).ToList();
         if (ordered.Count > MaxLines)
         {
-            lines.Add($"and {ordered.Count - MaxLines} more");
+            lines.Add(Lang.Format(Strings.NotifyAndMore, ordered.Count - MaxLines));
         }
 
         // "Mute workflow" only when every run is of the same workflow; otherwise it is not clear what it mutes.
@@ -350,12 +352,43 @@ public static class NotificationPolicy
         };
     }
 
-    private static string Verb(NotificationKind kind) => kind switch
+    /// <summary>"{0} failed": the title for one run of a repository.</summary>
+    private static string TitleFormat(NotificationKind kind) => kind switch
     {
-        NotificationKind.Failed => "failed",
-        NotificationKind.StillFailing => "still failing",
-        NotificationKind.Fixed => "fixed",
-        NotificationKind.Passed => "passed",
-        _ => "started",
+        NotificationKind.Failed => Strings.NotifyTitleFailed,
+        NotificationKind.StillFailing => Strings.NotifyTitleStillFailing,
+        NotificationKind.Fixed => Strings.NotifyTitleFixed,
+        NotificationKind.Passed => Strings.NotifyTitlePassed,
+        _ => Strings.NotifyTitleStarted,
+    };
+
+    /// <summary>"{0} runs failed": the title for several runs of one kind.</summary>
+    private static string RunsFormat(NotificationKind kind) => kind switch
+    {
+        NotificationKind.Failed => Strings.NotifyRunsFailed,
+        NotificationKind.StillFailing => Strings.NotifyRunsStillFailing,
+        NotificationKind.Fixed => Strings.NotifyRunsFixed,
+        NotificationKind.Passed => Strings.NotifyRunsPassed,
+        _ => Strings.NotifyRunsStarted,
+    };
+
+    /// <summary>"{0} failed": one part of the title for runs of several kinds.</summary>
+    private static string CountFormat(NotificationKind kind) => kind switch
+    {
+        NotificationKind.Failed => Strings.NotifyCountFailed,
+        NotificationKind.StillFailing => Strings.NotifyCountStillFailing,
+        NotificationKind.Fixed => Strings.NotifyCountFixed,
+        NotificationKind.Passed => Strings.NotifyCountPassed,
+        _ => Strings.NotifyCountStarted,
+    };
+
+    /// <summary>"{0}: {1} failed": one line for a workflow of a repository.</summary>
+    private static string LineFormat(NotificationKind kind) => kind switch
+    {
+        NotificationKind.Failed => Strings.NotifyLineFailed,
+        NotificationKind.StillFailing => Strings.NotifyLineStillFailing,
+        NotificationKind.Fixed => Strings.NotifyLineFixed,
+        NotificationKind.Passed => Strings.NotifyLinePassed,
+        _ => Strings.NotifyLineStarted,
     };
 }

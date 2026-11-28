@@ -11,4 +11,15 @@
     <InternalsVisibleTo Include="RunnerTray.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Translated text: Strings.resx (English) and Strings.LANG.resx, read through the generated Strings class. See docs/TRANSLATION.md. -->
+    <EmbeddedResource Update="Strings.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Strings.Designer.cs</StronglyTypedFileName>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>RunnerTray</StronglyTypedNamespace>
+      <StronglyTypedClassName>Strings</StronglyTypedClassName>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>

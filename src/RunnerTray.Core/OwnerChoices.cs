@@ -11,13 +11,13 @@ public sealed record OwnerChoice(string Login, bool IsOrg, bool? Installed)
     /// <summary>Text for the list, for example "acme (organization, RunnerTray not installed)".</summary>
     public string Label(bool yourAccount) =>
         yourAccount
-            ? $"Your account ({Login}{Installation})"
-            : $"{Login} (organization{Installation})";
+            ? Lang.Format(Strings.OwnerYourAccount, Login, Installation)
+            : Lang.Format(Strings.OwnerOrganization, Login, Installation);
 
     private string Installation => Installed switch
     {
-        true => ", RunnerTray installed",
-        false => ", RunnerTray not installed",
+        true => Strings.OwnerInstalled,
+        false => Strings.OwnerNotInstalled,
         null => "",
     };
 }

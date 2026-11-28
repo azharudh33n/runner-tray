@@ -121,7 +121,7 @@ public sealed class PullRequestSource
         {
             // Unexpected data from GitHub (changed format) must not crash the app.
             Log.Error("Unexpected error while reading pull requests", ex);
-            return _last with { Error = "Something went wrong while reading pull requests. Details are in the log.", PermissionProblem = null, Requests = budget.Used };
+            return _last with { Error = Strings.PrReadError, PermissionProblem = null, Requests = budget.Used };
         }
     }
 
@@ -558,29 +558,37 @@ public static class PullRequestNotifications
             var pr = first.PullRequest;
             var text = first.Kind switch
             {
-                PullRequestEventKind.ChecksFailed when pr.FailingCheck.Length > 0 => $"{pr.Title}{Environment.NewLine}{pr.FailingCheck} failed",
-                PullRequestEventKind.ReviewRequested => $"{pr.Title}{Environment.NewLine}{pr.Author} asks for your review",
+                PullRequestEventKind.ChecksFailed when pr.FailingCheck.Length > 0 => pr.Title + Environment.NewLine + Lang.Format(Strings.PrCheckFailed, pr.FailingCheck),
+                PullRequestEventKind.ReviewRequested => pr.Title + Environment.NewLine + Lang.Format(Strings.PrAsksForReview, pr.Author),
                 _ => pr.Title,
             };
             return new NotificationMessage($"{Headline(first)}: {pr.Repo} #{pr.Number}", text, isError, ClickUrl(first));
         }
 
         var lines = events.OrderBy(e => e.Kind).Take(NotificationPolicy.MaxLines)
-            .Select(e => $"{e.PullRequest.Repo} #{e.PullRequest.Number}: {Headline(e).ToLowerInvariant()}").ToList();
+            .Select(e => $"{e.PullRequest.Repo} #{e.PullRequest.Number}: {LowerHeadline(e)}").ToList();
         if (events.Count > NotificationPolicy.MaxLines)
         {
-            lines.Add($"and {events.Count - NotificationPolicy.MaxLines} more");
+            lines.Add(Lang.Format(Strings.NotifyAndMore, events.Count - NotificationPolicy.MaxLines));
         }
 
-        return new NotificationMessage($"{events.Count} pull request updates", string.Join(Environment.NewLine, lines), isError, ClickUrl(first));
+        return new NotificationMessage(Lang.Format(Strings.PrUpdates, events.Count), string.Join(Environment.NewLine, lines), isError, ClickUrl(first));
     }
 
     /// <summary>"Checks failed", "Ready to merge" (green checks, not a draft), "Checks passed" or "Review requested".</summary>
     public static string Headline(PullRequestEvent e) => e.Kind switch
     {
-        PullRequestEventKind.ChecksFailed => "Checks failed",
-        PullRequestEventKind.ChecksPassed => e.PullRequest.IsDraft ? "Checks passed" : "Ready to merge",
-        _ => "Review requested",
+        PullRequestEventKind.ChecksFailed => Strings.PrChecksFailed,
+        PullRequestEventKind.ChecksPassed => e.PullRequest.IsDraft ? Strings.PrChecksPassed : Strings.PrReadyToMerge,
+        _ => Strings.PrReviewRequested,
+    };
+
+    /// <summary>The headline inside a line: "checks failed", "ready to merge" and so on.</summary>
+    private static string LowerHeadline(PullRequestEvent e) => e.Kind switch
+    {
+        PullRequestEventKind.ChecksFailed => Strings.PrChecksFailedLower,
+        PullRequestEventKind.ChecksPassed => e.PullRequest.IsDraft ? Strings.PrChecksPassedLower : Strings.PrReadyToMergeLower,
+        _ => Strings.PrReviewRequestedLower,
     };
 
     /// <summary>The failing check's page for a failure, otherwise the pull request.</summary>
@@ -606,25 +614,25 @@ public static class PullRequestView
     /// </summary>
     public static PullRequestLook Row(PullRequestInfo pr)
     {
-        var draft = pr.IsDraft ? "draft, " : "";
+        string Sub(string state) => $"{pr.Repo}  ·  " + (pr.IsDraft ? Lang.Format(Strings.PrDraft, state) : state);
         if (pr.ReviewRequestedFromMe)
         {
-            return new(PullRequestMark.Review, ColorRole.Yellow, "Review requested", $"{pr.Repo}  ·  {draft}waiting for your review");
+            return new(PullRequestMark.Review, ColorRole.Yellow, Strings.PrReviewRequested, Sub(Strings.PrWaitingForReview));
         }
 
         if (!pr.ChecksKnown)
         {
-            return new(PullRequestMark.Unknown, ColorRole.Gray, "Checks not read yet", $"{pr.Repo}  ·  {draft}checks not read yet");
+            return new(PullRequestMark.Unknown, ColorRole.Gray, Strings.PrChecksNotRead, Sub(Strings.PrChecksNotReadLower));
         }
 
         return pr.Checks switch
         {
-            ChecksState.Failing => new(PullRequestMark.Failing, ColorRole.Red, "Checks failing",
-                $"{pr.Repo}  ·  {draft}{(pr.FailingCheck.Length > 0 ? $"{pr.FailingCheck} failed" : "checks failing")}"),
-            ChecksState.Running => new(PullRequestMark.Running, ColorRole.Blue, "Checks running", $"{pr.Repo}  ·  {draft}checks running"),
-            ChecksState.Passing => new(PullRequestMark.Passing, ColorRole.Green, "Checks passed",
-                $"{pr.Repo}  ·  {(pr.IsDraft ? "draft, checks passed" : "ready to merge")}"),
-            _ => new(PullRequestMark.NoChecks, ColorRole.Gray, "No checks", $"{pr.Repo}  ·  {draft}no checks"),
+            ChecksState.Failing => new(PullRequestMark.Failing, ColorRole.Red, Strings.PrChecksFailing,
+                Sub(pr.FailingCheck.Length > 0 ? Lang.Format(Strings.PrCheckFailed, pr.FailingCheck) : Strings.PrChecksFailingLower)),
+            ChecksState.Running => new(PullRequestMark.Running, ColorRole.Blue, Strings.PrChecksRunning, Sub(Strings.PrChecksRunningLower)),
+            ChecksState.Passing => new(PullRequestMark.Passing, ColorRole.Green, Strings.PrChecksPassed,
+                Sub(pr.IsDraft ? Strings.PrChecksPassedLower : Strings.PrReadyToMergeLower)),
+            _ => new(PullRequestMark.NoChecks, ColorRole.Gray, Strings.PrNoChecks, Sub(Strings.PrNoChecksLower)),
         };
     }
 
@@ -642,18 +650,18 @@ public static class PullRequestView
         var passing = Count(PullRequestMark.Passing);
 
         var parts = new List<string>();
-        if (failing > 0) parts.Add($"{failing} failing");
-        if (running > 0) parts.Add($"{running} running");
-        if (passing > 0) parts.Add($"{passing} ready");
-        if (review > 0) parts.Add(review == 1 ? "1 waits for your review" : $"{review} wait for your review");
+        if (failing > 0) parts.Add(Lang.Format(Strings.PrSummaryFailing, failing));
+        if (running > 0) parts.Add(Lang.Format(Strings.PrSummaryRunning, running));
+        if (passing > 0) parts.Add(Lang.Format(Strings.PrSummaryReady, passing));
+        if (review > 0) parts.Add(Lang.Plural(review, Strings.PrSummaryReviewOne, Strings.PrSummaryReviewOther));
         var mine = pullRequests.Count - review;
-        if (parts.Count == 0) parts.Add(mine == 1 ? "1 open" : $"{mine} open");
+        if (parts.Count == 0) parts.Add(Lang.Format(Strings.PrSummaryOpen, mine));
         var text = string.Join("  ·  ", parts);
 
-        if (failing > 0) return new(PullRequestMark.Failing, ColorRole.Red, "Checks failing", text);
-        if (review > 0) return new(PullRequestMark.Review, ColorRole.Yellow, "Review requested", text);
-        if (running > 0) return new(PullRequestMark.Running, ColorRole.Blue, "Checks running", text);
-        if (passing > 0) return new(PullRequestMark.Passing, ColorRole.Green, "Checks passed", text);
-        return new(PullRequestMark.NoChecks, ColorRole.Gray, "No checks", text);
+        if (failing > 0) return new(PullRequestMark.Failing, ColorRole.Red, Strings.PrChecksFailing, text);
+        if (review > 0) return new(PullRequestMark.Review, ColorRole.Yellow, Strings.PrReviewRequested, text);
+        if (running > 0) return new(PullRequestMark.Running, ColorRole.Blue, Strings.PrChecksRunning, text);
+        if (passing > 0) return new(PullRequestMark.Passing, ColorRole.Green, Strings.PrChecksPassed, text);
+        return new(PullRequestMark.NoChecks, ColorRole.Gray, Strings.PrNoChecks, text);
     }
 }

@@ -7,6 +7,7 @@ namespace RunnerTray;
 /// Renders images of the popup:
 ///   RunnerTray.exe --screenshot docs          README images from made-up demo data
 ///   RunnerTray.exe --screenshot out --live    popup.png from your real data (to check your settings)
+///   RunnerTray.exe --screenshot docs --lang de   only popup-de.png and settings-de.png, in that language
 /// </summary>
 internal static class Screenshots
 {
@@ -18,6 +19,15 @@ internal static class Screenshots
         IDataSource source = services?.First is { } first ? first.Source : new DemoSource();
         var snapshot = Task.Run(() => source.FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
         var local = Task.Run(() => source.FetchLocalAsync(CancellationToken.None)).GetAwaiter().GetResult();
+
+        if (!live && Lang.Setting is not ("en" or Lang.System))
+        {
+            // One language: the panel and Settings, to check a translation (docs/popup-de.png in the README).
+            RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, $"popup-{Lang.Setting}.png")).Dispose();
+            using var translated = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts(), Language = Lang.Setting }, _ => Strings.AccountStateDemo, StartupState.On, true);
+            SaveWindow(translated, Path.Combine(folder, $"settings-{Lang.Setting}.png"));
+            return;
+        }
 
         using var panel = RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, "popup.png"));
         if (live)

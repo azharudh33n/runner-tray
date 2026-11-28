@@ -76,7 +76,7 @@ internal sealed class AccountServices : IDisposable
 
     private Task<TokenSet> RefreshAsync(string refreshToken, CancellationToken ct) => Flow is { } flow
         ? flow.RefreshAsync(refreshToken, ct)
-        : Task.FromException<TokenSet>(new DeviceFlowException(DeviceFlowError.BadRefreshToken, "Sign in again."));
+        : Task.FromException<TokenSet>(new DeviceFlowException(DeviceFlowError.BadRefreshToken, Strings.SignInAgainSentence));
 
     public void Dispose()
     {

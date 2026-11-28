@@ -11,6 +11,8 @@ namespace RunnerTray;
 ///   --selftest                  create every window once and exit (exit code 0 = ok)
 ///   --test-ui [settings|signin|welcome|team-screen] for UI tests: open a window at start and keep the panel open
 ///   --team-screen               open the team screen at start (full screen on the display chosen in Settings)
+///   --lang LANGUAGE             user interface language for this start: en, de, es, fr, ja, system, or qps-ploc
+///                               (pseudo-localization). --test-ui, --screenshot and --selftest use English without it.
 /// </summary>
 internal static class Program
 {
@@ -27,7 +29,7 @@ internal static class Program
             .Run();
 
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-        Application.ThreadException += (_, e) => Problems.Report("Unexpected error", e.Exception);
+        Application.ThreadException += (_, e) => Problems.Report(Strings.ProblemUnexpected, e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Error("Unhandled exception", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>
         {
@@ -36,6 +38,7 @@ internal static class Program
         };
 
         ApplicationConfiguration.Initialize();
+        Lang.Apply(StartLanguage(args), typeof(Strings));
 
         var shot = Array.IndexOf(args, "--screenshot");
         if (shot >= 0)
@@ -73,6 +76,26 @@ internal static class Program
         Log.Info("RunnerTray stopped.");
         return 0;
     }
+
+    /// <summary>
+    /// The user interface language: --lang, else English for tests and README images, else the Language setting
+    /// (demo mode does not read the settings file and follows Windows).
+    /// </summary>
+    private static string StartLanguage(string[] args)
+    {
+        var lang = Array.IndexOf(args, "--lang");
+        if (lang >= 0 && lang + 1 < args.Length)
+        {
+            return args[lang + 1];
+        }
+
+        if (args.Contains("--test-ui") || args.Contains("--screenshot") || args.Contains("--selftest"))
+        {
+            return "en";
+        }
+
+        return args.Contains("--demo") ? Lang.System : AppConfig.ReadLanguage();
+    }
 }
 
 internal sealed record StartOptions(bool Demo, string? TestUi)
@@ -101,7 +124,7 @@ internal static class Problems
     public static void Report(string what, Exception ex)
     {
         Log.Error(what, ex);
-        Raised?.Invoke(null, $"{what}. Details were saved in the log.");
+        Raised?.Invoke(null, Lang.Format(Strings.ProblemDetailsInLog, what));
     }
 }
 

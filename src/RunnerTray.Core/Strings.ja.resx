@@ -1,0 +1,820 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <!-- Machine translation. Corrections are welcome: see docs/TRANSLATION.md. -->
+  <data name="ListSeparator" xml:space="preserve">
+    <value>、</value>
+  </data>
+  <data name="RunnerGroupBusy" xml:space="preserve">
+    <value>使用中 {0}</value>
+  </data>
+  <data name="RunnerGroupIdle" xml:space="preserve">
+    <value>待機中 {0}</value>
+  </data>
+  <data name="RunnerGroupOffline" xml:space="preserve">
+    <value>オフライン {0}</value>
+  </data>
+  <data name="LabelAndText" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="WaitingMinutes" xml:space="preserve">
+    <value>{0} 分待機中</value>
+  </data>
+  <data name="WaitingHoursMinutes" xml:space="preserve">
+    <value>{0} 時間 {1} 分待機中</value>
+  </data>
+  <data name="HealthAndMore" xml:space="preserve">
+    <value>ほか {0} 件。</value>
+  </data>
+  <data name="HealthAlertsOne" xml:space="preserve">
+    <value>ランナーの警告 {0} 件</value>
+  </data>
+  <data name="HealthAlertsOther" xml:space="preserve">
+    <value>ランナーの警告 {0} 件</value>
+  </data>
+  <data name="HealthTitleOffline" xml:space="preserve">
+    <value>ランナーがオフライン</value>
+  </data>
+  <data name="HealthTitleBackOnline" xml:space="preserve">
+    <value>ランナーがオンラインに復帰</value>
+  </data>
+  <data name="HealthTitleJobWaiting" xml:space="preserve">
+    <value>ジョブがランナーを待機中</value>
+  </data>
+  <data name="HealthTitleContainerStopped" xml:space="preserve">
+    <value>ランナーのコンテナーが停止</value>
+  </data>
+  <data name="HealthLabels" xml:space="preserve">
+    <value>ラベル: {0}。</value>
+  </data>
+  <data name="HealthLineOffline" xml:space="preserve">
+    <value>{0} は {1} オフラインです。</value>
+  </data>
+  <data name="HealthLineBackOnline" xml:space="preserve">
+    <value>{0} はオンラインに戻りました。</value>
+  </data>
+  <data name="HealthLineJobWaiting" xml:space="preserve">
+    <value>{0} · {1} は {2} ランナーを待っています。</value>
+  </data>
+  <data name="HealthLineContainerStopped" xml:space="preserve">
+    <value>この PC の {0} がジョブの完了前に停止しました: {1}。</value>
+  </data>
+  <data name="MinutesOne" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="MinutesOther" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="HoursOne" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="HoursOther" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="HoursAndMinutes" xml:space="preserve">
+    <value>{0} {1}</value>
+  </data>
+  <data name="AJob" xml:space="preserve">
+    <value>ジョブ</value>
+  </data>
+  <data name="StatePassed" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="StateFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="StateRunning" xml:space="preserve">
+    <value>実行中</value>
+  </data>
+  <data name="StateQueued" xml:space="preserve">
+    <value>キュー待ち</value>
+  </data>
+  <data name="StateCancelled" xml:space="preserve">
+    <value>キャンセル済み</value>
+  </data>
+  <data name="StateFinished" xml:space="preserve">
+    <value>完了</value>
+  </data>
+  <data name="StateSkipped" xml:space="preserve">
+    <value>スキップ</value>
+  </data>
+  <data name="NoRunsMatch" xml:space="preserve">
+    <value>一致する実行はありません</value>
+  </data>
+  <data name="RunsMatchOne" xml:space="preserve">
+    <value>{0} 件の実行が一致</value>
+  </data>
+  <data name="RunsMatchOther" xml:space="preserve">
+    <value>{0} 件の実行が一致</value>
+  </data>
+  <data name="GroupRepositoryTitle" xml:space="preserve">
+    <value>リポジトリ {0}、{1}</value>
+  </data>
+  <data name="GroupStatusTitle" xml:space="preserve">
+    <value>{0}、{1}</value>
+  </data>
+  <data name="RunsOne" xml:space="preserve">
+    <value>{0} 件の実行</value>
+  </data>
+  <data name="RunsOther" xml:space="preserve">
+    <value>{0} 件の実行</value>
+  </data>
+  <data name="KeyHelp" xml:space="preserve">
+    <value>Ctrl+F 検索、F5 更新、Esc 閉じる</value>
+  </data>
+  <data name="StatusShowingDataFrom" xml:space="preserve">
+    <value>{0:HH:mm} のデータを表示中</value>
+  </data>
+  <data name="StatusUpdatedAt" xml:space="preserve">
+    <value>{0:HH:mm:ss} に更新</value>
+  </data>
+  <data name="RecentRunsOne" xml:space="preserve">
+    <value>最近の実行 {0} 件</value>
+  </data>
+  <data name="RecentRunsOther" xml:space="preserve">
+    <value>最近の実行 {0} 件</value>
+  </data>
+  <data name="StatusLineText" xml:space="preserve">
+    <value>{0}  ·  {1}  ·  Ctrl+F 検索</value>
+  </data>
+  <data name="StatusLineSpoken" xml:space="preserve">
+    <value>{0}、{1}。キー: {2}。</value>
+  </data>
+  <data name="Someone" xml:space="preserve">
+    <value>誰か</value>
+  </data>
+  <data name="BrokenBy" xml:space="preserve">
+    <value>{0} が壊しました</value>
+  </data>
+  <data name="BrokenByWithMessage" xml:space="preserve">
+    <value>{0} が壊しました: {1}</value>
+  </data>
+  <data name="FailingSince" xml:space="preserve">
+    <value>{0} の実行以降失敗中</value>
+  </data>
+  <data name="FailingSinceWithMessage" xml:space="preserve">
+    <value>{0} の実行以降失敗中: {1}</value>
+  </data>
+  <data name="TakingLonger" xml:space="preserve">
+    <value>いつもより時間がかかっています</value>
+  </data>
+  <data name="AlmostDone" xml:space="preserve">
+    <value>まもなく完了</value>
+  </data>
+  <data name="AboutLeft" xml:space="preserve">
+    <value>残り約 {0}</value>
+  </data>
+  <data name="ShortMinutes" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="ShortHours" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="BrokenBySingle" xml:space="preserve">
+    <value>{0} が壊しました</value>
+  </data>
+  <data name="BrokenByTwo" xml:space="preserve">
+    <value>{0} と {1} が壊しました</value>
+  </data>
+  <data name="BrokenByManyOne" xml:space="preserve">
+    <value>{1} ほか {0} 人が壊しました</value>
+  </data>
+  <data name="BrokenByManyOther" xml:space="preserve">
+    <value>{1} ほか {0} 人が壊しました</value>
+  </data>
+  <data name="NoJobsYet" xml:space="preserve">
+    <value>ジョブはまだありません。</value>
+  </data>
+  <data name="JobsCountPassed" xml:space="preserve">
+    <value>成功 {0}</value>
+  </data>
+  <data name="JobsCountFailed" xml:space="preserve">
+    <value>失敗 {0}</value>
+  </data>
+  <data name="JobsCountRunning" xml:space="preserve">
+    <value>実行中 {0}</value>
+  </data>
+  <data name="JobsCountQueued" xml:space="preserve">
+    <value>キュー待ち {0}</value>
+  </data>
+  <data name="JobsCountCancelled" xml:space="preserve">
+    <value>キャンセル済み {0}</value>
+  </data>
+  <data name="JobsCountFinished" xml:space="preserve">
+    <value>完了 {0}</value>
+  </data>
+  <data name="JobsCountSkipped" xml:space="preserve">
+    <value>スキップ {0}</value>
+  </data>
+  <data name="JobsSummaryOne" xml:space="preserve">
+    <value>ジョブ {0} 件: {1}。</value>
+  </data>
+  <data name="JobsSummaryOther" xml:space="preserve">
+    <value>ジョブ {0} 件: {1}。</value>
+  </data>
+  <data name="JobFailedAtStep" xml:space="preserve">
+    <value>{0} はステップ {1} で失敗しました。</value>
+  </data>
+  <data name="JobFailed" xml:space="preserve">
+    <value>{0} が失敗しました。</value>
+  </data>
+  <data name="MoreJobsOnGitHub" xml:space="preserve">
+    <value>GitHub にほか {0} 件のジョブがあります。</value>
+  </data>
+  <data name="RunnersNeedOwner" xml:space="preserve">
+    <value>セルフホステッド ランナーを表示できるのは Organization のオーナーだけです。</value>
+  </data>
+  <data name="AccessSso" xml:space="preserve">
+    <value>Organization {0} はシングル サインオンを使っています。{0} に対して RunnerTray を承認してください。</value>
+  </data>
+  <data name="AccessSomeReposOfOne" xml:space="preserve">
+    <value>RunnerTray が見られるのは {2} の {0} 個のリポジトリのうち {1} 個です。さらに選んでください。</value>
+  </data>
+  <data name="AccessSomeReposOfOther" xml:space="preserve">
+    <value>RunnerTray が見られるのは {2} の {0} 個のリポジトリのうち {1} 個です。さらに選んでください。</value>
+  </data>
+  <data name="AccessSomeReposOnlyOne" xml:space="preserve">
+    <value>RunnerTray が見られるのは {1} のリポジトリ {0} 個だけです。さらに選んでください。</value>
+  </data>
+  <data name="AccessSomeReposOnlyOther" xml:space="preserve">
+    <value>RunnerTray が見られるのは {1} のリポジトリ {0} 個だけです。さらに選んでください。</value>
+  </data>
+  <data name="AccessGhesAppCannotRead" xml:space="preserve">
+    <value>サインイン アプリは {0} を読み取れません (“{1}”)。{2} の管理者にこのアクセス許可をアプリに与えるよう依頼してください。</value>
+  </data>
+  <data name="AccessGhesTokenCannotRead" xml:space="preserve">
+    <value>トークンは {1} の {0} を読み取れません。“{2}” アクセス許可または repo スコープを与えてください。</value>
+  </data>
+  <data name="AccessEnvTokenCannotRead" xml:space="preserve">
+    <value>GITHUB_TOKEN は {0} を読み取れません。“{1}” アクセス許可を与えるか、GitHub でサインインしてください。</value>
+  </data>
+  <data name="AccessAppNeedsApproval" xml:space="preserve">
+    <value>RunnerTray には {1} の “{0}” アクセス許可がありません。{1} のオーナーが承認する必要があります。</value>
+  </data>
+  <data name="AccessTokenCannotRead" xml:space="preserve">
+    <value>トークンは {0} を読み取れません。“{1}” アクセス許可を与えるか、GitHub でサインインしてください。</value>
+  </data>
+  <data name="AccessPrGhes" xml:space="preserve">
+    <value>{0} の pull request には “{1}” アクセス許可が必要です。サインインに与えるか、設定で [自分の pull request] をオフにしてください。</value>
+  </data>
+  <data name="AccessPrApp" xml:space="preserve">
+    <value>pull request には “{0}” アクセス許可が必要です。RunnerTray アプリはこのアカウントでその許可を持っていません。</value>
+  </data>
+  <data name="AccessPrEnv" xml:space="preserve">
+    <value>pull request には “{0}” アクセス許可が必要です。GITHUB_TOKEN に与えるか、設定で [自分の pull request] をオフにしてください。</value>
+  </data>
+  <data name="AccessPrToken" xml:space="preserve">
+    <value>pull request には “{0}” アクセス許可が必要です。トークンに与えるか、設定で [自分の pull request] をオフにしてください。</value>
+  </data>
+  <data name="YourAccount" xml:space="preserve">
+    <value>自分のアカウント</value>
+  </data>
+  <data name="AccountOnHost" xml:space="preserve">
+    <value>{1} の {0}</value>
+  </data>
+  <data name="AccountNamedOnHost" xml:space="preserve">
+    <value>{0}: {2} の {1}</value>
+  </data>
+  <data name="TokenSignedIn" xml:space="preserve">
+    <value>サインイン済み</value>
+  </data>
+  <data name="TokenPasted" xml:space="preserve">
+    <value>個人用アクセス トークン</value>
+  </data>
+  <data name="TokenEnvironment" xml:space="preserve">
+    <value>環境変数 GITHUB_TOKEN</value>
+  </data>
+  <data name="TokenGitHubCli" xml:space="preserve">
+    <value>GitHub CLI のサインイン (gh)</value>
+  </data>
+  <data name="TokenNone" xml:space="preserve">
+    <value>サインインしていません</value>
+  </data>
+  <data name="PausedUntil" xml:space="preserve">
+    <value>{0:t} まで一時停止中</value>
+  </data>
+  <data name="PausedUntilTomorrow" xml:space="preserve">
+    <value>明日 {0:t} まで一時停止中</value>
+  </data>
+  <data name="PausedUntilDay" xml:space="preserve">
+    <value>{0:d} {0:t} まで一時停止中</value>
+  </data>
+  <data name="NotifyTitleFailed" xml:space="preserve">
+    <value>{0} が失敗しました</value>
+  </data>
+  <data name="NotifyTitleStillFailing" xml:space="preserve">
+    <value>{0} は引き続き失敗しています</value>
+  </data>
+  <data name="NotifyTitleFixed" xml:space="preserve">
+    <value>{0} が修正されました</value>
+  </data>
+  <data name="NotifyTitlePassed" xml:space="preserve">
+    <value>{0} が成功しました</value>
+  </data>
+  <data name="NotifyTitleStarted" xml:space="preserve">
+    <value>{0} が開始されました</value>
+  </data>
+  <data name="NotifyWorkflowOnBranch" xml:space="preserve">
+    <value>{1} の {0}</value>
+  </data>
+  <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
+    <value>{1} の {0} ({2})</value>
+  </data>
+  <data name="NotifyRunsFailed" xml:space="preserve">
+    <value>{0} 件の実行が失敗しました</value>
+  </data>
+  <data name="NotifyRunsStillFailing" xml:space="preserve">
+    <value>{0} 件の実行が引き続き失敗しています</value>
+  </data>
+  <data name="NotifyRunsFixed" xml:space="preserve">
+    <value>{0} 件の実行が修正されました</value>
+  </data>
+  <data name="NotifyRunsPassed" xml:space="preserve">
+    <value>{0} 件の実行が成功しました</value>
+  </data>
+  <data name="NotifyRunsStarted" xml:space="preserve">
+    <value>{0} 件の実行が開始されました</value>
+  </data>
+  <data name="NotifyCountFailed" xml:space="preserve">
+    <value>失敗 {0}</value>
+  </data>
+  <data name="NotifyCountStillFailing" xml:space="preserve">
+    <value>失敗継続 {0}</value>
+  </data>
+  <data name="NotifyCountFixed" xml:space="preserve">
+    <value>修正 {0}</value>
+  </data>
+  <data name="NotifyCountPassed" xml:space="preserve">
+    <value>成功 {0}</value>
+  </data>
+  <data name="NotifyCountStarted" xml:space="preserve">
+    <value>開始 {0}</value>
+  </data>
+  <data name="NotifyLineOnBranch" xml:space="preserve">
+    <value>{0}: {2} の {1}</value>
+  </data>
+  <data name="NotifyLineFailed" xml:space="preserve">
+    <value>{0}: {1} が失敗しました</value>
+  </data>
+  <data name="NotifyLineStillFailing" xml:space="preserve">
+    <value>{0}: {1} は引き続き失敗しています</value>
+  </data>
+  <data name="NotifyLineFixed" xml:space="preserve">
+    <value>{0}: {1} が修正されました</value>
+  </data>
+  <data name="NotifyLinePassed" xml:space="preserve">
+    <value>{0}: {1} が成功しました</value>
+  </data>
+  <data name="NotifyLineStarted" xml:space="preserve">
+    <value>{0}: {1} が開始されました</value>
+  </data>
+  <data name="NotifyAndMore" xml:space="preserve">
+    <value>ほか {0} 件</value>
+  </data>
+  <data name="ConfigErrorOnLine" xml:space="preserve">
+    <value>設定ファイルの {0} 行目にエラーがあります。修正されるまで既定の設定を使います。</value>
+  </data>
+  <data name="ConfigError" xml:space="preserve">
+    <value>設定ファイルにエラーがあります。修正されるまで既定の設定を使います。</value>
+  </data>
+  <data name="ConfigUnreadable" xml:space="preserve">
+    <value>設定ファイルを読み取れませんでした。既定の設定を使います。</value>
+  </data>
+  <data name="ConfigBadValue" xml:space="preserve">
+    <value>設定ファイルに RunnerTray が使えない値があります。修正されるまで既定の設定を使います。</value>
+  </data>
+  <data name="PolicyNote" xml:space="preserve">
+    <value>組織によって設定されています。</value>
+  </data>
+  <data name="HostRefused" xml:space="preserve">
+    <value>組織によって設定されています: 許可されているサーバーは {0} だけです。</value>
+  </data>
+  <data name="ReposSkippedOne" xml:space="preserve">
+    <value>{0} 個のリポジトリをスキップしました (Actions がオフかアクセスなし)。</value>
+  </data>
+  <data name="ReposSkippedOther" xml:space="preserve">
+    <value>{0} 個のリポジトリをスキップしました (Actions がオフかアクセスなし)。</value>
+  </data>
+  <data name="AppNotInstalled" xml:space="preserve">
+    <value>RunnerTray は {0} にインストールされていません。リポジトリを表示するにはインストールしてください。</value>
+  </data>
+  <data name="ReadGitHubFailed" xml:space="preserve">
+    <value>GitHub の読み取り中に問題が発生しました。詳細はログにあります。</value>
+  </data>
+  <data name="StillLoading" xml:space="preserve">
+    <value>RunnerTray はまだ読み込み中です。少し待ってからもう一度お試しください。</value>
+  </data>
+  <data name="JobsSignIn" xml:space="preserve">
+    <value>ジョブを表示するには GitHub にサインインしてください。</value>
+  </data>
+  <data name="RateLimitTryAfter" xml:space="preserve">
+    <value>GitHub のレート制限に達しました。{0:HH:mm} 以降にもう一度お試しください。</value>
+  </data>
+  <data name="RateLimitTryLater" xml:space="preserve">
+    <value>GitHub のレート制限に達しました。後でもう一度お試しください。</value>
+  </data>
+  <data name="JobsNotShown" xml:space="preserve">
+    <value>GitHub はこの実行のジョブを表示しませんでした。</value>
+  </data>
+  <data name="JobsReadFailed" xml:space="preserve">
+    <value>GitHub からジョブを読み取れませんでした。後でもう一度お試しください。</value>
+  </data>
+  <data name="JobsUnexpected" xml:space="preserve">
+    <value>ジョブの読み取り中に問題が発生しました。詳細はログにあります。</value>
+  </data>
+  <data name="ApiRateLimitPaused" xml:space="preserve">
+    <value>GitHub のレート制限: {0:HH:mm} まで一時停止中。</value>
+  </data>
+  <data name="ApiNotSignedIn" xml:space="preserve">
+    <value>GitHub にサインインしていません。</value>
+  </data>
+  <data name="ApiOffline" xml:space="preserve">
+    <value>GitHub に接続できません。インターネット接続を確認してください。</value>
+  </data>
+  <data name="ApiSignInExpired" xml:space="preserve">
+    <value>GitHub のサインインの有効期限が切れました。もう一度サインインしてください。</value>
+  </data>
+  <data name="ApiRateLimitReached" xml:space="preserve">
+    <value>GitHub のレート制限に達しました。{0:HH:mm} まで一時停止します。</value>
+  </data>
+  <data name="ApiServerError" xml:space="preserve">
+    <value>GitHub で問題が発生しています ({0})。後で再試行します。</value>
+  </data>
+  <data name="ApiNotFound" xml:space="preserve">
+    <value>見つかりません: {0}</value>
+  </data>
+  <data name="ApiNoAccess" xml:space="preserve">
+    <value>アクセスできません: {0}</value>
+  </data>
+  <data name="ApiAnswered" xml:space="preserve">
+    <value>GitHub の応答 {0}: {1}</value>
+  </data>
+  <data name="DeviceCodeExpired" xml:space="preserve">
+    <value>コードの有効期限が切れました。もう一度開始して新しいコードを取得してください。</value>
+  </data>
+  <data name="DeviceNoToken" xml:space="preserve">
+    <value>GitHub からトークンが返されませんでした。</value>
+  </data>
+  <data name="DeviceDenied" xml:space="preserve">
+    <value>GitHub でサインインがキャンセルされました。</value>
+  </data>
+  <data name="DeviceBadRefresh" xml:space="preserve">
+    <value>サインインの有効期限が切れました。もう一度サインインしてください。</value>
+  </data>
+  <data name="DeviceDisabled" xml:space="preserve">
+    <value>このアプリではデバイス サインインがオフになっています。</value>
+  </data>
+  <data name="DeviceFailed" xml:space="preserve">
+    <value>GitHub のサインインに失敗しました: {0}</value>
+  </data>
+  <data name="DeviceAnswered" xml:space="preserve">
+    <value>GitHub の応答: {0}。</value>
+  </data>
+  <data name="DeviceUnexpected" xml:space="preserve">
+    <value>GitHub から予期しない応答がありました。</value>
+  </data>
+  <data name="OwnerYourAccount" xml:space="preserve">
+    <value>自分のアカウント ({0}{1})</value>
+  </data>
+  <data name="OwnerOrganization" xml:space="preserve">
+    <value>{0} (Organization{1})</value>
+  </data>
+  <data name="OwnerInstalled" xml:space="preserve">
+    <value>、RunnerTray インストール済み</value>
+  </data>
+  <data name="OwnerNotInstalled" xml:space="preserve">
+    <value>、RunnerTray 未インストール</value>
+  </data>
+  <data name="LastSessionData" xml:space="preserve">
+    <value>前回のセッションのデータを表示しています。</value>
+  </data>
+  <data name="FilteredBranch" xml:space="preserve">
+    <value>ブランチ {0}</value>
+  </data>
+  <data name="FilteredOr" xml:space="preserve">
+    <value> または </value>
+  </data>
+  <data name="FilteredMyRuns" xml:space="preserve">
+    <value>自分の実行</value>
+  </data>
+  <data name="Filtered" xml:space="preserve">
+    <value>フィルター: {0}</value>
+  </data>
+  <data name="StateWaiting" xml:space="preserve">
+    <value>待機中</value>
+  </data>
+  <data name="TeamCounts" xml:space="preserve">
+    <value>失敗 {0} · 実行中 {1} · 成功 {2}</value>
+  </data>
+  <data name="TeamCountsOther" xml:space="preserve">
+    <value>その他 {0}</value>
+  </data>
+  <data name="TeamRunners" xml:space="preserve">
+    <value>ランナー: 使用中 {0}、待機中 {1}、オフライン {2}</value>
+  </data>
+  <data name="NoDataYet" xml:space="preserve">
+    <value>データはまだありません</value>
+  </data>
+  <data name="TeamUpdatedAt" xml:space="preserve">
+    <value>{0:HH:mm} に更新</value>
+  </data>
+  <data name="TeamMoreNotShown" xml:space="preserve">
+    <value>ほか {0} 件は表示されていません</value>
+  </data>
+  <data name="AgoJustNow" xml:space="preserve">
+    <value>たった今</value>
+  </data>
+  <data name="AgoMinutes" xml:space="preserve">
+    <value>{0} 分前</value>
+  </data>
+  <data name="AgoHours" xml:space="preserve">
+    <value>{0} 時間前</value>
+  </data>
+  <data name="AgoOneDay" xml:space="preserve">
+    <value>1 日前</value>
+  </data>
+  <data name="AgoDays" xml:space="preserve">
+    <value>{0} 日前</value>
+  </data>
+  <data name="RunningFor" xml:space="preserve">
+    <value>{0} 実行中</value>
+  </data>
+  <data name="WaitingFor" xml:space="preserve">
+    <value>{0} 待機中</value>
+  </data>
+  <data name="FinishedAgo" xml:space="preserve">
+    <value>完了: {0}</value>
+  </data>
+  <data name="TileSpoken" xml:space="preserve">
+    <value>{0}。{1}、{2}、ブランチ {3}。</value>
+  </data>
+  <data name="LastRunFailed" xml:space="preserve">
+    <value>前回の実行は失敗しました</value>
+  </data>
+  <data name="FailedInRunBy" xml:space="preserve">
+    <value>{0} の実行で失敗しました</value>
+  </data>
+  <data name="StartedBy" xml:space="preserve">
+    <value>{0} が開始</value>
+  </data>
+  <data name="PrReadError" xml:space="preserve">
+    <value>pull request の読み取り中に問題が発生しました。詳細はログにあります。</value>
+  </data>
+  <data name="PrCheckFailed" xml:space="preserve">
+    <value>{0} が失敗</value>
+  </data>
+  <data name="PrAsksForReview" xml:space="preserve">
+    <value>{0} がレビューを依頼しています</value>
+  </data>
+  <data name="PrUpdates" xml:space="preserve">
+    <value>pull request の更新 {0} 件</value>
+  </data>
+  <data name="PrChecksFailed" xml:space="preserve">
+    <value>チェックが失敗</value>
+  </data>
+  <data name="PrChecksPassed" xml:space="preserve">
+    <value>チェックが成功</value>
+  </data>
+  <data name="PrReadyToMerge" xml:space="preserve">
+    <value>マージ可能</value>
+  </data>
+  <data name="PrReviewRequested" xml:space="preserve">
+    <value>レビュー依頼</value>
+  </data>
+  <data name="PrChecksFailedLower" xml:space="preserve">
+    <value>チェックが失敗</value>
+  </data>
+  <data name="PrChecksPassedLower" xml:space="preserve">
+    <value>チェックが成功</value>
+  </data>
+  <data name="PrReadyToMergeLower" xml:space="preserve">
+    <value>マージ可能</value>
+  </data>
+  <data name="PrReviewRequestedLower" xml:space="preserve">
+    <value>レビュー依頼</value>
+  </data>
+  <data name="PrDraft" xml:space="preserve">
+    <value>下書き、{0}</value>
+  </data>
+  <data name="PrWaitingForReview" xml:space="preserve">
+    <value>レビュー待ち</value>
+  </data>
+  <data name="PrChecksNotRead" xml:space="preserve">
+    <value>チェックは未読み取り</value>
+  </data>
+  <data name="PrChecksNotReadLower" xml:space="preserve">
+    <value>チェックは未読み取り</value>
+  </data>
+  <data name="PrChecksFailing" xml:space="preserve">
+    <value>チェック失敗中</value>
+  </data>
+  <data name="PrChecksFailingLower" xml:space="preserve">
+    <value>チェック失敗中</value>
+  </data>
+  <data name="PrChecksRunning" xml:space="preserve">
+    <value>チェック実行中</value>
+  </data>
+  <data name="PrChecksRunningLower" xml:space="preserve">
+    <value>チェック実行中</value>
+  </data>
+  <data name="PrNoChecks" xml:space="preserve">
+    <value>チェックなし</value>
+  </data>
+  <data name="PrNoChecksLower" xml:space="preserve">
+    <value>チェックなし</value>
+  </data>
+  <data name="PrSummaryFailing" xml:space="preserve">
+    <value>失敗 {0}</value>
+  </data>
+  <data name="PrSummaryRunning" xml:space="preserve">
+    <value>実行中 {0}</value>
+  </data>
+  <data name="PrSummaryReady" xml:space="preserve">
+    <value>準備完了 {0}</value>
+  </data>
+  <data name="PrSummaryReviewOne" xml:space="preserve">
+    <value>レビュー待ち {0}</value>
+  </data>
+  <data name="PrSummaryReviewOther" xml:space="preserve">
+    <value>レビュー待ち {0}</value>
+  </data>
+  <data name="PrSummaryOpen" xml:space="preserve">
+    <value>オープン {0}</value>
+  </data>
+  <data name="LimitRepos" xml:space="preserve">
+    <value>リポジトリ {0} 個。最初の {1} 個だけを保持します。</value>
+  </data>
+  <data name="LimitBranches" xml:space="preserve">
+    <value>ブランチ {0} 個。最初の {1} 個だけを保持します。</value>
+  </data>
+  <data name="LimitPinned" xml:space="preserve">
+    <value>ピン留めしたリポジトリ {0} 個。最初の {1} 個だけを保持します。</value>
+  </data>
+  <data name="LimitMutedWorkflows" xml:space="preserve">
+    <value>ミュートしたワークフロー {0} 個。最初の {1} 個だけを保持します。</value>
+  </data>
+  <data name="LimitMutedPeople" xml:space="preserve">
+    <value>ミュートしたユーザー {0} 人。最初の {1} 人だけを保持します。</value>
+  </data>
+  <data name="LimitRules" xml:space="preserve">
+    <value>ワークフローごとのルール {0} 個。最初の {1} 個だけを保持します。</value>
+  </data>
+  <data name="LimitAccounts" xml:space="preserve">
+    <value>アカウント {0} 個。最初の {1} 個だけを保持します。</value>
+  </data>
+  <data name="SettingAccounts" xml:space="preserve">
+    <value>アカウント</value>
+  </data>
+  <data name="SettingServer" xml:space="preserve">
+    <value>サーバー</value>
+  </data>
+  <data name="SettingName" xml:space="preserve">
+    <value>名前</value>
+  </data>
+  <data name="SettingClientId" xml:space="preserve">
+    <value>クライアント ID</value>
+  </data>
+  <data name="SettingOwner" xml:space="preserve">
+    <value>オーナー</value>
+  </data>
+  <data name="SettingRepositories" xml:space="preserve">
+    <value>リポジトリ</value>
+  </data>
+  <data name="SettingLookBack" xml:space="preserve">
+    <value>遡る日数</value>
+  </data>
+  <data name="SettingRunsShown" xml:space="preserve">
+    <value>表示する実行</value>
+  </data>
+  <data name="SettingBranches" xml:space="preserve">
+    <value>ブランチ</value>
+  </data>
+  <data name="SettingPinned" xml:space="preserve">
+    <value>ピン留めしたリポジトリ</value>
+  </data>
+  <data name="SettingShowPrs" xml:space="preserve">
+    <value>自分の pull request を表示</value>
+  </data>
+  <data name="SettingNotifyPrs" xml:space="preserve">
+    <value>自分の pull request について通知</value>
+  </data>
+  <data name="SettingSelfHosted" xml:space="preserve">
+    <value>セルフホステッド ランナー</value>
+  </data>
+  <data name="SettingMuteWorkflows" xml:space="preserve">
+    <value>ワークフローをミュート</value>
+  </data>
+  <data name="SettingMutePeople" xml:space="preserve">
+    <value>ユーザーをミュート</value>
+  </data>
+  <data name="SettingMuteBots" xml:space="preserve">
+    <value>ボットをミュート</value>
+  </data>
+  <data name="SettingRunEvents" xml:space="preserve">
+    <value>実行イベント</value>
+  </data>
+  <data name="SettingRules" xml:space="preserve">
+    <value>ワークフローごとのルール</value>
+  </data>
+  <data name="SettingNotifyFailure" xml:space="preserve">
+    <value>実行が失敗したら通知</value>
+  </data>
+  <data name="SettingNotifySuccess" xml:space="preserve">
+    <value>実行が成功したら通知</value>
+  </data>
+  <data name="SettingNotifyStart" xml:space="preserve">
+    <value>実行が開始したら通知</value>
+  </data>
+  <data name="SettingNotifyFixed" xml:space="preserve">
+    <value>失敗中のワークフローが修正されたら通知</value>
+  </data>
+  <data name="SettingNotifyStillFailing" xml:space="preserve">
+    <value>ワークフローが再び失敗したら通知</value>
+  </data>
+  <data name="SettingDockerLabel" xml:space="preserve">
+    <value>この PC の Docker ラベル</value>
+  </data>
+  <data name="SettingDockerWorkDir" xml:space="preserve">
+    <value>ランナーの作業フォルダー</value>
+  </data>
+  <data name="ImportSameSettingTwice" xml:space="preserve">
+    <value>ファイルに同じ設定が 2 回あります。RunnerTray の設定ファイルではないか、手で変更されています。何も変更していません。</value>
+  </data>
+  <data name="ImportBadValue" xml:space="preserve">
+    <value>ファイルに RunnerTray が使えない値があります。何も変更していません。</value>
+  </data>
+  <data name="ImportErrorOnLine" xml:space="preserve">
+    <value>ファイルの {0} 行目にエラーがあります。RunnerTray の設定ファイルではないか、手で変更されています。</value>
+  </data>
+  <data name="ImportError" xml:space="preserve">
+    <value>ファイルにエラーがあります。RunnerTray の設定ファイルではないか、手で変更されています。</value>
+  </data>
+  <data name="ImportNotSettingsFile" xml:space="preserve">
+    <value>このファイルは RunnerTray の設定ファイルではありません。[設定のエクスポート] で作成したファイルを選んでください。</value>
+  </data>
+  <data name="ImportCannotRead" xml:space="preserve">
+    <value>ファイルに RunnerTray が読み取れない値があります ({0})。何も変更していません。</value>
+  </data>
+  <data name="ASetting" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="ChangeLine" xml:space="preserve">
+    <value>{0}: {1} → {2}</value>
+  </data>
+  <data name="ValueNone" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="ValueOn" xml:space="preserve">
+    <value>オン</value>
+  </data>
+  <data name="ValueOff" xml:space="preserve">
+    <value>オフ</value>
+  </data>
+  <data name="ListAndMore" xml:space="preserve">
+    <value>{0} ほか {1} 件</value>
+  </data>
+  <data name="TipLoading" xml:space="preserve">
+    <value>読み込み中…</value>
+  </data>
+  <data name="TipBlocked" xml:space="preserve">
+    <value>未使用 (組織によって設定)</value>
+  </data>
+  <data name="TipSignInNeeded" xml:space="preserve">
+    <value>サインインが必要</value>
+  </data>
+  <data name="TipOffline" xml:space="preserve">
+    <value>オフライン</value>
+  </data>
+  <data name="TipRateLimit" xml:space="preserve">
+    <value>一時停止中 (レート制限)</value>
+  </data>
+  <data name="TipGitHubProblem" xml:space="preserve">
+    <value>GitHub の問題</value>
+  </data>
+  <data name="TipFailing" xml:space="preserve">
+    <value>失敗 {0}</value>
+  </data>
+  <data name="TipRunning" xml:space="preserve">
+    <value>実行中 {0}</value>
+  </data>
+  <data name="TipAllPassing" xml:space="preserve">
+    <value>すべて成功</value>
+  </data>
+  <data name="TipNoAccount" xml:space="preserve">
+    <value>アカウントなし</value>
+  </data>
+  <data name="SecretSaveFailed" xml:space="preserve">
+    <value>サインイン情報を Windows 資格情報マネージャーに保存できませんでした。</value>
+  </data>
+</root>

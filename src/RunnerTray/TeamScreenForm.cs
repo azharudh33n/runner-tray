@@ -11,8 +11,8 @@ namespace RunnerTray;
 /// </summary>
 internal sealed class TeamScreenForm : Form
 {
-    public const string WindowTitle = "Team screen - RunnerTray";
-    private const string KeyHelp = "F11 full screen, Esc leave full screen, Alt+F4 close";
+    public static string WindowTitle => Strings.TeamScreenTitle;
+    private static string KeyHelp => Strings.TeamKeyHelp;
 
     /// <summary>Flags to measure one line. Without EndEllipsis: with it, a measure in no space gives only "...".</summary>
     private const TextFormatFlags Measure = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
@@ -119,7 +119,7 @@ internal sealed class TeamScreenForm : Form
         {
             var digits = new string(s.DeviceName.Reverse().TakeWhile(char.IsAsciiDigit).Reverse().ToArray());
             var number = digits.Length > 0 ? digits : (i + 1).ToString();
-            return (s.DeviceName, $"Display {number} ({s.Bounds.Width} × {s.Bounds.Height}{(s.Primary ? ", main" : "")})");
+            return (s.DeviceName, Lang.Format(s.Primary ? Strings.DisplayNameMain : Strings.DisplayName, number, s.Bounds.Width, s.Bounds.Height));
         })
         .ToList();
 
@@ -216,12 +216,12 @@ internal sealed class TeamScreenForm : Form
         var grid = TeamScreenView.Layout(area.Width, area.Height, all.Count, LogicalToDeviceUnits(Theme.Scaled(96)), gap);
         var shown = TeamScreenView.Fit(all, grid.Shown);
         var header = snapshot is null
-            ? new TeamHeader("Loading…", "", "", "", "Loading.")
+            ? new TeamHeader(Strings.LoadingEllipsis, "", "", "", Strings.LoadingSpoken)
             : TeamScreenView.Header(all, snapshot.Runners, snapshot, all.Count - shown.Count);
         _header.Owner = snapshot?.Owner ?? "";
         _header.Data = header;
         _header.Height = Math.Clamp(ClientSize.Height / 9, LogicalToDeviceUnits(Theme.Scaled(56)), LogicalToDeviceUnits(Theme.Scaled(140)));
-        _header.AccessibleName = $"Team screen summary: {header.Spoken}";
+        _header.AccessibleName = Lang.Format(Strings.TeamSummaryFull, header.Spoken);
         _header.Invalidate();
 
         _empty.Visible = shown.Count == 0;
@@ -280,10 +280,10 @@ internal sealed class TeamScreenForm : Form
 
     private static string EmptyText(Snapshot? snapshot) => snapshot switch
     {
-        null => "Loading…",
-        { Failure: FailureKind.SignInRequired } => "Sign in to GitHub from the RunnerTray menu to see the builds.",
-        { Runs.Count: 0, Stale: true } => "No data yet. RunnerTray tries again soon.",
-        _ => "No runs yet. Each watched workflow shows here after its first run.",
+        null => Strings.LoadingEllipsis,
+        { Failure: FailureKind.SignInRequired } => Strings.TeamSignIn,
+        { Runs.Count: 0, Stale: true } => Strings.TeamNoData,
+        _ => Strings.TeamNoRuns,
     };
 
     private static bool Open(TileControl tile)
@@ -348,9 +348,9 @@ internal sealed class TeamScreenForm : Form
         public TileFonts(int tileHeight)
         {
             var h = Math.Max(40, tileHeight);
-            Status = new Font("Segoe UI Semibold", h * 0.16f, GraphicsUnit.Pixel);
-            Title = new Font("Segoe UI Semibold", h * 0.14f, GraphicsUnit.Pixel);
-            Small = new Font("Segoe UI", h * 0.105f, GraphicsUnit.Pixel);
+            Status = new Font(Theme.UiFontSemibold, h * 0.16f, GraphicsUnit.Pixel);
+            Title = new Font(Theme.UiFontSemibold, h * 0.14f, GraphicsUnit.Pixel);
+            Small = new Font(Theme.UiFont, h * 0.105f, GraphicsUnit.Pixel);
         }
 
         public Font Status { get; }
@@ -379,7 +379,7 @@ internal sealed class TeamScreenForm : Form
                      | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
             TabStop = true;
             AccessibleRole = AccessibleRole.PushButton;
-            AccessibleDescription = "Enter opens the run on GitHub.";
+            AccessibleDescription = Strings.TileEnterOpens;
             Cursor = Cursors.Hand;
         }
 
@@ -482,7 +482,7 @@ internal sealed class TeamScreenForm : Form
             TabStop = false;
             Dock = DockStyle.Top;
             AccessibleRole = AccessibleRole.StaticText;
-            AccessibleName = "Team screen summary";
+            AccessibleName = Strings.TeamSummaryName;
         }
 
         public string Owner { get; set; } = "";
@@ -496,14 +496,14 @@ internal sealed class TeamScreenForm : Form
             var h = Height;
             var pad = Math.Max(8, h / 6);
             var lineHeight = (h - pad) / 2;
-            using var big = new Font("Segoe UI Semibold", Math.Max(9f, lineHeight * 0.62f), GraphicsUnit.Pixel);
-            using var small = new Font("Segoe UI", Math.Max(8f, lineHeight * 0.48f), GraphicsUnit.Pixel);
+            using var big = new Font(Theme.UiFontSemibold, Math.Max(9f, lineHeight * 0.62f), GraphicsUnit.Pixel);
+            using var small = new Font(Theme.UiFont, Math.Max(8f, lineHeight * 0.48f), GraphicsUnit.Pixel);
             var width = Width - pad * 2;
 
             // Left: counts, then the owner and the keys. Right: the time of the data, then runner health.
             var counts = new Rectangle(pad, pad / 2, width * 3 / 5, lineHeight);
             TextRenderer.DrawText(g, Data.Counts, big, counts, Theme.Fg, Line | TextFormatFlags.Left);
-            var under = string.Join("  ·  ", new[] { Owner, Data.Hidden, "F11 full screen" }.Where(s => s.Length > 0));
+            var under = string.Join("  ·  ", new[] { Owner, Data.Hidden, Strings.F11FullScreen }.Where(s => s.Length > 0));
             TextRenderer.DrawText(g, under, small, new Rectangle(pad, pad / 2 + lineHeight, width * 3 / 5, lineHeight), Theme.Muted, Line | TextFormatFlags.Left);
 
             var rightX = pad + width * 3 / 5;

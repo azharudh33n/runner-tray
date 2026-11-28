@@ -13,7 +13,7 @@ internal sealed class AccountForm : Form
     private readonly TextBox _owner = new();
     private readonly TextBox _repos = new();
     private readonly TextBox _branches = new();
-    private readonly CheckBox _onlyMine = new() { Text = "Only &my runs", AutoSize = true };
+    private readonly CheckBox _onlyMine = new() { Text = Strings.OnlyMyRuns, AutoSize = true };
     private readonly TextBox _pinned = new();
     private readonly TextBox _clientId = new();
     private readonly PolicySettings _policy;
@@ -30,7 +30,7 @@ internal sealed class AccountForm : Form
         var ownerSet = policyAccount && _policy.Owner is not null;
         var reposSet = policyAccount && _policy.Repos is not null;
 
-        Text = adding ? "Add account - RunnerTray" : "Edit account - RunnerTray";
+        Text = adding ? Strings.AddAccountTitle : Strings.EditAccountTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -39,7 +39,7 @@ internal sealed class AccountForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 9.5f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 9.5f * Theme.TextScale);
         Padding = new Padding(16);
         Icon = AppIcon.Value;
 
@@ -50,7 +50,7 @@ internal sealed class AccountForm : Form
         void Row(string label, Control field, string? hint = null)
         {
             var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) };
-            field.AccessibleName = label.Replace("&", "", StringComparison.Ordinal).TrimEnd(':');
+            field.AccessibleName = Lang.PlainLabel(label);
             field.Dock = DockStyle.Fill;
             if (hint is not null) field.AccessibleDescription = hint;
             grid.Controls.Add(l);
@@ -62,32 +62,32 @@ internal sealed class AccountForm : Form
             }
         }
 
-        Row("&Name:", _name, "Shown in the panel and in notifications, for example Work. Empty: the owner.");
-        Row("&Server:", _host, _policy.AllowedHosts is { } allowed
-            ? $"Your organization allows only these servers: {string.Join(", ", allowed)}."
-            : "github.com, or the address of your GitHub Enterprise Server, for example github.example.com.");
-        Row("&Owner:", _owner, ownerSet ? PolicySettings.Note : "User or organization. Empty: your own account.");
-        Row("&Repositories:", _repos, reposSet ? PolicySettings.Note : "Comma-separated names. Empty: all with recent pushes.");
+        Row(Strings.LabelName, _name, Strings.HintName);
+        Row(Strings.LabelServer, _host, _policy.AllowedHosts is { } allowed
+            ? Lang.Format(Strings.HintServerAllowed, string.Join(", ", allowed))
+            : Strings.HintServer);
+        Row(Strings.LabelOwner, _owner, ownerSet ? PolicySettings.Note : Strings.HintOwner);
+        Row(Strings.LabelRepositories, _repos, reposSet ? PolicySettings.Note : Strings.ReposHint);
         _owner.Enabled = !ownerSet;
         _repos.Enabled = !reposSet;
-        Row("&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
+        Row(Strings.LabelBranches, _branches, Strings.HintBranches);
         _onlyMine.Margin = new Padding(0, 4, 0, 4);
         grid.Controls.Add(_onlyMine);
         grid.SetColumnSpan(_onlyMine, 2);
         var mineNote = string.IsNullOrEmpty(viewerLogin)
-            ? "RunnerTray does not know your GitHub login yet, so all runs are shown."
-            : $"Runs started by {viewerLogin}.";
+            ? Strings.MineUnknown
+            : Lang.Format(Strings.MineBy, viewerLogin);
         _onlyMine.AccessibleDescription = mineNote;
         var note = new Label { Text = mineNote, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(20, 0, 0, 6) };
         grid.Controls.Add(note);
         grid.SetColumnSpan(note, 2);
-        Row("Pinn&ed repositories:", _pinned, "Comma-separated names. Their runs come first.");
-        Row("&Client ID:", _clientId, "GitHub Enterprise Server only, optional: the client ID of a GitHub App or OAuth app your administrator registered, for Sign in with GitHub. Without it, use the GitHub CLI or a token.");
+        Row(Strings.LabelPinned, _pinned, Strings.HintPinned);
+        Row(Strings.LabelClientId, _clientId, Strings.HintClientId);
         _host.TextChanged += (_, _) => SyncClientId();
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
-        var ok = new Button { Text = "OK", AutoSize = true };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = Strings.OK, AutoSize = true };
+        var cancel = new Button { Text = Strings.Cancel, AutoSize = true, DialogResult = DialogResult.Cancel };
         ok.Click += (_, _) => Accept();
         buttons.Controls.AddRange(new Control[] { cancel, ok });
         AcceptButton = ok;
@@ -121,7 +121,7 @@ internal sealed class AccountForm : Form
         var host = _host.Text.Trim().Length == 0 ? GitHubHosts.DotCom : GitHubHosts.Normalize(_host.Text);
         if (host.Length == 0)
         {
-            MessageBox.Show(this, "Type github.com, or the address of your GitHub Enterprise Server, for example github.example.com.",
+            MessageBox.Show(this, Strings.TypeServer,
                 Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             _host.Focus();
             return;

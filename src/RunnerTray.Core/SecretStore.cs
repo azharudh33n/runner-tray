@@ -79,7 +79,7 @@ public sealed class CredentialManagerStore : ISecretStore
             };
             if (!CredWriteW(ref cred, 0))
             {
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not save the sign-in to Windows Credential Manager.");
+                throw new Win32Exception(Marshal.GetLastWin32Error(), Strings.SecretSaveFailed);
             }
         }
         finally

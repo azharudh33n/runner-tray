@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Languages:** RunnerTray speaks English, German, Spanish, French and Japanese, and follows the Windows display language. Choose another one in **Settings > General > Language** (applies after a restart). The translations are machine-made: corrections are welcome, see [Translating RunnerTray](docs/TRANSLATION.md).
 - **Several accounts:** watch up to 5 accounts at the same time, for example personal and work. Add them in **Settings > Watch** (Add, Edit, Remove, Move up and down); each has its own owner, repositories and filters, its own sign-in, and its own section in the panel. The tray icon shows the worst state of all accounts, and notifications start with the account name. With one account, nothing changes, and you stay signed in after the update.
 - **GitHub Enterprise Server:** add an account with your server's address. Sign in with the GitHub CLI (`gh auth login --hostname SERVER`), a read-only personal access token (saved in Windows Credential Manager), or an app your administrator registered (its client ID). Links open only pages on github.com and on your accounts' servers.
 - **Team screen:** a big view of the builds for a team monitor (tray menu, **Team screen**, or `RunnerTray.exe --team-screen`). One tile per workflow, failing first, with the status in words and a shape, who broke it, the elapsed time or age, and the runner health in the header. F11 switches full screen; choose the display in Settings > General.

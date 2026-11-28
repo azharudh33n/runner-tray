@@ -325,6 +325,7 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Theme | System | Panel colours. **System** follows **Settings > Personalization > Colors > Choose your app mode** and changes when Windows does; or **Light** or **Dark**. High contrast mode always uses your system colours. |
 | Group runs by | None | Headers in Recent runs: by **Repository** (in list order) or by **Status** (failed, running, queued, passed, cancelled). |
 | Compact rows | off | Smaller rows, one line per run. |
+| Language | System | The language of RunnerTray: **System** follows the Windows display language, or English, Deutsch, Español, Français or 日本語. Applies after a restart. See [Languages](#languages). |
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
 | Get updates from | Stable releases | Update channel. **Beta** also installs pre-releases. A change applies at the next update check. Installer and portable zip only. |
@@ -350,7 +351,7 @@ you import, an account on the same server as one of yours keeps your sign-in; an
 you to sign in.
 
 The file never contains your sign-in or tokens. Personal settings stay on each PC: shortcut key,
-refresh interval, updates, a notification pause, sound, theme, grouping, compact rows, the team screen
+refresh interval, updates, a notification pause, sound, theme, grouping, compact rows, language, the team screen
 monitor and the CCTray feed. The Docker label and work folder are in the
 file only if you select **Include Docker settings when exporting**. Lists longer than the limits in
 the table above are cut, and the import says so first, for example "500 repositories; only the first
@@ -446,6 +447,18 @@ It uses the data RunnerTray already has and makes no GitHub requests. Choose ano
 is used by another app; RunnerTray tells you when it cannot use the port. Demo mode never opens the
 feed.
 
+## Languages
+
+RunnerTray speaks English, German (Deutsch), Spanish (Español), French (Français) and Japanese (日本語): the panel,
+the tray menu, Settings, every dialog and the notifications. It follows the Windows display language; choose
+another one in **Settings > General > Language** (it applies when RunnerTray starts again). Words that GitHub
+uses, such as workflow, runner and pull request, stay as GitHub writes them.
+
+<img src="docs/popup-de.png" alt="The RunnerTray panel in German" width="400">
+
+The translations are machine-made. If a text is wrong or sounds odd, please correct it: see
+[Translating RunnerTray](docs/TRANSLATION.md), which also explains how to add a language.
+
 ## How RunnerTray uses the GitHub API
 
 RunnerTray follows GitHub's [REST API best practices](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api):
@@ -511,6 +524,8 @@ dotnet run --project src/RunnerTray -- --demo
 | `RunnerTray.exe --team-screen` | Opens the [team screen](#team-screen) at start |
 | `RunnerTray.exe --selftest` | Opens every window once and exits; exit code 0 means OK |
 | `RunnerTray.exe --screenshot docs` | Renders the README images from demo data |
+| `RunnerTray.exe --screenshot docs --lang de` | Renders `popup-de.png` and `settings-de.png` in one language |
+| `RunnerTray.exe --demo --lang de` | Demo in one language for this start: `en`, `de`, `es`, `fr`, `ja`, or `qps-ploc` (pseudo-localization) |
 
 **Tests:** `tests/RunnerTray.Tests` covers the GitHub client, sign-in, settings, and every
 failure in the table above with a fake GitHub. `tests/RunnerTray.UiTests` starts the real app
@@ -530,6 +545,7 @@ publishes the GitHub release that installed copies update from.
 | `src/RunnerTray.Core/SignedInTokenSource.cs` | Token storage and refresh |
 | `src/RunnerTray.Core/PollPolicy.cs` | When to refresh |
 | `src/RunnerTray/TrayApp.cs` | Tray icon, scheduling, notifications, menu |
+| `src/RunnerTray*/Strings*.resx`, `src/RunnerTray.Core/Lang.cs` | Translated text and the language setting; see [Translating RunnerTray](docs/TRANSLATION.md) |
 | `src/RunnerTray/PopupForm.cs` | The panel |
 | `src/RunnerTray/SignInForm.cs`, `SettingsForm.cs`, `DiagnosticsForm.cs` | Windows |
 | `tests/` | Unit, scenario, UI and accessibility tests |

@@ -114,14 +114,22 @@ internal static class Theme
 
     private static Color C(Rgb c) => Color.FromArgb(c.R, c.G, c.B);
 
-    public static readonly Font Title = Make("Segoe UI Semibold", 12f);
-    public static readonly Font Body = Make("Segoe UI", 9.5f);
-    public static readonly Font Strong = Make("Segoe UI Semibold", 9.5f);
-    public static readonly Font Small = Make("Segoe UI", 8.5f);
-    public static readonly Font Section = Make("Segoe UI Semibold", 8f);
+    /// <summary>The user interface font: Segoe UI, or Yu Gothic UI for Japanese (Segoe UI has no Japanese letters).</summary>
+    public static string UiFont => Japanese ? "Yu Gothic UI" : "Segoe UI";
+
+    /// <summary>The semibold user interface font, for titles and headings.</summary>
+    public static string UiFontSemibold => Japanese ? "Yu Gothic UI Semibold" : "Segoe UI Semibold";
+
+    private static bool Japanese => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja";
+
+    public static readonly Font Title = Make(UiFontSemibold, 12f);
+    public static readonly Font Body = Make(UiFont, 9.5f);
+    public static readonly Font Strong = Make(UiFontSemibold, 9.5f);
+    public static readonly Font Small = Make(UiFont, 8.5f);
+    public static readonly Font Section = Make(UiFontSemibold, 8f);
 
     /// <summary>Group headers in Recent runs.</summary>
-    public static readonly Font Group = Make("Segoe UI Semibold", 8.5f);
+    public static readonly Font Group = Make(UiFontSemibold, 8.5f);
 
     /// <summary>Icons on small buttons (search, close), from the Windows icon font.</summary>
     public static readonly Font Icon = Make("Segoe MDL2 Assets", 9f);
@@ -148,12 +156,12 @@ internal static class Theme
     /// <summary>Words for screen readers and tooltips, so state never depends on colour alone (1.4.1).</summary>
     public static string Words(RunState s) => s switch
     {
-        RunState.Success => "Passed",
-        RunState.Failure => "Failed",
-        RunState.Running => "Running",
-        RunState.Queued => "Queued",
-        RunState.Cancelled => "Cancelled",
-        _ => "Finished",
+        RunState.Success => Strings.StatePassed,
+        RunState.Failure => Strings.StateFailed,
+        RunState.Running => Strings.StateRunning,
+        RunState.Queued => Strings.StateQueued,
+        RunState.Cancelled => Strings.StateCancelled,
+        _ => Strings.StateFinished,
     };
 
     public static GraphicsPath Rounded(RectangleF r, float radius)
@@ -173,10 +181,10 @@ internal static class Theme
         var s = (DateTimeOffset.Now - t).TotalSeconds;
         return s switch
         {
-            < 60 => "now",
-            < 3600 => $"{(int)(s / 60)}m ago",
-            < 86400 => $"{(int)(s / 3600)}h ago",
-            _ => $"{(int)(s / 86400)}d ago",
+            < 60 => Strings.AgeNow,
+            < 3600 => Lang.Format(Strings.AgeMinutes, (int)(s / 60)),
+            < 86400 => Lang.Format(Strings.AgeHours, (int)(s / 3600)),
+            _ => Lang.Format(Strings.AgeDays, (int)(s / 86400)),
         };
     }
 
@@ -192,7 +200,7 @@ internal static class Theme
     {
         var e = DateTimeOffset.Now - start;
         if (e < TimeSpan.Zero) e = TimeSpan.Zero;
-        return e.TotalHours >= 1 ? $"running for {(int)e.TotalHours} hours {e.Minutes} minutes"
-            : $"running for {(int)e.TotalMinutes} minutes {e.Seconds} seconds";
+        return e.TotalHours >= 1 ? Lang.Format(Strings.RunningForHours, (int)e.TotalHours, e.Minutes)
+            : Lang.Format(Strings.RunningForMinutes, (int)e.TotalMinutes, e.Seconds);
     }
 }

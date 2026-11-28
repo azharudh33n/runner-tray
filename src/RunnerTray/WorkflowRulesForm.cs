@@ -8,19 +8,19 @@ namespace RunnerTray;
 internal sealed class WorkflowRulesForm : Form
 {
     // Words in the list and the combo box, in the order of WorkflowNotify.Values.
-    private static readonly string[] NotifyWords = { "Use my settings", "Every result", "Failures only", "Off" };
+    private static string[] NotifyWords => new[] { Strings.NotifyUseMySettings, Strings.NotifyEveryResult, Strings.NotifyFailuresOnly, Strings.NotifyOff };
 
     private readonly ListView _list = new()
     {
         View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false,
-        HeaderStyle = ColumnHeaderStyle.Nonclickable, AccessibleName = "Rules",
+        HeaderStyle = ColumnHeaderStyle.Nonclickable, AccessibleName = Strings.RulesName,
     };
-    private readonly TextBox _pattern = new() { AccessibleName = "Pattern" };
-    private readonly ComboBox _notify = new() { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Notify" };
-    private readonly Button _add = new() { Text = "&Add", AutoSize = true };
-    private readonly Button _remove = new() { Text = "&Remove", AutoSize = true };
-    private readonly Button _up = new() { Text = "Move &up", AutoSize = true };
-    private readonly Button _down = new() { Text = "Move &down", AutoSize = true };
+    private readonly TextBox _pattern = new() { AccessibleName = Strings.PatternName };
+    private readonly ComboBox _notify = new() { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = Strings.NotifyName };
+    private readonly Button _add = new() { Text = Strings.AddButton, AutoSize = true };
+    private readonly Button _remove = new() { Text = Strings.RemoveButton, AutoSize = true };
+    private readonly Button _up = new() { Text = Strings.MoveUpButton, AutoSize = true };
+    private readonly Button _down = new() { Text = Strings.MoveDownButton, AutoSize = true };
     private readonly Button _addMutes = new() { AutoSize = true };
     private readonly Label _status = new() { AutoSize = true, ForeColor = SystemColors.GrayText, AccessibleRole = AccessibleRole.StaticText };
     private readonly List<string> _mutes;
@@ -31,7 +31,7 @@ internal sealed class WorkflowRulesForm : Form
     public WorkflowRulesForm(IEnumerable<WorkflowRule> rules, IEnumerable<string> mutedWorkflows)
     {
         _mutes = mutedWorkflows.ToList();
-        Text = "Rules per workflow - RunnerTray";
+        Text = Strings.RulesTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -40,21 +40,20 @@ internal sealed class WorkflowRulesForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 9.5f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 9.5f * Theme.TextScale);
         Padding = new Padding(16);
         Icon = AppIcon.Value;
 
         var intro = new Label
         {
-            Text = "Choose which results notify for a workflow or repository. The most specific pattern wins; "
-                + "for equal patterns, the first in the list. Mute people, Mute bots, Run events, pause and quiet still apply.",
+            Text = Strings.RulesIntro,
             AutoSize = true, MaximumSize = new Size(Theme.Scaled(520), 0), Margin = new Padding(0, 0, 0, 8),
         };
 
-        _list.Columns.Add("Pattern", Theme.Scaled(330));
-        _list.Columns.Add("Notify", Theme.Scaled(170));
+        _list.Columns.Add(Strings.PatternName, Theme.Scaled(330));
+        _list.Columns.Add(Strings.NotifyName, Theme.Scaled(170));
         _list.Size = new Size(Theme.Scaled(520), Theme.Scaled(200));
-        _list.AccessibleDescription = "Select a rule to change it with the fields below.";
+        _list.AccessibleDescription = Strings.RulesListDescription;
         foreach (var rule in WorkflowRules.Clean(rules))
         {
             _list.Items.Add(Item(rule));
@@ -71,20 +70,19 @@ internal sealed class WorkflowRulesForm : Form
             fields.Controls.Add(field);
         }
 
-        Field("&Pattern:", _pattern);
-        Field("&Notify:", _notify);
-        _pattern.AccessibleDescription = "owner/repo/Workflow name, repo/Workflow name, */Workflow name, owner/repo or repo. Case does not matter.";
-        _notify.AccessibleDescription = "Every result: started, failed, failed again, fixed and passed. Failures only: failed, failed again and fixed.";
+        Field(Strings.LabelPattern, _pattern);
+        Field(Strings.LabelNotify, _notify);
+        _pattern.AccessibleDescription = Strings.PatternDescription;
+        _notify.AccessibleDescription = Strings.NotifyDescription;
         var hint = new Label
         {
-            Text = "Pattern: owner/repo/Workflow name, repo/Workflow name, */Workflow name, owner/repo or repo.\n"
-                + "Every result: started, failed, failed again, fixed, passed. Failures only: failed, failed again, fixed.",
+            Text = Strings.RulesHint,
             AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(520), 0), Margin = new Padding(0, 2, 0, 6),
         };
 
         var edit = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 0) };
         edit.Controls.AddRange(new Control[] { _add, _remove, _up, _down });
-        _add.AccessibleDescription = "Adds a rule and moves to its pattern.";
+        _add.AccessibleDescription = Strings.AddRuleDescription;
         _add.Click += (_, _) => AddRule();
         _remove.Click += (_, _) => RemoveRule();
         _up.Click += (_, _) => MoveRule(-1);
@@ -99,8 +97,8 @@ internal sealed class WorkflowRulesForm : Form
 
         if (_mutes.Count > 0)
         {
-            _addMutes.Text = $"Add &muted workflows as rules ({_mutes.Count})";
-            _addMutes.AccessibleDescription = "Each muted workflow becomes an Off rule and the Mute workflows list is emptied. Notifications stay the same.";
+            _addMutes.Text = Lang.Format(Strings.AddMutes, _mutes.Count);
+            _addMutes.AccessibleDescription = Strings.AddMutesDescription;
             _addMutes.Margin = new Padding(0, 6, 0, 0);
             _addMutes.Click += (_, _) => AddMutes();
             panel.Controls.Add(_addMutes);
@@ -109,8 +107,8 @@ internal sealed class WorkflowRulesForm : Form
         panel.Controls.Add(_status);
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
-        var ok = new Button { Text = "OK", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var ok = new Button { Text = Strings.OK, AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = Strings.Cancel, AutoSize = true, DialogResult = DialogResult.Cancel };
         buttons.Controls.AddRange(new Control[] { cancel, ok });
         panel.Controls.Add(buttons);
         AcceptButton = ok;
@@ -167,8 +165,8 @@ internal sealed class WorkflowRulesForm : Form
         _up.Enabled = item is not null && item.Index > 0;
         _down.Enabled = item is not null && item.Index < _list.Items.Count - 1;
         _status.Text = _list.Items.Count == 0
-            ? "No rules. Every workflow uses your settings on the Notifications tab."
-            : $"{_list.Items.Count} rule{(_list.Items.Count == 1 ? "" : "s")}.";
+            ? Strings.NoRulesStatus
+            : Lang.Plural(_list.Items.Count, Strings.RulesStatusOne, Strings.RulesStatusOther);
         _syncing = false;
     }
 
@@ -190,7 +188,7 @@ internal sealed class WorkflowRulesForm : Form
     {
         if (_list.Items.Count >= WorkflowRules.Max)
         {
-            _status.Text = $"At most {WorkflowRules.Max} rules.";
+            _status.Text = Lang.Format(Strings.RulesAtMost, WorkflowRules.Max);
             return;
         }
 
@@ -259,7 +257,7 @@ internal sealed class WorkflowRulesForm : Form
         _addMutes.Enabled = false;
         if (_list.Items.Count > 0) Select(_list.Items[0]);
         _list.Focus();
-        _status.Text = $"{_mutes.Count} muted workflow{(_mutes.Count == 1 ? " is" : "s are")} now Off rules. Select OK, then Save.";
+        _status.Text = Lang.Plural(_mutes.Count, Strings.MutesAddedOne, Strings.MutesAddedOther);
     }
 
     private void Select(ListViewItem item)

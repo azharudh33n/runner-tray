@@ -111,7 +111,7 @@ public static class CcTrayWriter
                 w.WriteString("repo", p.Workflow.Repo);
                 w.WriteString("workflow", p.Workflow.Workflow);
                 w.WriteString("branch", p.Workflow.Branch);
-                w.WriteString("state", TeamScreenView.Words(p.Workflow.Latest).ToLowerInvariant());
+                w.WriteString("state", TeamScreenView.Words(p.Workflow.Latest, System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant());
                 w.WriteString("activity", p.Activity);
                 w.WriteString("lastBuildStatus", p.LastBuildStatus);
                 w.WriteString("lastBuildLabel", p.LastBuildLabel);

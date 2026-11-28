@@ -164,7 +164,7 @@ public sealed partial class ApiClient : IDisposable
             var pausedUntil = IsSearchPath(path) ? SearchPausedUntil : PausedUntil;
             if (pausedUntil is { } until && until > now)
             {
-                throw new GitHubException(FailureKind.RateLimited, $"GitHub rate limit: paused until {until.ToLocalTime():HH:mm}.", until);
+                throw new GitHubException(FailureKind.RateLimited, Lang.Format(Strings.ApiRateLimitPaused, until.ToLocalTime()), until);
             }
 
             var refreshed = false;
@@ -177,7 +177,7 @@ public sealed partial class ApiClient : IDisposable
                 }
 
                 var token = await _tokens.GetTokenAsync(ct)
-                            ?? throw new GitHubException(FailureKind.SignInRequired, "Not signed in to GitHub.");
+                            ?? throw new GitHubException(FailureKind.SignInRequired, Strings.ApiNotSignedIn);
 
                 var cacheKey = $"{_cachePrefix}{_tokens.Kind}|{path}";
                 var cached = _cache.TryGet(cacheKey, out var c) ? c : null;
@@ -204,7 +204,7 @@ public sealed partial class ApiClient : IDisposable
                         continue;
                     }
 
-                    throw new GitHubException(FailureKind.Offline, "Cannot reach GitHub. Check your internet connection.", inner: ex);
+                    throw new GitHubException(FailureKind.Offline, Strings.ApiOffline, inner: ex);
                 }
 
                 using (response)
@@ -245,7 +245,7 @@ public sealed partial class ApiClient : IDisposable
                             continue;
                         }
 
-                        throw new GitHubException(FailureKind.SignInRequired, "Your GitHub sign-in has expired. Sign in again.");
+                        throw new GitHubException(FailureKind.SignInRequired, Strings.ApiSignInExpired);
                     }
 
                     if (IsRateLimited(response, status, message))
@@ -261,7 +261,7 @@ public sealed partial class ApiClient : IDisposable
                         else PausedUntil = retryAt;
                         Log.Warn($"{(search ? "Search rate" : "Rate")} limited until {retryAt:u}: {message}");
                         throw new GitHubException(FailureKind.RateLimited,
-                            $"GitHub rate limit reached. Paused until {retryAt.ToLocalTime():HH:mm}.", retryAt);
+                            Lang.Format(Strings.ApiRateLimitReached, retryAt.ToLocalTime()), retryAt);
                     }
 
                     if (status >= 500)
@@ -272,15 +272,15 @@ public sealed partial class ApiClient : IDisposable
                             continue;
                         }
 
-                        throw new GitHubException(FailureKind.ServerError, $"GitHub is having problems ({status}). Trying again later.");
+                        throw new GitHubException(FailureKind.ServerError, Lang.Format(Strings.ApiServerError, status));
                     }
 
                     // Status, message and headers let callers explain access problems (single sign-on, permissions).
                     var (kind, text) = status switch
                     {
-                        404 => (FailureKind.NotFound, $"Not found: {path}"),
-                        403 => (FailureKind.Forbidden, $"No access: {message}"),
-                        _ => (FailureKind.Unexpected, $"GitHub answered {status}: {message}"),
+                        404 => (FailureKind.NotFound, Lang.Format(Strings.ApiNotFound, path)),
+                        403 => (FailureKind.Forbidden, Lang.Format(Strings.ApiNoAccess, message)),
+                        _ => (FailureKind.Unexpected, Lang.Format(Strings.ApiAnswered, status, message)),
                     };
                     throw new GitHubException(kind, text) { Status = status, ApiMessage = message, Headers = HeaderMap(response) };
                 }

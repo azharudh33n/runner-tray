@@ -19,7 +19,7 @@ internal sealed class RunnerSummaryControl : Control
         ForeColor = Theme.Fg;
         Margin = Padding.Empty;
         AccessibleRole = AccessibleRole.StaticText;
-        AccessibleName = "Runner summary";
+        AccessibleName = Strings.RunnerSummaryName;
     }
 
     /// <summary>Shows the runner groups and the runs that wait too long for a runner.</summary>
@@ -31,12 +31,11 @@ internal sealed class RunnerSummaryControl : Control
             .ToList();
         if (waiting.Count > 0)
         {
-            var runs = waiting.Count == 1 ? "1 run waits" : $"{waiting.Count} runs wait";
-            lines.Add(($"{runs} for a runner for more than {waitingMinutes} minutes", Theme.Yellow, Glyph.Clock));
+            lines.Add((Lang.Plural(waiting.Count, Strings.RunsWaitOne, Strings.RunsWaitOther, waitingMinutes), Theme.Yellow, Glyph.Clock));
         }
 
         _lines = lines;
-        AccessibleName = "Runner summary: " + string.Join(". ", lines.Select(l => l.Text)) + ".";
+        AccessibleName = Lang.Format(Strings.RunnerSummaryFull, string.Join(". ", lines.Select(l => l.Text)));
         Height = GetPreferredSize(new Size(Width, 0)).Height;
         Invalidate();
     }

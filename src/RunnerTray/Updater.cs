@@ -122,7 +122,7 @@ internal sealed class Updater
         }
         catch (Exception ex)
         {
-            Problems.Report("The update could not be installed", ex);
+            Problems.Report(Strings.UpdateFailed, ex);
         }
     }
 

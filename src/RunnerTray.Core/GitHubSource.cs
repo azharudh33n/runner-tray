@@ -113,13 +113,13 @@ public sealed class GitHubSource : IDataSource
 
             if (skipped > 0)
             {
-                notices.Add($"{skipped} repositor{(skipped == 1 ? "y" : "ies")} skipped (Actions off or no access).");
+                notices.Add(Lang.Plural(skipped, Strings.ReposSkippedOne, Strings.ReposSkippedOther));
             }
 
             var runners = await GetRunnersAsync(notices, ct);
             if (_installUrl is not null)
             {
-                notices.Add($"RunnerTray is not installed on {_owner}. Install it to see its repositories.");
+                notices.Add(Lang.Format(Strings.AppNotInstalled, _owner));
             }
 
             // Learn from every run read, also the ones not listed. Another owner has other workflows.
@@ -161,7 +161,7 @@ public sealed class GitHubSource : IDataSource
         {
             // Unexpected data from GitHub (changed format) must not crash the app.
             Log.Error("Unexpected error while refreshing", ex);
-            return Stale(FailureKind.Unexpected, "Something went wrong while reading GitHub. Details are in the log.", null);
+            return Stale(FailureKind.Unexpected, Strings.ReadGitHubFailed, null);
         }
     }
 
@@ -173,7 +173,7 @@ public sealed class GitHubSource : IDataSource
         var owner = _owner ?? _lastGood?.Owner;
         if (string.IsNullOrEmpty(owner))
         {
-            return JobsResult.Failed("RunnerTray is still loading. Try again in a moment.");
+            return JobsResult.Failed(Strings.StillLoading);
         }
 
         try
@@ -188,12 +188,12 @@ public sealed class GitHubSource : IDataSource
             Log.Warn($"Reading jobs failed ({ex.Kind}): {ex.Message}");
             return JobsResult.Failed(ex.Kind switch
             {
-                FailureKind.SignInRequired => "Sign in to GitHub to see the jobs.",
+                FailureKind.SignInRequired => Strings.JobsSignIn,
                 FailureKind.RateLimited => ex.RetryAt is { } at
-                    ? $"GitHub rate limit reached. Try again after {at.ToLocalTime():HH:mm}."
-                    : "GitHub rate limit reached. Try again later.",
-                FailureKind.NotFound or FailureKind.Forbidden => "GitHub did not show the jobs of this run.",
-                _ => "Could not read the jobs from GitHub. Try again later.",
+                    ? Lang.Format(Strings.RateLimitTryAfter, at.ToLocalTime())
+                    : Strings.RateLimitTryLater,
+                FailureKind.NotFound or FailureKind.Forbidden => Strings.JobsNotShown,
+                _ => Strings.JobsReadFailed,
             });
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -204,7 +204,7 @@ public sealed class GitHubSource : IDataSource
         {
             // Unexpected data from GitHub must not crash the app.
             Log.Error("Unexpected error while reading jobs", ex);
-            return JobsResult.Failed("Something went wrong while reading the jobs. Details are in the log.");
+            return JobsResult.Failed(Strings.JobsUnexpected);
         }
     }
 

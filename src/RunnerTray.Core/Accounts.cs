@@ -65,9 +65,10 @@ public sealed class AccountConfig
     /// <summary>"Work: contoso on ghes.example.com" or "acme on github.com", for lists and change summaries.</summary>
     public string Describe()
     {
-        var owner = Owner.Length > 0 ? Owner : "your account";
-        var name = Name.Length > 0 && !Name.Equals(Owner, StringComparison.OrdinalIgnoreCase) ? $"{Name}: " : "";
-        return $"{name}{owner} on {Host}";
+        var owner = Owner.Length > 0 ? Owner : Strings.YourAccount;
+        return Name.Length > 0 && !Name.Equals(Owner, StringComparison.OrdinalIgnoreCase)
+            ? Lang.Format(Strings.AccountNamedOnHost, Name, owner, Host)
+            : Lang.Format(Strings.AccountOnHost, owner, Host);
     }
 
     /// <summary>Keeps every value in a safe range. An unknown server becomes github.com.</summary>
@@ -287,11 +288,11 @@ public static class AccountTokens
     /// <summary>"Signed in with GitHub", "GitHub CLI", and so on, for Settings and diagnostics.</summary>
     public static string Describe(TokenKind kind) => kind switch
     {
-        TokenKind.SignedIn => "signed in",
-        TokenKind.Pasted => "personal access token",
-        TokenKind.Environment => "GITHUB_TOKEN environment variable",
-        TokenKind.GitHubCli => "GitHub CLI sign-in (gh)",
-        _ => "not signed in",
+        TokenKind.SignedIn => Strings.TokenSignedIn,
+        TokenKind.Pasted => Strings.TokenPasted,
+        TokenKind.Environment => Strings.TokenEnvironment,
+        TokenKind.GitHubCli => Strings.TokenGitHubCli,
+        _ => Strings.TokenNone,
     };
 }
 

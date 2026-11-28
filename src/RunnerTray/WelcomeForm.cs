@@ -24,7 +24,7 @@ internal sealed record WelcomeOptions(
 /// </summary>
 internal sealed class WelcomeForm : Form
 {
-    private const string OwnAccount = "Your account";
+    private static string OwnAccount => Strings.YourAccount;
 
     private readonly WelcomeOptions _options;
     private readonly Label _status;
@@ -39,7 +39,7 @@ internal sealed class WelcomeForm : Form
     {
         _options = options;
 
-        Text = "Welcome to RunnerTray";
+        Text = Strings.WelcomeTitle;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -47,7 +47,7 @@ internal sealed class WelcomeForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        Font = new Font("Segoe UI", 10f * Theme.TextScale);
+        Font = new Font(Theme.UiFont, 10f * Theme.TextScale);
         Padding = new Padding(20);
         Icon = AppIcon.Value;
         var bold = new Font(Font, FontStyle.Bold);
@@ -61,17 +61,17 @@ internal sealed class WelcomeForm : Form
         var intro = new Label
         {
             AutoSize = true, MaximumSize = new Size(width, 0),
-            Text = "RunnerTray shows your GitHub Actions runs and runners in the taskbar corner. Three short steps, then you see your runs.",
+            Text = Strings.WelcomeIntro,
         };
 
         _status = new Label
         {
             AutoSize = true, MaximumSize = new Size(width, 0), Margin = new Padding(0, 0, 0, 6),
-            Text = "Checking your sign-in…", AccessibleRole = AccessibleRole.StatusBar,
+            Text = Strings.CheckingSignIn, AccessibleRole = AccessibleRole.StatusBar,
         };
-        _signIn = new Button { AutoSize = true, Text = "&Sign in with GitHub…", Padding = new Padding(8, 2, 8, 2) };
+        _signIn = new Button { AutoSize = true, Text = Strings.WelcomeSignIn, Padding = new Padding(8, 2, 8, 2) };
         _signIn.Click += async (_, _) => await SignInAsync();
-        _useCli = new Button { AutoSize = true, Text = "Use the GitHub &CLI sign-in", Visible = false, Padding = new Padding(8, 2, 8, 2) };
+        _useCli = new Button { AutoSize = true, Text = Strings.WelcomeUseCli, Visible = false, Padding = new Padding(8, 2, 8, 2) };
         _useCli.Click += async (_, _) =>
         {
             _useCli.Visible = false;
@@ -86,14 +86,14 @@ internal sealed class WelcomeForm : Form
         void Row(string label, Control field)
         {
             grid.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) });
-            field.AccessibleName = label.Replace("&", "", StringComparison.Ordinal).TrimEnd(':');
+            field.AccessibleName = Lang.PlainLabel(label);
             field.Dock = DockStyle.Fill;
             grid.Controls.Add(field);
         }
 
-        Row("&Watch:", _owner);
-        Row("&Repositories (optional):", _repos);
-        const string reposHint = "Comma-separated names. Empty: all with recent pushes.";
+        Row(Strings.WelcomeWatch, _owner);
+        Row(Strings.WelcomeRepos, _repos);
+        var reposHint = Strings.ReposHint;
         _repos.AccessibleDescription = reposHint;
         grid.Controls.Add(new Label());
         grid.Controls.Add(new Label { Text = reposHint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(300), 0), Margin = new Padding(3, 0, 0, 4) });
@@ -103,28 +103,28 @@ internal sealed class WelcomeForm : Form
         // The state in words too, so on and off never look alike.
         _startup.Checked = options.StartWithWindows;
         _startup.CheckedChanged += (_, _) => SyncStartupText();
-        _startup.AccessibleDescription = "RunnerTray starts when you sign in to Windows.";
+        _startup.AccessibleDescription = Strings.StartupDescription;
         SyncStartupText();
 
         // A work account on a GitHub Enterprise Server: the account dialog. Its own section shows in the panel.
         var enterprise = new LinkLabel
         {
-            Text = "Add a GitHub &Enterprise Server account", AutoSize = true, Margin = new Padding(0, 8, 0, 0), Visible = options.AddEnterpriseAccount is not null,
-            AccessibleDescription = "Watch a work account on your company's GitHub server too. It gets its own section in the panel.",
+            Text = Strings.AddEnterprise, AutoSize = true, Margin = new Padding(0, 8, 0, 0), Visible = options.AddEnterpriseAccount is not null,
+            AccessibleDescription = Strings.AddEnterpriseDescription,
         };
         enterprise.LinkClicked += (_, _) =>
         {
             if (_options.AddEnterpriseAccount?.Invoke(this) == true)
             {
-                enterprise.Text = "GitHub Enterprise Server account added. Add &another";
+                enterprise.Text = Strings.EnterpriseAdded;
             }
         };
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
-        var done = new Button { Text = "&Done", AutoSize = true, DialogResult = DialogResult.OK };
-        var skip = new Button { Text = "S&kip", AutoSize = true, DialogResult = DialogResult.Cancel };
-        skip.AccessibleDescription = "Closes this window and keeps the default settings.";
-        done.AccessibleDescription = "Saves your choices and opens the panel.";
+        var done = new Button { Text = Strings.Done, AutoSize = true, DialogResult = DialogResult.OK };
+        var skip = new Button { Text = Strings.Skip, AutoSize = true, DialogResult = DialogResult.Cancel };
+        skip.AccessibleDescription = Strings.SkipDescription;
+        done.AccessibleDescription = Strings.DoneDescription;
         buttons.Controls.AddRange(new Control[] { done, skip });
         AcceptButton = done;
         CancelButton = skip;
@@ -133,9 +133,9 @@ internal sealed class WelcomeForm : Form
         layout.Controls.AddRange(new Control[]
         {
             intro,
-            Heading("1. Sign in"), _status, signInButtons,
-            Heading("2. Choose what to watch"), grid, enterprise,
-            Heading("3. Start with Windows"), _startup,
+            Heading(Strings.StepSignIn), _status, signInButtons,
+            Heading(Strings.StepWatch), grid, enterprise,
+            Heading(Strings.StepStartup), _startup,
             buttons,
         });
         Controls.Add(layout);
@@ -179,19 +179,19 @@ internal sealed class WelcomeForm : Form
         switch (kind)
         {
             case TokenKind.SignedIn:
-                _signIn.Text = "&Sign in again…";
+                _signIn.Text = Strings.SignInAgain;
                 await LoadOwnersAsync();
                 break;
             case TokenKind.Environment:
-                SetStatus("RunnerTray uses the GITHUB_TOKEN environment variable. You can also sign in with GitHub.");
+                SetStatus(Strings.WelcomeEnvToken);
                 await LoadOwnersAsync();
                 break;
             case TokenKind.GitHubCli:
                 _useCli.Visible = true;
-                SetStatus("The GitHub CLI (gh) is signed in. Use it, or sign in with GitHub for read-only access.");
+                SetStatus(Strings.WelcomeCliSignedIn);
                 break;
             default:
-                SetStatus("Not signed in yet. Sign in with GitHub: you copy a code and approve on github.com.");
+                SetStatus(Strings.WelcomeNotSignedIn);
                 break;
         }
     }
@@ -205,13 +205,13 @@ internal sealed class WelcomeForm : Form
         }
 
         _useCli.Visible = false;
-        _signIn.Text = "&Sign in again…";
+        _signIn.Text = Strings.SignInAgain;
         await LoadOwnersAsync();
     }
 
     private async Task LoadOwnersAsync()
     {
-        SetStatus("Reading your organizations…");
+        SetStatus(Strings.ReadingOrganizations);
         _owner.Enabled = false;
         try
         {
@@ -228,8 +228,8 @@ internal sealed class WelcomeForm : Form
             _owner.SelectedIndex = Math.Max(0, match);
             var orgs = list.Owners.Count - 1;
             SetStatus(orgs == 0
-                ? $"Signed in as {list.Login}. RunnerTray watches your account."
-                : $"Signed in as {list.Login}. Choose your account or one of your {orgs} organization{(orgs == 1 ? "" : "s")}.");
+                ? Lang.Format(Strings.SignedInWatchesAccount, list.Login)
+                : Lang.Plural(orgs, Strings.SignedInChooseOne, Strings.SignedInChooseOther, list.Login));
             _owner.Focus();
         }
         catch (OperationCanceledException)
@@ -240,14 +240,14 @@ internal sealed class WelcomeForm : Form
         {
             Log.Warn($"Welcome: reading organizations failed ({ex.Kind}): {ex.Message}");
             SetStatus(ex.Kind == FailureKind.SignInRequired
-                ? "Not signed in yet. Sign in with GitHub: you copy a code and approve on github.com."
-                : "Could not read your organizations. You can choose an owner later in Settings.");
+                ? Strings.WelcomeNotSignedIn
+                : Strings.CouldNotReadOrgs);
         }
         catch (Exception ex)
         {
             // Unexpected data must not close the welcome window; the user can still choose Done or Skip.
             Log.Error("Welcome: reading organizations failed", ex);
-            SetStatus("Could not read your organizations. You can choose an owner later in Settings.");
+            SetStatus(Strings.CouldNotReadOrgs);
         }
         finally
         {
@@ -255,7 +255,7 @@ internal sealed class WelcomeForm : Form
         }
     }
 
-    private void SyncStartupText() => _startup.Text = _startup.Checked ? "S&tart with Windows: on" : "S&tart with Windows: off";
+    private void SyncStartupText() => _startup.Text = _startup.Checked ? Strings.WelcomeStartupOn : Strings.WelcomeStartupOff;
 
     private void SetStatus(string text)
     {

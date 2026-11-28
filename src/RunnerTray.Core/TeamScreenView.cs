@@ -182,7 +182,7 @@ public static class TeamScreenView
         var running = all.Count(t => t.Category == TileCategory.Running);
         var passing = all.Count(t => t.Category == TileCategory.Passing);
         var other = all.Count(t => t.Category == TileCategory.Other);
-        var counts = $"{failing} failing · {running} running · {passing} passing" + (other > 0 ? $" · {other} other" : "");
+        var counts = Lang.Format(Strings.TeamCounts, failing, running, passing) + (other > 0 ? " · " + Lang.Format(Strings.TeamCountsOther, other) : "");
 
         var runnerText = "";
         var offline = runners.Count(r => !r.Online);
@@ -190,29 +190,33 @@ public static class TeamScreenView
         {
             var busy = runners.Count(r => r.Online && r.Busy);
             var idle = runners.Count(r => r.Online && !r.Busy);
-            runnerText = $"Runners: {busy} busy, {idle} idle, {offline} offline";
+            runnerText = Lang.Format(Strings.TeamRunners, busy, idle, offline);
         }
 
         var updated = snapshot.Stale && snapshot.DataAt is { } data
-            ? $"Showing data from {data.ToLocalTime():HH:mm}"
-            : snapshot.Stale ? "No data yet" : $"Updated {snapshot.At.ToLocalTime():HH:mm}";
-        var hiddenText = hidden > 0 ? $"{hidden} more not shown" : "";
+            ? Lang.Format(Strings.StatusShowingDataFrom, data.ToLocalTime())
+            : snapshot.Stale ? Strings.NoDataYet : Lang.Format(Strings.TeamUpdatedAt, snapshot.At.ToLocalTime());
+        var hiddenText = hidden > 0 ? Lang.Format(Strings.TeamMoreNotShown, hidden) : "";
         var spoken = string.Join(". ", new[] { counts.Replace(" · ", ", ", StringComparison.Ordinal), runnerText, updated, hiddenText }
             .Where(s => s.Length > 0)) + ".";
         return new TeamHeader(counts, runnerText, updated, hiddenText, spoken) { RunnersOffline = offline > 0 };
     }
 
-    /// <summary>The state of a run in words.</summary>
-    public static string Words(RunInfo run) => run.State switch
-    {
-        RunState.Failure => "Failed",
-        RunState.Running => "Running",
-        RunState.Queued when run.Status == "waiting" => "Waiting",
-        RunState.Queued => "Queued",
-        RunState.Success => "Passed",
-        RunState.Cancelled => "Cancelled",
-        _ => "Finished",
-    };
+    /// <summary>
+    /// The state of a run in words, in the user interface language, or in English with
+    /// <see cref="System.Globalization.CultureInfo.InvariantCulture"/> (for the CCTray feed).
+    /// </summary>
+    public static string Words(RunInfo run, System.Globalization.CultureInfo? culture = null) =>
+        Strings.ResourceManager.GetString(run.State switch
+        {
+            RunState.Failure => nameof(Strings.StateFailed),
+            RunState.Running => nameof(Strings.StateRunning),
+            RunState.Queued when run.Status == "waiting" => nameof(Strings.StateWaiting),
+            RunState.Queued => nameof(Strings.StateQueued),
+            RunState.Success => nameof(Strings.StatePassed),
+            RunState.Cancelled => nameof(Strings.StateCancelled),
+            _ => nameof(Strings.StateFinished),
+        }, culture ?? System.Globalization.CultureInfo.CurrentUICulture)!;
 
     /// <summary>"just now", "5 min ago", "3 h ago" or "2 days ago".</summary>
     public static string Ago(DateTimeOffset at, DateTimeOffset now)
@@ -220,11 +224,11 @@ public static class TeamScreenView
         var span = now - at;
         return span.TotalMinutes switch
         {
-            < 1 => "just now",
-            < 60 => $"{(int)span.TotalMinutes} min ago",
-            < 60 * 24 => $"{(int)span.TotalHours} h ago",
-            < 60 * 48 => "1 day ago",
-            _ => $"{(int)span.TotalDays} days ago",
+            < 1 => Strings.AgoJustNow,
+            < 60 => Lang.Format(Strings.AgoMinutes, (int)span.TotalMinutes),
+            < 60 * 24 => Lang.Format(Strings.AgoHours, (int)span.TotalHours),
+            < 60 * 48 => Strings.AgoOneDay,
+            _ => Lang.Format(Strings.AgoDays, (int)span.TotalDays),
         };
     }
 
@@ -247,22 +251,22 @@ public static class TeamScreenView
                 var elapsed = now - (run.Started ?? run.Created);
                 var estimate = insights.Estimate(run, now);
                 time = Clock(elapsed) + (estimate is null ? "" : $" · {estimate.Text}");
-                timeWords = $"running for {Minutes(elapsed)}" + (estimate is null ? "" : $", {estimate.Words}");
+                timeWords = Lang.Format(Strings.RunningFor, Minutes(elapsed)) + (estimate is null ? "" : $", {estimate.Words}");
                 break;
             case RunState.Queued:
                 var waiting = now - (run.Started ?? run.Created);
-                time = $"waiting {Math.Max(0, (int)waiting.TotalMinutes)} min";
-                timeWords = $"waiting for {Minutes(waiting)}";
+                time = Lang.Format(Strings.WaitingMinutes, Math.Max(0, (int)waiting.TotalMinutes));
+                timeWords = Lang.Format(Strings.WaitingFor, Minutes(waiting));
                 break;
             default:
                 time = Ago(run.Updated, now);
-                timeWords = $"finished {time}";
+                timeWords = Lang.Format(Strings.FinishedAgo, time);
                 break;
         }
 
         var detail = Detail(w, insights);
         var subtitle = $"{run.Workflow} · {run.Branch}";
-        var spoken = $"{status}. {run.Repo}, {run.Workflow}, branch {run.Branch}. {(detail.Length > 0 ? detail + ". " : "")}{Capital(timeWords)}.";
+        var spoken = $"{Lang.Format(Strings.TileSpoken, status, run.Repo, run.Workflow, run.Branch)} {(detail.Length > 0 ? detail + ". " : "")}{Capital(timeWords)}.";
         return new TeamTile(run, category, w.Primary, status, run.Repo, subtitle, detail, time, spoken);
     }
 
@@ -273,16 +277,16 @@ public static class TeamScreenView
         var lastFailed = w.LastFinished?.State == RunState.Failure;
         if (run.State == RunState.Failure || (IsActive(run.State) && lastFailed))
         {
-            var prefix = run.State == RunState.Failure ? "" : "Last run failed. ";
+            var prefix = run.State == RunState.Failure ? "" : Strings.LastRunFailed + ". ";
             if (insights.BrokenBy(run) is { } broken && broken.FirstFailure.Actor.Length > 0)
             {
-                return prefix + (broken.AfterSuccess ? $"Broken by {broken.FirstFailure.Actor}" : $"Failing since a run by {broken.FirstFailure.Actor}");
+                return prefix + Lang.Format(broken.AfterSuccess ? Strings.BrokenBy : Strings.FailingSince, broken.FirstFailure.Actor);
             }
 
             var failed = run.State == RunState.Failure ? run : w.LastFinished!;
             if (failed.Actor.Length > 0)
             {
-                return prefix + $"Failed in a run by {failed.Actor}";
+                return prefix + Lang.Format(Strings.FailedInRunBy, failed.Actor);
             }
 
             return prefix.TrimEnd().TrimEnd('.');
@@ -293,13 +297,13 @@ public static class TeamScreenView
             return RunLogic.Headline(run.Message, 60);
         }
 
-        return run.Actor.Length > 0 ? $"Started by {run.Actor}" : "";
+        return run.Actor.Length > 0 ? Lang.Format(Strings.StartedBy, run.Actor) : "";
     }
 
     private static string Minutes(TimeSpan span)
     {
         var minutes = Math.Max(0, (int)span.TotalMinutes);
-        return minutes == 1 ? "1 minute" : $"{minutes} minutes";
+        return Lang.Plural(minutes, Strings.MinutesOne, Strings.MinutesOther);
     }
 
     private static string Capital(string text) =>
