@@ -59,7 +59,12 @@ internal sealed class TrayApp : ApplicationContext
         _options = options;
         // Checked before Load, which creates the file. Covers the portable zip, where Velopack reports no first run.
         var showWelcome = FirstStart.ShowWelcome(options.Demo, options.FirstRun, File.Exists(AppConfig.FilePath));
-        _config = options.Demo ? new AppConfig() : AppConfig.Load();
+        if (!options.Demo)
+        {
+            PresetConfig.CopyOnFirstStart(PresetConfig.DefaultPath, AppConfig.FilePath); // the IT department's defaults for a new user
+        }
+
+        _config = options.Demo ? DemoConfig(ReadPolicy()) : AppConfig.Load(policy: ReadPolicy());
 
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
         _popup.RefreshRequested += (_, _) => RefreshNow();
@@ -88,6 +93,8 @@ internal sealed class TrayApp : ApplicationContext
             _configWatcher = WatchConfig();
             Uninstall.RepairStartup();
         }
+
+        ApplyStartupPolicy();
 
         _icon = new NotifyIcon
         {
@@ -144,6 +151,7 @@ internal sealed class TrayApp : ApplicationContext
             case "settings-then-panel": Post(() => { OpenSettings(); OpenPopup(); }); break;
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
+            case "workflow-rules": Post(() => { using var f = new WorkflowRulesForm(_config.WorkflowRules, new[] { "docs-portal" }); f.ShowDialog(); }); break;
             case "welcome": Post(ShowWelcome); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
             case "menu": Post(ShowMenuForTest); break;
@@ -866,6 +874,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var updated = form.Result;
+        updated.ApplyPolicy(_config.Policy); // imported settings too: a value the organization sets stays set
         NotificationPolicy.KeepNewMutes(mutedAtOpen, _config.MutedWorkflows, updated);
         if (form.StartWithWindows != (startup == StartupState.On))
         {
@@ -896,6 +905,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         var channelChanged = config.UpdateChannel != _config.UpdateChannel;
         _config = config;
+        ApplyStartupPolicy(); // a reload reads the policies again
         _popup.ConfigError = config.LoadError;
         _popup.HidePassingRuns = config.HidePassingRuns;
         ApplyAppearance();
@@ -976,7 +986,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
 
                 Log.Info("config.json changed; reloading.");
-                ApplyConfig(AppConfig.Load());
+                ApplyConfig(AppConfig.Load(policy: ReadPolicy()));
             };
             void Changed(object s, FileSystemEventArgs e) => Post(() =>
             {
@@ -1028,6 +1038,10 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
         sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}" : "off")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
+        sb.AppendLine($"Preset file:         {PresetConfig.DefaultPath}{(!_options.Demo && File.Exists(PresetConfig.DefaultPath) ? "" : " (none)")}");
+        var policies = _config.Policy.Lines;
+        sb.AppendLine($"Policies:            {(policies.Count == 0 ? "none" : $"{policies.Count} set by your organization")}");
+        foreach (var line in policies) sb.AppendLine("  " + line);
         sb.AppendLine($"Log folder:          {Log.Dir}");
         sb.AppendLine();
         sb.AppendLine("Recent warnings and errors:");
@@ -1194,6 +1208,7 @@ internal sealed class TrayApp : ApplicationContext
         updated.Owner = form.ChosenOwner;
         updated.Repos = form.Repos.ToList();
         updated.Normalize();
+        updated.ApplyPolicy(_config.Policy); // an owner or repositories the organization sets stay set
         if (!_options.Demo && _config.LoadError is null) // demo mode never writes; a broken file is kept for the user to fix
         {
             try
@@ -1316,6 +1331,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void SetStartup(bool enabled)
     {
+        enabled = _config.Policy.StartWithWindows ?? enabled; // the organization's choice wins
         if (_options.Demo)
         {
             _demoStartup = enabled;
@@ -1336,12 +1352,62 @@ internal sealed class TrayApp : ApplicationContext
         var state = CurrentStartup;
         _startupItem.Checked = state == StartupState.On;
         _startupItem.Text = StartupText(state);
-        _startupItem.ToolTipText = state switch
+        _startupItem.Enabled = _config.Policy.StartWithWindows is null;
+        _startupItem.ToolTipText = _config.Policy.StartWithWindows is not null ? PolicySettings.Note : state switch
         {
             StartupState.On => "RunnerTray starts when you sign in to Windows. Select to turn it off.",
             StartupState.DisabledInWindows => "Turned off in Task Manager's Startup tab. Select to turn it back on.",
             _ => "RunnerTray does not start with Windows. Select to turn it on.",
         };
+    }
+
+    /// <summary>
+    /// The DisableStartWithWindows or ForceStartWithWindows policy: sets Start with Windows to the policy's value
+    /// without a notification. Demo mode changes only its own pretend state.
+    /// </summary>
+    private void ApplyStartupPolicy()
+    {
+        if (_config.Policy.StartWithWindows is not { } wanted || (CurrentStartup == StartupState.On) == wanted)
+        {
+            return;
+        }
+
+        if (_options.Demo)
+        {
+            _demoStartup = wanted;
+        }
+        else if (StartupEntry.CurrentUser.Set(wanted, Uninstall.LaunchPath))
+        {
+            Log.Info($"Start with Windows turned {(wanted ? "on" : "off")} by a policy.");
+        }
+
+        if (_startupItem.Owner is not null) SyncStartupItem();
+    }
+
+    // ---------- organization policies and demo settings ----------
+
+    /// <summary>
+    /// The organization's policies: HKLM\Software\Policies\RunnerTray, then HKCU. Demo mode and UI tests never
+    /// read the registry; UI tests give policy values as JSON in RUNNERTRAY_TEST_POLICY instead.
+    /// </summary>
+    private PolicySettings ReadPolicy() => _options.Demo
+        ? PolicySettings.Read(DictionaryPolicyStore.FromJson(Environment.GetEnvironmentVariable("RUNNERTRAY_TEST_POLICY")))
+        : PolicySettings.Read(RegistryPolicyStore.Machine, RegistryPolicyStore.User);
+
+    /// <summary>Default settings with a few rules per workflow for the demo runs, so screenshots and UI tests show them.</summary>
+    private static AppConfig DemoConfig(PolicySettings policy)
+    {
+        var config = new AppConfig
+        {
+            WorkflowRules = new List<WorkflowRule>
+            {
+                new("atlas-mobile/Android release", WorkflowNotify.All),
+                new("payments-api", WorkflowNotify.Failures),
+                new("*/Link check", WorkflowNotify.Off),
+            },
+        };
+        config.ApplyPolicy(policy);
+        return config;
     }
 
     /// <summary>The menu text says the state in words too; the check mark alone is easy to miss.</summary>

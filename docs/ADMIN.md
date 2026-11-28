@@ -1,0 +1,214 @@
+# RunnerTray admin guide
+
+This guide is for IT administrators who install RunnerTray on many PCs. It tells you how to install
+RunnerTray silently, how to give new users default settings, and how to set settings that users cannot
+change (Group Policy or Intune).
+
+RunnerTray 1.3 and later supports everything in this guide.
+
+## Contents
+
+- [Install silently](#install-silently)
+- [Deploy to many users](#deploy-to-many-users)
+- [Default settings for new users (preset.json)](#default-settings-for-new-users-presetjson)
+- [Policies (Group Policy and Intune)](#policies-group-policy-and-intune)
+- [Uninstall silently](#uninstall-silently)
+- [Where RunnerTray keeps its data](#where-runnertray-keeps-its-data)
+- [Network: proxy and firewall](#network-proxy-and-firewall)
+
+## Install silently
+
+RunnerTray installs for one Windows user. It needs no administrator rights.
+
+```powershell
+RunnerTray-win-Setup.exe --silent
+```
+
+On an ARM64 PC, use `RunnerTray-win-arm64-Setup.exe --silent`.
+
+- RunnerTray installs to `%LOCALAPPDATA%\RunnerTray` of the user who runs Setup.exe. There is no
+  install for all users of a PC: run Setup.exe once for each user, in that user's context.
+- Setup.exe starts RunnerTray when it is done. On the first start, RunnerTray turns on
+  **Start with Windows** (unless a [policy](#policies-group-policy-and-intune) says otherwise) and shows the
+  welcome window.
+- RunnerTray updates itself from GitHub Releases. To control updates, use the `AutoUpdate` and
+  `UpdateChannel` [policies](#policies-group-policy-and-intune).
+- Download both Setup.exe files and `SHA256SUMS.txt` from the
+  [release page](https://github.com/azharudh33n/runner-tray/releases/latest). Check the hash before you
+  deploy: `Get-FileHash RunnerTray-win-Setup.exe -Algorithm SHA256`.
+
+RunnerTray is not code-signed yet. Windows SmartScreen can warn the first time a user runs Setup.exe by
+hand. A silent install from a deployment tool does not show this warning.
+
+## Deploy to many users
+
+Because RunnerTray installs per user, deploy it in the **user** context.
+
+**Microsoft Intune.** Add a Win32 app:
+
+1. Wrap `RunnerTray-win-Setup.exe` with the
+   [Microsoft Win32 Content Prep Tool](https://github.com/microsoft/Microsoft-Win32-Content-Prep-Tool).
+2. Install command: `RunnerTray-win-Setup.exe --silent`.
+3. Uninstall command: `%LOCALAPPDATA%\RunnerTray\Update.exe --uninstall --silent`.
+4. Install behavior: **User**.
+5. Detection rule: file `%LOCALAPPDATA%\RunnerTray\RunnerTray.exe` exists.
+6. Assign the app to user groups.
+
+**Configuration Manager (SCCM).** Make an application with a script installer. Use the same install and
+uninstall commands, set **Installation behavior** to **Install for user**, and use the same detection
+rule. Deploy it to user collections.
+
+**winget.** When the package is in the winget catalog, users can install it with:
+
+```powershell
+winget install RunnerTray.RunnerTray --silent
+```
+
+The winget package uses the same Setup.exe, with user scope.
+
+**Logon script.** You can also run Setup.exe from a logon script. Setup.exe does nothing visible when the
+same version is already installed, but it takes time, so check for
+`%LOCALAPPDATA%\RunnerTray\RunnerTray.exe` first.
+
+## Default settings for new users (preset.json)
+
+Put a file at `%ProgramData%\RunnerTray\preset.json` (usually `C:\ProgramData\RunnerTray\preset.json`).
+When a user starts RunnerTray for the first time (the user has no settings file yet), RunnerTray copies
+the preset into the user's settings file, `%APPDATA%\RunnerTray\config.json`.
+
+- RunnerTray reads the preset **only on a user's first start**. If you change the preset later, users who
+  already started RunnerTray keep their own settings. To change settings for every user, use
+  [policies](#policies-group-policy-and-intune).
+- Users can change every preset value in Settings. A setting that a policy sets cannot be changed.
+- The preset has the same shape as `config.json`. A file made with **Settings > General > Export
+  settings…** also works: make the settings on one PC, export them, and copy the file to
+  `preset.json`.
+- Names are not case-sensitive. RunnerTray ignores names it does not know, and keeps values in safe
+  ranges (for example, at most 100 repositories).
+- If the preset has an error or is larger than 1 MB, RunnerTray does not use it, starts with the default
+  settings, and writes the problem to its log.
+- Users need read access to the file. Only administrators need write access.
+
+Example:
+
+```json
+{
+  "owner": "contoso",
+  "repos": [ "web", "api", "mobile" ],
+  "branchFilter": [ "main", "release/*" ],
+  "muteBots": true,
+  "notifyEvents": [ "push", "pull_request", "workflow_dispatch" ],
+  "workflowRules": [
+    { "pattern": "web/Deploy", "notify": "all" },
+    { "pattern": "*/Nightly", "notify": "failures" },
+    { "pattern": "docs", "notify": "off" }
+  ]
+}
+```
+
+The [Settings table in the README](../README.md#settings) lists every setting. The names in the file are
+the property names in `config.json`. Never put tokens in the preset: each user signs in.
+
+## Policies (Group Policy and Intune)
+
+A policy sets a value that users cannot change. RunnerTray reads policies from these registry keys when
+it starts and when its settings reload:
+
+- `HKLM\Software\Policies\RunnerTray`: for every user of the PC.
+- `HKCU\Software\Policies\RunnerTray`: for one user.
+
+When the same value is in both keys, the HKLM value wins. A value of the wrong type, or a value that
+RunnerTray cannot use, is ignored and written to the log.
+
+In Settings, a control that a policy sets is turned off and shows "Set by your organization". The user's
+own value stays in `config.json`; when you remove the policy, the user's value comes back.
+**Diagnostics** (tray menu) shows "Policies: N set by your organization" and lists each one.
+
+| Value | Type | Meaning |
+|---|---|---|
+| `AutoUpdate` | DWORD | `1`: install updates automatically. `0`: do not install updates automatically; the tray menu still offers a new version, and the user can install it. |
+| `UpdateChannel` | String | `stable`: only stable releases. `beta`: stable releases and pre-releases. |
+| `DisableStartWithWindows` | DWORD | `1`: RunnerTray removes its Start with Windows entry and the user cannot turn it on. This wins over `ForceStartWithWindows`. |
+| `ForceStartWithWindows` | DWORD | `1`: RunnerTray adds its Start with Windows entry and the user cannot turn it off. RunnerTray must run once to add the entry. |
+| `Owner` | String | The GitHub user or organization to watch, for example `contoso`. Empty: the account each user signs in with. |
+| `Repos` | String | Repositories to watch, comma-separated, for example `web, api, mobile`. At most 100. Empty: every repository with recent pushes. |
+| `AllowedHosts` | Multi-string | The GitHub servers RunnerTray may connect to, one host name per line, for example `github.com` and `github.contoso.com` (GitHub Enterprise Server). |
+| `FeedAllowed` | DWORD | `1`: the user may turn on the local CCTray feed. `0`: the feed stays off. |
+| `Hotkey` | String | The shortcut key that opens the panel, for example `Ctrl+Alt+Shift+R`. Empty: no shortcut. |
+
+### Group Policy templates
+
+`packaging/policy/` has the templates:
+
+1. Copy `RunnerTray.admx` to `C:\Windows\PolicyDefinitions`, or to the central store
+   (`\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions`).
+2. Copy `en-US\RunnerTray.adml` to the `en-US` folder there.
+3. In the Group Policy Management Editor, go to **Computer Configuration** (HKLM) or
+   **User Configuration** (HKCU) > **Administrative Templates** > **RunnerTray**.
+
+**Intune.** Import the ADMX file as a custom template (**Devices > Configuration > Import ADMX**), then
+make a configuration profile from it. You can also set the registry values with a PowerShell script or
+a remediation.
+
+### Set policies with reg.exe
+
+To try policies on one PC (as administrator):
+
+```powershell
+reg add "HKLM\Software\Policies\RunnerTray" /v Owner /t REG_SZ /d contoso /f
+reg add "HKLM\Software\Policies\RunnerTray" /v AutoUpdate /t REG_DWORD /d 0 /f
+reg add "HKLM\Software\Policies\RunnerTray" /v AllowedHosts /t REG_MULTI_SZ /d "github.com\0github.contoso.com" /f
+reg add "HKLM\Software\Policies\RunnerTray" /v Hotkey /t REG_SZ /d "" /f
+```
+
+Then restart RunnerTray, or open Settings and save, and look at **Diagnostics**.
+
+## Uninstall silently
+
+Run this in the user's context:
+
+```powershell
+& "$env:LOCALAPPDATA\RunnerTray\Update.exe" --uninstall --silent
+```
+
+The uninstaller removes the app, the user's saved sign-in, the Start with Windows entry, the cache and
+the logs. It keeps the settings file, so a reinstall keeps the user's settings. To also remove the
+settings, delete `%APPDATA%\RunnerTray` after the uninstall.
+
+A portable copy (`RunnerTray-win-Portable.zip`) has no uninstaller: stop RunnerTray, then delete its
+folder and the data folders below.
+
+## Where RunnerTray keeps its data
+
+| What | Where |
+|---|---|
+| Program (installed) | `%LOCALAPPDATA%\RunnerTray` |
+| Settings | `%APPDATA%\RunnerTray\config.json` (roams with the user profile) |
+| Cache, last runs, logs | `%LOCALAPPDATA%\RunnerTray-data` (logs in `logs`) |
+| Sign-in | Windows Credential Manager, generic credential `RunnerTray:github`, for the user only |
+| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, value `RunnerTray` |
+| Notification registration | `HKCU\Software\Classes\AppUserModelId` and `HKCU\Software\Classes\CLSID` (Windows toasts) |
+| Preset for new users | `%ProgramData%\RunnerTray\preset.json` (you create it) |
+| Policies | `HKLM\Software\Policies\RunnerTray`, `HKCU\Software\Policies\RunnerTray` |
+
+RunnerTray does not send data anywhere other than GitHub. It keeps no tokens in files.
+
+## Network: proxy and firewall
+
+**Proxy.** RunnerTray uses the Windows proxy settings (**Settings > Network & internet > Proxy**),
+including an automatic configuration script (PAC). You do not configure a proxy in RunnerTray. This
+covers the GitHub API, the sign-in and updates. A proxy that asks for a user name and password is not
+supported; allow the hosts below without authentication.
+
+**Firewall.** RunnerTray makes only outbound HTTPS connections (TCP port 443):
+
+| Host | Used for |
+|---|---|
+| `api.github.com` | Runs, runners and the signed-in user (read-only) |
+| `github.com` | Sign-in (device flow) and update downloads (GitHub Releases) |
+| `objects.githubusercontent.com`, `release-assets.githubusercontent.com` | Update downloads (GitHub stores release files there) |
+| Your GitHub Enterprise Server host | Only when a user adds a GitHub Enterprise Server account |
+
+RunnerTray does not accept connections from other computers. The optional CCTray feed listens on the
+loopback address (`127.0.0.1`) only, so other PCs cannot reach it; the `FeedAllowed` policy can turn it
+off. The Docker runner check talks to the local Docker engine only.

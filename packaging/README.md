@@ -1,6 +1,11 @@
 # Packaging
 
-Files for package managers. Nothing here is submitted automatically.
+Files for package managers and IT administrators. Nothing here is submitted automatically.
+
+## Group Policy
+
+`policy/` has the Group Policy templates `RunnerTray.admx` and `en-US/RunnerTray.adml`. See
+[docs/ADMIN.md](../docs/ADMIN.md#policies-group-policy-and-intune) for the values and how to use them.
 
 ## winget
 

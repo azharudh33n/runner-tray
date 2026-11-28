@@ -61,6 +61,7 @@ public static class SettingsTransfer
         ("pinnedRepos", "pinned repositories", AppConfig.MaxListItems),
         ("mutedWorkflows", "muted workflows", AppConfig.MaxMutedWorkflows),
         ("mutedActors", "muted people", AppConfig.MaxListItems),
+        ("workflowRules", "rules per workflow", WorkflowRules.Max),
     };
 
     /// <summary>Names people see in the change summary. Other settings get words from their name.</summary>
@@ -79,6 +80,7 @@ public static class SettingsTransfer
         ["mutedActors"] = "Mute people",
         ["muteBots"] = "Mute bots",
         ["notifyEvents"] = "Run events",
+        ["workflowRules"] = "Rules per workflow",
         ["notifyOnFailure"] = "Notify when a run fails",
         ["notifyOnSuccess"] = "Notify when a run passes",
         ["notifyOnStart"] = "Notify when a run starts",
@@ -198,8 +200,13 @@ public static class SettingsTransfer
         {
             if (settings[key] is JsonArray list)
             {
-                var count = list.OfType<JsonValue>()
-                    .Select(v => v.TryGetValue<string>(out var text) ? text.Trim() : "")
+                var count = list
+                    .Select(v => v switch
+                    {
+                        JsonValue value when value.TryGetValue<string>(out var text) => text.Trim(),
+                        JsonObject rule when rule["pattern"] is JsonValue pattern && pattern.TryGetValue<string>(out var text) => text.Trim(),
+                        _ => "",
+                    })
                     .Where(t => t.Length > 0)
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Count();
@@ -237,7 +244,7 @@ public static class SettingsTransfer
             case null:
                 return "none";
             case JsonArray list:
-                var items = list.Select(i => i?.ToString() ?? "").Where(i => i.Length > 0).ToList();
+                var items = list.Select(Item).Where(i => i.Length > 0).ToList();
                 return items.Count == 0 ? "none"
                     : items.Count <= 4 ? string.Join(", ", items)
                     : $"{string.Join(", ", items.Take(3))} and {items.Count - 3} more";
@@ -249,4 +256,9 @@ public static class SettingsTransfer
                 return value.ToJsonString();
         }
     }
+
+    /// <summary>A list entry for the change summary: a rule per workflow is "web/Deploy: all".</summary>
+    private static string Item(JsonNode? item) => item is JsonObject rule
+        ? $"{rule["pattern"]}: {rule["notify"]}"
+        : item?.ToString() ?? "";
 }

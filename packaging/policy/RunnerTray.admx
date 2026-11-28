@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Group Policy template for RunnerTray 1.3 and later.
+  Copy RunnerTray.admx to C:\Windows\PolicyDefinitions (or the central store,
+  \\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions) and en-US\RunnerTray.adml to the en-US folder there.
+  Values go to Software\Policies\RunnerTray under HKLM (Computer Configuration) or HKCU (User Configuration).
+  A value under HKLM wins over the same value under HKCU. See docs/ADMIN.md.
+-->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="runnertray" namespace="RunnerTray.Policies" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_RunnerTray_1_3" displayName="$(string.SUPPORTED_RunnerTray_1_3)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="RunnerTray" displayName="$(string.RunnerTray)" />
+    <category name="Watch" displayName="$(string.Watch)">
+      <parentCategory ref="RunnerTray" />
+    </category>
+    <category name="Updates" displayName="$(string.Updates)">
+      <parentCategory ref="RunnerTray" />
+    </category>
+  </categories>
+  <policies>
+    <!-- Updates -->
+    <policy name="AutoUpdate" class="Both" displayName="$(string.AutoUpdate)" explainText="$(string.AutoUpdate_Explain)"
+            key="Software\Policies\RunnerTray" valueName="AutoUpdate">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UpdateChannel" class="Both" displayName="$(string.UpdateChannel)" explainText="$(string.UpdateChannel_Explain)"
+            key="Software\Policies\RunnerTray" presentation="$(presentation.UpdateChannel)">
+      <parentCategory ref="Updates" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <elements>
+        <enum id="UpdateChannel_Enum" valueName="UpdateChannel" required="true">
+          <item displayName="$(string.UpdateChannel_Stable)"><value><string>stable</string></value></item>
+          <item displayName="$(string.UpdateChannel_Beta)"><value><string>beta</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+
+    <!-- Start with Windows -->
+    <policy name="DisableStartWithWindows" class="Both" displayName="$(string.DisableStartWithWindows)"
+            explainText="$(string.DisableStartWithWindows_Explain)" key="Software\Policies\RunnerTray" valueName="DisableStartWithWindows">
+      <parentCategory ref="RunnerTray" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ForceStartWithWindows" class="Both" displayName="$(string.ForceStartWithWindows)"
+            explainText="$(string.ForceStartWithWindows_Explain)" key="Software\Policies\RunnerTray" valueName="ForceStartWithWindows">
+      <parentCategory ref="RunnerTray" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+
+    <!-- What to watch -->
+    <policy name="Owner" class="Both" displayName="$(string.Owner)" explainText="$(string.Owner_Explain)"
+            key="Software\Policies\RunnerTray" presentation="$(presentation.Owner)">
+      <parentCategory ref="Watch" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <elements>
+        <text id="Owner_Text" valueName="Owner" maxLength="100" />
+      </elements>
+    </policy>
+    <policy name="Repos" class="Both" displayName="$(string.Repos)" explainText="$(string.Repos_Explain)"
+            key="Software\Policies\RunnerTray" presentation="$(presentation.Repos)">
+      <parentCategory ref="Watch" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <elements>
+        <text id="Repos_Text" valueName="Repos" maxLength="10000" />
+      </elements>
+    </policy>
+    <policy name="AllowedHosts" class="Both" displayName="$(string.AllowedHosts)" explainText="$(string.AllowedHosts_Explain)"
+            key="Software\Policies\RunnerTray" presentation="$(presentation.AllowedHosts)">
+      <parentCategory ref="Watch" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <elements>
+        <multiText id="AllowedHosts_List" valueName="AllowedHosts" />
+      </elements>
+    </policy>
+
+    <!-- Other -->
+    <policy name="FeedAllowed" class="Both" displayName="$(string.FeedAllowed)" explainText="$(string.FeedAllowed_Explain)"
+            key="Software\Policies\RunnerTray" valueName="FeedAllowed">
+      <parentCategory ref="RunnerTray" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="Hotkey" class="Both" displayName="$(string.Hotkey)" explainText="$(string.Hotkey_Explain)"
+            key="Software\Policies\RunnerTray" presentation="$(presentation.Hotkey)">
+      <parentCategory ref="RunnerTray" />
+      <supportedOn ref="SUPPORTED_RunnerTray_1_3" />
+      <elements>
+        <text id="Hotkey_Text" valueName="Hotkey" maxLength="40" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>

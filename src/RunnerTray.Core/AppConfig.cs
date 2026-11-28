@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace RunnerTray;
@@ -108,6 +109,12 @@ public sealed class AppConfig
     /// <summary>Run events that notify: push, pull_request, schedule, workflow_dispatch and other. Default: all.</summary>
     public List<string> NotifyEvents { get; set; } = NotificationPolicy.EventGroups.ToList();
 
+    /// <summary>
+    /// Notifications per workflow: a pattern ("owner/repo/Workflow", "repo/Workflow", "*/Workflow", "owner/repo"
+    /// or "repo") and "default", "all", "failures" or "off". The most specific pattern wins. See <see cref="RunnerTray.WorkflowRules"/>.
+    /// </summary>
+    public List<WorkflowRule> WorkflowRules { get; set; } = new();
+
     /// <summary>Play the Windows notification sound with a notification.</summary>
     public bool PlaySound { get; set; }
 
@@ -162,10 +169,26 @@ public sealed class AppConfig
     [JsonIgnore]
     public string? LoadError { get; private set; }
 
-    /// <summary>Reads the file. A missing file is created with defaults; a broken file gives defaults and LoadError.</summary>
-    public static AppConfig Load(string? path = null)
+    /// <summary>The organization's policies applied to these settings (<see cref="ApplyPolicy"/>).</summary>
+    [JsonIgnore]
+    public PolicySettings Policy { get; private set; } = PolicySettings.None;
+
+    /// <summary>The user's own values of the settings a policy overrides, so <see cref="Save"/> keeps them in the file.</summary>
+    private Dictionary<string, JsonNode?> _ownValues = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Reads the file, then applies the policies. A missing file is created with defaults; a broken file gives
+    /// defaults and LoadError.
+    /// </summary>
+    public static AppConfig Load(string? path = null, PolicySettings? policy = null)
     {
-        path ??= FilePath;
+        var config = LoadFile(path ?? FilePath);
+        config.ApplyPolicy(policy ?? PolicySettings.None);
+        return config;
+    }
+
+    private static AppConfig LoadFile(string path)
+    {
         try
         {
             if (File.Exists(path))
@@ -221,6 +244,61 @@ public sealed class AppConfig
         }
     }
 
+    /// <summary>
+    /// Puts the policy values over these settings (after <see cref="Normalize"/>). The user's own values are kept
+    /// for <see cref="Save"/>, so the file keeps them and they come back when the policy is removed. A setting
+    /// that a new policy no longer sets gets the user's value back.
+    /// </summary>
+    public void ApplyPolicy(PolicySettings policy)
+    {
+        var enforced = new Dictionary<string, JsonNode?>(StringComparer.Ordinal);
+        if (policy.Owner is { } owner) enforced["owner"] = owner;
+        if (policy.Repos is { } repos) enforced["repos"] = new JsonArray(repos.Select(r => (JsonNode?)r).ToArray());
+        if (policy.AutoUpdate is { } update) enforced["autoUpdate"] = update;
+        if (policy.UpdateChannel is { } channel) enforced["updateChannel"] = channel;
+        if (policy.Hotkey is { } hotkey) enforced["hotkey"] = hotkey;
+        if (policy.FeedAllowed == false) enforced["shareCcTrayFeed"] = false; // allowed: the user still chooses
+
+        var node = JsonSerializer.SerializeToNode(this, Options)!.AsObject();
+        foreach (var name in _ownValues.Keys.Where(k => !enforced.ContainsKey(k)).ToList())
+        {
+            node[name] = _ownValues[name]?.DeepClone();
+            _ownValues.Remove(name);
+        }
+
+        foreach (var (name, value) in enforced)
+        {
+            _ownValues.TryAdd(name, node[name]?.DeepClone());
+            node[name] = value?.DeepClone();
+        }
+
+        var applied = node.Deserialize<AppConfig>(Options)!;
+        Owner = applied.Owner;
+        Repos = applied.Repos;
+        AutoUpdate = applied.AutoUpdate;
+        UpdateChannel = applied.UpdateChannel;
+        Hotkey = applied.Hotkey;
+        ShareCcTrayFeed = applied.ShareCcTrayFeed;
+        Policy = policy;
+    }
+
+    /// <summary>The settings as written to config.json: a setting a policy overrides keeps the user's own value.</summary>
+    private string ToFileJson()
+    {
+        if (_ownValues.Count == 0)
+        {
+            return JsonSerializer.Serialize(this, Options);
+        }
+
+        var node = JsonSerializer.SerializeToNode(this, Options)!.AsObject();
+        foreach (var (name, value) in _ownValues)
+        {
+            node[name] = value?.DeepClone();
+        }
+
+        return node.ToJsonString(Options);
+    }
+
     /// <summary>Writes the file atomically (temporary file, then rename).</summary>
     public void Save(string? path = null)
     {
@@ -229,7 +307,7 @@ public sealed class AppConfig
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var tmp = path + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Options));
+            File.WriteAllText(tmp, ToFileJson());
             File.Move(tmp, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -264,6 +342,7 @@ public sealed class AppConfig
         NotifyEvents = NotifyEvents is null
             ? NotificationPolicy.EventGroups.ToList()
             : NotificationPolicy.EventGroups.Where(g => NotifyEvents.Any(e => g.Equals((e ?? "").Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+        WorkflowRules = RunnerTray.WorkflowRules.Clean(WorkflowRules);
 
         UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
         Theme = ThemeModes.Normalize(Theme);
@@ -281,5 +360,12 @@ public sealed class AppConfig
     private static List<string> CleanList(List<string>? items, int max) => (items ?? new List<string>())
         .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(max).ToList();
 
-    public AppConfig Clone() => JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
+    /// <summary>A copy, with the same policies and the user's own values of the settings they override.</summary>
+    public AppConfig Clone()
+    {
+        var copy = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
+        copy.Policy = Policy;
+        copy._ownValues = _ownValues.ToDictionary(p => p.Key, p => p.Value?.DeepClone(), StringComparer.Ordinal);
+        return copy;
+    }
 }
