@@ -71,6 +71,50 @@ internal sealed class PopupForm : Form
     /// <summary>Runs that wait longer than this for a runner are counted in the runner summary. 0: not counted.</summary>
     public int RunnerWaitingMinutes { get; set; } = 10;
 
+    // ---------- pull requests ----------
+
+    private PullRequestResult? _pullRequests;
+    private bool _pullRequestsCollapsed;
+    private AccessProblem? _pullRequestHint;
+    private bool _pullRequestHintSeen;
+
+    /// <summary>The user opened or closed the My pull requests section. The new value: true when closed.</summary>
+    public event EventHandler<bool>? PullRequestsCollapsedChanged;
+
+    /// <summary>The My pull requests section is closed.</summary>
+    public bool PullRequestsCollapsed
+    {
+        get => _pullRequestsCollapsed;
+        set
+        {
+            if (_pullRequestsCollapsed == value) return;
+            _pullRequestsCollapsed = value;
+            if (_snapshot is not null) Rebuild();
+        }
+    }
+
+    /// <summary>
+    /// Why pull requests cannot be read (a missing permission). Shown once in the banner, when no other banner
+    /// shows: it goes away after the panel was open with it. Null: none.
+    /// </summary>
+    public AccessProblem? PullRequestHint
+    {
+        get => _pullRequestHint;
+        set
+        {
+            _pullRequestHint = value;
+            _pullRequestHintSeen = false;
+            if (_snapshot is not null) UpdateBanner(_snapshot);
+        }
+    }
+
+    /// <summary>Shows My pull requests below Recent runs. Null or no pull requests: the section is hidden.</summary>
+    public void ShowPullRequests(PullRequestResult? result)
+    {
+        _pullRequests = result;
+        if (_snapshot is not null) Rebuild();
+    }
+
     public PopupForm()
     {
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -313,6 +357,8 @@ internal sealed class PopupForm : Form
         base.OnVisibleChanged(e);
         _tick.Enabled = Visible;
         if (!Visible && _searchBar.Visible) CloseSearch(); // the panel opens again with the full list
+        if (Visible && _banner.Visible && _pullRequestHint is not null && _banner.AccessibleName == _pullRequestHint.Message) _pullRequestHintSeen = true;
+        if (!Visible && _pullRequestHintSeen) PullRequestHint = null; // a hint, shown once
     }
 
     protected override void OnDeactivate(EventArgs e)
@@ -367,7 +413,7 @@ internal sealed class PopupForm : Form
         // Keep keyboard focus on the same run (or its details) after a refresh.
         var focusRun = _details?.ContainsFocus == true
             ? _expandedRun
-            : _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.Focused)?.Tag as long?;
+            : _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.Focused)?.Tag; // a run ID, or a pull request key
         _list.SuspendLayout();
         // Hide a tooltip that is showing: its row goes away, and a tooltip without a row has no text for screen readers.
         _tips.Active = false;
@@ -536,6 +582,8 @@ internal sealed class PopupForm : Form
             {
                 ForgetDetails(); // The run left the list.
             }
+
+            AddPullRequests();
 
             // 3. Self-hosted runners.
             if (s.Runners.Count > 0)
@@ -729,8 +777,81 @@ internal sealed class PopupForm : Form
                 break;
         }
 
+        if (text is null && _pullRequestHint is { } hint)
+        {
+            text = hint.Message; // pull requests need a permission: a hint, not an error
+            action = BannerAction.FixPermission;
+            urgent = false;
+            if (Visible) _pullRequestHintSeen = true;
+        }
+
         _banner.Show(text, action, urgent);
     }
+
+    /// <summary>
+    /// My pull requests, below Recent runs: a header row that opens or closes the section (remembered), then one
+    /// row per pull request. Enter or a click opens it; Ctrl+Enter opens the failing check. Hidden without pull requests.
+    /// </summary>
+    private void AddPullRequests()
+    {
+        if (_pullRequests is not { PullRequests.Count: > 0 } result)
+        {
+            return;
+        }
+
+        var prs = result.PullRequests;
+        var view = PullRequestView.Summary(prs);
+        var header = new RowControl
+        {
+            Compact = true, Dot = Theme.Get(view.Color), Glyph = MarkGlyph(view.Mark),
+            Title = "My pull requests", Subtitle = view.Subtitle, ToggleWords = "pull requests",
+            Expandable = true, Expanded = !_pullRequestsCollapsed, Tag = "pull-requests",
+            KeyHelp = "Press Enter to show or hide your pull requests.",
+        };
+        header.ToggleRequested += (_, _) =>
+        {
+            _pullRequestsCollapsed = !_pullRequestsCollapsed;
+            PullRequestsCollapsedChanged?.Invoke(this, _pullRequestsCollapsed);
+            Rebuild();
+            var again = _list.Controls.OfType<RowControl>().FirstOrDefault(r => Equals(r.Tag, "pull-requests"));
+            if (again is not null)
+            {
+                again.Focus();
+                Announce(again, _pullRequestsCollapsed ? "Pull requests hidden." : $"{prs.Count} pull requests shown.");
+            }
+        };
+        AddRow(header);
+        if (_pullRequestsCollapsed)
+        {
+            return;
+        }
+
+        foreach (var pr in prs)
+        {
+            var row = PullRequestView.Row(pr);
+            var updated = pr.Updated;
+            AddRow(new RowControl
+            {
+                Dot = Theme.Get(row.Color), Glyph = MarkGlyph(row.Mark), StateWords = row.Words, Title = $"#{pr.Number} {pr.Title}", Subtitle = row.Subtitle,
+                RightText = () => Theme.Age(updated), Url = pr.Url, AltUrl = pr.FailingCheckUrl.Length > 0 ? pr.FailingCheckUrl : null,
+                KeyHelp = pr.FailingCheckUrl.Length > 0
+                    ? "Press Enter to open the pull request. Press Ctrl+Enter to open the failing check."
+                    : "Press Enter to open the pull request.",
+                Compact = _compactRows, Tag = $"pr:{pr.Repo}#{pr.Number}",
+            });
+        }
+    }
+
+    /// <summary>The badge shape for a pull request mark.</summary>
+    private static Glyph MarkGlyph(PullRequestMark mark) => mark switch
+    {
+        PullRequestMark.Failing => Glyph.Cross,
+        PullRequestMark.Running => Glyph.Play,
+        PullRequestMark.Passing => Glyph.Check,
+        PullRequestMark.Review => Glyph.Bang,
+        PullRequestMark.Unknown => Glyph.Dots,
+        _ => Glyph.Dash,
+    };
 
     /// <summary>Runs whose latest run for the same workflow and branch failed.</summary>
     public static List<RunInfo> Failing(IEnumerable<RunInfo> runs) => RunLogic.Failing(runs);

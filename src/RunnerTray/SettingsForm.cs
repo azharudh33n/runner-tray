@@ -19,6 +19,8 @@ internal sealed class SettingsForm : Form
     private readonly TextBox _branches = new();
     private readonly CheckBox _onlyMine = new() { Text = "Only &my runs", AutoSize = true };
     private readonly TextBox _pinned = new();
+    private readonly CheckBox _showPullRequests = new() { Text = "Show my pull re&quests", AutoSize = true };
+    private readonly CheckBox _notifyPullRequests = new() { Text = "Noti&fy about them", AutoSize = true };
     private readonly NumericUpDown _refresh = new() { Minimum = 30, Maximum = 900, Increment = 30 };
     private readonly CheckBox _runners = new() { Text = "Show the organi&zation's self-hosted runners", AutoSize = true };
     private readonly TextBox _runnerFilter = new();
@@ -146,7 +148,18 @@ internal sealed class SettingsForm : Form
         Row(watch, "Runs &shown:", _runCount);
         Check(watch, _hidePassing);
         Row(watch, "&Branches:", _branches, "Comma-separated. * matches any text, for example main, release/*. Empty: all.");
-        Check(watch, _onlyMine);
+        // Only my runs and My pull requests share one line, so the Watch tab stays short (the window fits 700 pixels).
+        var mine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        _onlyMine.Margin = new Padding(0, 4, 16, 4);
+        _showPullRequests.Margin = new Padding(0, 4, 8, 4);
+        _notifyPullRequests.Margin = new Padding(0, 4, 0, 4);
+        _showPullRequests.AccessibleDescription = "Your open pull requests with their checks, and the ones that wait for your review, below Recent runs.";
+        _notifyPullRequests.AccessibleName = "Notify about my pull requests";
+        _notifyPullRequests.AccessibleDescription = "When checks fail or turn green, and when someone asks for your review. Needs: show my pull requests.";
+        _showPullRequests.CheckedChanged += (_, _) => _notifyPullRequests.Enabled = _showPullRequests.Checked;
+        mine.Controls.AddRange(new Control[] { _onlyMine, _showPullRequests, _notifyPullRequests });
+        watch.Controls.Add(mine);
+        watch.SetColumnSpan(mine, 2);
         Note(watch, _onlyMine, string.IsNullOrEmpty(viewerLogin)
             ? "RunnerTray does not know your GitHub login yet, so all runs are shown."
             : $"Runs started by {viewerLogin}.");
@@ -319,6 +332,9 @@ internal sealed class SettingsForm : Form
         _branches.Text = string.Join(", ", _config.BranchFilter);
         _onlyMine.Checked = _config.OnlyMyRuns;
         _pinned.Text = string.Join(", ", _config.PinnedRepos);
+        _showPullRequests.Checked = _config.ShowPullRequests;
+        _notifyPullRequests.Checked = _config.NotifyPullRequests;
+        _notifyPullRequests.Enabled = _config.ShowPullRequests;
         _hotkey.Items.AddRange(new object[] { HotkeyOff, GlobalHotkey.Default, "Ctrl+Alt+R" });
         var hotkey = string.IsNullOrEmpty(_config.Hotkey) ? HotkeyOff : _config.Hotkey;
         if (!_hotkey.Items.Contains(hotkey)) _hotkey.Items.Add(hotkey); // a shortcut written in the settings file
@@ -377,6 +393,8 @@ internal sealed class SettingsForm : Form
             _config.BranchFilter = SplitList(_branches.Text);
             _config.OnlyMyRuns = _onlyMine.Checked;
             _config.PinnedRepos = SplitList(_pinned.Text);
+            _config.ShowPullRequests = _showPullRequests.Checked;
+            _config.NotifyPullRequests = _notifyPullRequests.Checked;
             _config.Hotkey = _hotkey.SelectedItem is string picked && picked != HotkeyOff ? picked : "";
             _config.Theme = ThemeValues[Math.Max(0, _theme.SelectedIndex)];
             _config.GroupRunsBy = GroupValues[Math.Max(0, _groupRuns.SelectedIndex)];

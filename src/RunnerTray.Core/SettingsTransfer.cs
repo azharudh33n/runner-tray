@@ -34,6 +34,7 @@ public static class SettingsTransfer
         "hotkey", "refreshSeconds", "autoUpdate", "updateChannel", "notificationsPausedUntil",
         "playSound", // a personal choice, like the shortcut key
         "theme", "groupRunsBy", "compactRows", // how the panel looks on this PC
+        "pullRequestsCollapsed", // an open or closed panel section on this PC
     };
 
     /// <summary>Settings about this PC's Docker containers, shared only when the user ticks "include Docker settings".</summary>
@@ -71,6 +72,8 @@ public static class SettingsTransfer
         ["runCount"] = "Runs shown",
         ["branchFilter"] = "Branches",
         ["pinnedRepos"] = "Pinned repositories",
+        ["showPullRequests"] = "Show my pull requests",
+        ["notifyPullRequests"] = "Notify about my pull requests",
         ["showSelfHostedRunners"] = "Self-hosted runners",
         ["mutedWorkflows"] = "Mute workflows",
         ["mutedActors"] = "Mute people",

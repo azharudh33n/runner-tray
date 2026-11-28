@@ -116,6 +116,7 @@ internal sealed class TrayApp : ApplicationContext
         ApplyHotkey();
 
         _pollTimer.Tick += (_, _) => RefreshNow();
+        SetUpPullRequests();
         _localTimer.Tick += async (_, _) => await RefreshLocalAsync();
         _localTimer.Start();
         _updateTimer.Tick += async (_, _) => await CheckUpdatesAsync();
@@ -189,7 +190,7 @@ internal sealed class TrayApp : ApplicationContext
             case BannerAction.Settings: OpenSettings(); break;
             case BannerAction.Diagnostics: OpenDiagnostics(); break;
             case BannerAction.Authorize or BannerAction.ChooseRepositories or BannerAction.FixPermission:
-                Proc.Open(_last?.Access?.Url ?? GitHubAppInfo.InstallUrl); // a github.com page, checked in AccessCheck
+                Proc.Open(_last?.Access?.Url ?? _popup.PullRequestHint?.Url ?? GitHubAppInfo.InstallUrl); // a github.com page, checked in AccessCheck
                 break;
         }
     }
@@ -236,6 +237,7 @@ internal sealed class TrayApp : ApplicationContext
                 Notify(snapshot);
                 NotifyRunnerHealth(snapshot, fetched.Runs);
                 SnapshotStore.Save(fetched); // unfiltered, so a wider filter after a restart still has runs to show
+                StartPullRequests();
             }
 
             _last = snapshot;
@@ -301,12 +303,14 @@ internal sealed class TrayApp : ApplicationContext
             _locked = true;
             _pollTimer.Stop();
             _localTimer.Stop();
+            _prTimer.Stop();
             Log.Info("Screen locked: refresh paused.");
         }
         else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
         {
             _locked = false;
             _localTimer.Start();
+            if (_prSource is { Stopped: false }) _prTimer.Start();
             Log.Info("Screen unlocked: refreshing.");
             RefreshNow();
         }
@@ -630,6 +634,129 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
+    // ---------- pull requests ----------
+
+    // A little longer than the source's minimum interval, so each tick finds a refresh due.
+    private readonly System.Windows.Forms.Timer _prTimer = new() { Interval = (int)(PullRequestSource.MinInterval + TimeSpan.FromSeconds(5)).TotalMilliseconds };
+    private PullRequestSource? _prSource; // made after the first refresh, when the login is known; one per account
+    private PullRequestMemory _prMemory = PullRequestMemory.Empty;
+    private bool _prFetching;
+
+    /// <summary>Wires My pull requests: the panel section, its open or closed state and its own timer.</summary>
+    private void SetUpPullRequests()
+    {
+        _popup.PullRequestsCollapsed = _config.PullRequestsCollapsed;
+        _popup.PullRequestsCollapsedChanged += (_, collapsed) =>
+        {
+            _config.PullRequestsCollapsed = collapsed;
+            TrySaveConfig(); // remembered; demo mode saves nothing
+        };
+        _prTimer.Tick += async (_, _) => await RefreshPullRequestsAsync();
+        if (_options.Demo && _config.ShowPullRequests)
+        {
+            _popup.ShowPullRequests(((DemoSource)_source).PullRequests());
+        }
+    }
+
+    /// <summary>
+    /// After a good refresh: starts reading pull requests once the login is known. The source reads at most every
+    /// two minutes, so a run refresh never reads pull requests more often.
+    /// </summary>
+    private void StartPullRequests()
+    {
+        if (_services is null || !_config.ShowPullRequests || _prSource is not null || _locked)
+        {
+            return;
+        }
+
+        _prSource = new PullRequestSource(_services.Api, ViewerLogin ?? "");
+        _prTimer.Start();
+        _ = RefreshPullRequestsAsync();
+    }
+
+    /// <summary>Reads pull requests (bounded by the source), updates the panel and notifies about changes.</summary>
+    private async Task RefreshPullRequestsAsync()
+    {
+        if (_prSource is not { } source || _prFetching || _locked || !source.Due)
+        {
+            return;
+        }
+
+        if (_services?.Api.PausedUntil is { } paused && paused > DateTimeOffset.UtcNow)
+        {
+            return; // GitHub asked to wait: the run refresh shows why
+        }
+
+        _prFetching = true;
+        try
+        {
+            var result = await source.FetchAsync(CancellationToken.None);
+            if (!ReferenceEquals(source, _prSource))
+            {
+                return; // signed out or turned off while reading
+            }
+
+            if (result.PermissionProblem is { } problem)
+            {
+                _popup.PullRequestHint = problem; // once; polling stops until the settings change
+                _prTimer.Stop();
+            }
+
+            if (result.Error is null && result.Requests > 0)
+            {
+                var (memory, events) = PullRequestNotifications.Evaluate(
+                    _prMemory, result.PullRequests, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
+                _prMemory = memory;
+                if (PullRequestNotifications.Message(events) is { } message)
+                {
+                    Show(message, message.IsError ? ToolTipIcon.Error : ToolTipIcon.Info);
+                }
+            }
+
+            _popup.ShowPullRequests(result);
+        }
+        catch (Exception ex)
+        {
+            // Pull requests must never break the run refresh.
+            Log.Error("Reading pull requests failed", ex);
+        }
+        finally
+        {
+            _prFetching = false;
+        }
+    }
+
+    /// <summary>
+    /// Settings changed: hides or shows the section, and starts over after a missing permission stopped polling.
+    /// The SHA cache is kept otherwise, so a theme change costs no requests.
+    /// </summary>
+    private void ApplyPullRequestConfig()
+    {
+        _popup.PullRequestsCollapsed = _config.PullRequestsCollapsed;
+        if (_options.Demo)
+        {
+            _popup.ShowPullRequests(_config.ShowPullRequests ? ((DemoSource)_source).PullRequests() : null);
+            return;
+        }
+
+        if (!_config.ShowPullRequests || _prSource?.Stopped == true)
+        {
+            StopPullRequests(forget: !_config.ShowPullRequests);
+        }
+
+        StartPullRequests();
+    }
+
+    /// <summary>Stops reading pull requests and hides the section. <paramref name="forget"/>: notifications start over too.</summary>
+    private void StopPullRequests(bool forget)
+    {
+        _prTimer.Stop();
+        _prSource = null;
+        _popup.PullRequestHint = null;
+        _popup.ShowPullRequests(null);
+        if (forget) _prMemory = PullRequestMemory.Empty;
+    }
+
     // ---------- sign-in ----------
 
     private void SignIn(bool demo = false)
@@ -699,6 +826,7 @@ internal sealed class TrayApp : ApplicationContext
         SnapshotStore.Delete();
         _notified = NotificationMemory.Empty;
         _health = RunnerHealthMemory.Empty;
+        StopPullRequests(forget: true); // another account: started again after the next refresh
         UpdateSignInItem();
         RefreshNow();
     }
@@ -772,6 +900,7 @@ internal sealed class TrayApp : ApplicationContext
         _services?.Source.UpdateConfig(config);
         _services?.Api.ClearCache();
         _notified = NotificationMemory.Empty;
+        ApplyPullRequestConfig();
 
         // _health is kept: RunnerHealth starts over by itself when the owner, Docker label or a runner alert
         // setting changes (RunnerHealthMemory.Scope), so a theme or shortcut change does not lose offline runners.
@@ -1228,6 +1357,7 @@ internal sealed class TrayApp : ApplicationContext
         _pollTimer.Dispose();
         _localTimer.Dispose();
         _updateTimer.Dispose();
+        _prTimer.Dispose();
         _icon.Visible = false;
         _icon.Dispose();
         _popup.Dispose();
