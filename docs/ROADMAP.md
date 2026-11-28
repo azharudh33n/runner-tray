@@ -2,6 +2,8 @@
 
 Last updated: 14 November 2026
 
+The plan for 1.2 and 1.3, based on a competitor and user-demand study, is in [REVAMP.md](REVAMP.md).
+
 This roadmap compares RunnerTray with similar build-status tools, lists what a production desktop
 app needs, and orders the work into releases. Items marked ✔ are done.
 
