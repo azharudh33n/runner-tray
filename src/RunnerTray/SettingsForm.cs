@@ -59,10 +59,14 @@ internal sealed class SettingsForm : Form
     private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _exportDocker = new() { Text = "Include &Docker settings when exporting", AutoSize = true };
     private AppConfig? _imported;
+    private List<WorkflowRule> _rules;
+    private readonly Label _rulesSummary = new() { AutoSize = true, ForeColor = SystemColors.GrayText, Anchor = AnchorStyles.Left, Margin = new Padding(8, 7, 0, 4) };
 
     public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable, string? viewerLogin = null)
     {
         _config = config.Clone();
+        _rules = _config.WorkflowRules.Select(r => new WorkflowRule(r.Pattern, r.Notify)).ToList();
+        var policy = _config.Policy;
 
         Text = "Settings - RunnerTray";
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -134,8 +138,10 @@ internal sealed class SettingsForm : Form
         var who = new Label { Text = account, AutoSize = true, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 4) };
         watch.Controls.Add(who);
         watch.SetColumnSpan(who, 2);
-        Row(watch, "&Owner:", _owner, "User or organization. Empty: your own account.");
-        Row(watch, "&Repositories:", _repos, "Comma-separated names. Empty: all with recent pushes.");
+        Row(watch, "&Owner:", _owner, policy.Owner is null ? "User or organization. Empty: your own account." : PolicySettings.Note);
+        Row(watch, "&Repositories:", _repos, policy.Repos is null ? "Comma-separated names. Empty: all with recent pushes." : PolicySettings.Note);
+        _owner.Enabled = policy.Owner is null;
+        _repos.Enabled = policy.Repos is null;
         Row(watch, "&Look back (days):", _lookback);
         Row(watch, "Runs &shown:", _runCount);
         Check(watch, _hidePassing);
@@ -212,6 +218,16 @@ internal sealed class SettingsForm : Form
         _events[3].AccessibleDescription = "Notify for runs started by hand (workflow_dispatch).";
         _events[4].AccessibleDescription = "Notify for runs started by any other event, for example release.";
         Check(notifications, _sound);
+
+        // Rules per workflow: a small dialog, so this tab stays short.
+        var rulesLine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 2) };
+        var rulesButton = new Button { Text = "Rules per &workflow…", AutoSize = true, Margin = new Padding(0, 2, 0, 2) };
+        rulesButton.AccessibleDescription = "Every result, failures only or off for one workflow or repository.";
+        rulesButton.Click += (_, _) => EditRules();
+        rulesLine.Controls.AddRange(new Control[] { rulesButton, _rulesSummary });
+        notifications.Controls.Add(rulesLine);
+        notifications.SetColumnSpan(rulesLine, 2);
+        SyncRulesSummary();
         Heading(notifications, "Mute");
         Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name. Put a name with a comma in quotes: \"web/Build, test\".");
         Row(notifications, "Mute pe&ople:", _mutedActors, "Comma-separated GitHub logins. Their runs still show in the panel.");
@@ -222,7 +238,8 @@ internal sealed class SettingsForm : Form
         notifications.SetColumnSpan(quiet, 2);
 
         var general = Page("General");
-        Row(general, "Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
+        Row(general, "Shortcut &key:", _hotkey, policy.Hotkey is null ? "Opens or closes the panel from anywhere." : PolicySettings.Note);
+        _hotkey.Enabled = policy.Hotkey is null;
 
         // Appearance: a small group, so the General tab stays short.
         var appearance = new GroupBox { Text = "Appearance", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4), Margin = new Padding(0, 6, 0, 6) };
@@ -236,21 +253,33 @@ internal sealed class SettingsForm : Form
         general.Controls.Add(appearance);
         general.SetColumnSpan(appearance, 2);
         Check(general, _startup);
-        if (startup == StartupState.DisabledInWindows)
+        if (policy.StartWithWindows is not null)
+        {
+            _startup.Enabled = false;
+            Note(general, _startup, PolicySettings.Note);
+        }
+        else if (startup == StartupState.DisabledInWindows)
         {
             Note(general, _startup, "Turned off in Task Manager. Select it to turn it back on.");
         }
 
         Heading(general, "Updates");
         Check(general, _autoUpdate);
-        _autoUpdate.Enabled = updatesAvailable;
+        _autoUpdate.Enabled = updatesAvailable && policy.AutoUpdate is null;
         if (!updatesAvailable)
         {
             _autoUpdate.Text += " (release version only)";
         }
 
-        Row(general, "&Get updates from:", _channel, "Update channel. Beta also installs pre-releases. A change applies at the next update check.");
-        _channel.Enabled = updatesAvailable;
+        if (policy.AutoUpdate is not null)
+        {
+            Note(general, _autoUpdate, PolicySettings.Note);
+        }
+
+        Row(general, "&Get updates from:", _channel, policy.UpdateChannel is null
+            ? "Update channel. Beta also installs pre-releases. A change applies at the next update check."
+            : PolicySettings.Note);
+        _channel.Enabled = updatesAvailable && policy.UpdateChannel is null;
 
         // Share settings with a team: the watch list, filters and notification rules, never the sign-in.
         Heading(general, "Share settings");
@@ -325,7 +354,7 @@ internal sealed class SettingsForm : Form
         {
             _events[i].Checked = _config.NotifyEvents.Contains(NotificationPolicy.EventGroups[i], StringComparer.OrdinalIgnoreCase);
         }
-        _startup.Checked = startup == StartupState.On;
+        _startup.Checked = policy.StartWithWindows ?? startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
         _channel.Items.AddRange(new object[] { "Stable releases", "Beta: stable and pre-releases" });
         _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
@@ -372,9 +401,11 @@ internal sealed class SettingsForm : Form
             _config.MuteBots = _muteBots.Checked;
             _config.PlaySound = _sound.Checked;
             _config.NotifyEvents = NotificationPolicy.EventGroups.Where((_, i) => _events[i].Checked).ToList();
+            _config.WorkflowRules = _rules.Select(r => new WorkflowRule(r.Pattern, r.Notify)).ToList();
             _config.AutoUpdate = _autoUpdate.Checked;
             _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
             _config.Normalize();
+            _config.ApplyPolicy(_config.Policy); // a value the organization sets stays set
             return _config;
         }
     }
@@ -448,6 +479,31 @@ internal sealed class SettingsForm : Form
             DialogResult = DialogResult.OK; // saved and applied like Save
         }
     }
+
+    /// <summary>Opens Rules per workflow. "Add muted workflows as rules" there empties the Mute workflows box.</summary>
+    private void EditRules()
+    {
+        using var form = new WorkflowRulesForm(_rules, ListText.Parse(_muted.Text));
+        if (form.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        _rules = form.Rules;
+        if (form.MutesAdded)
+        {
+            _muted.Text = "";
+        }
+
+        SyncRulesSummary();
+    }
+
+    private void SyncRulesSummary() => _rulesSummary.Text = _rules.Count switch
+    {
+        0 => "No rules",
+        1 => "1 rule",
+        var n => $"{n} rules",
+    };
 
     private static List<string> SplitList(string text) =>
         text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
