@@ -114,6 +114,7 @@ internal sealed class TrayApp : ApplicationContext
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
         if (!options.Demo) _ = ShowWhatsNewAsync();
+        if (options.FirstRun) _ = ShowWelcomeAsync();
 
         switch (options.TestUi)
         {
@@ -745,12 +746,19 @@ internal sealed class TrayApp : ApplicationContext
         Balloon("RunnerTray", $"Updated to {version}. See what's new.", ToolTipIcon.Info, Releases.PageUrl(version));
     }
 
+    private async Task ShowWelcomeAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(3)); // let the tray icon appear first
+        var startup = CurrentStartup == StartupState.On ? " It starts when you sign in to Windows." : "";
+        Balloon("RunnerTray is running", $"Click the icon in the taskbar corner to see your runs.{startup} Right-click it for settings.", ToolTipIcon.Info, null);
+    }
+
     // ---------- menu ----------
 
     private ContextMenuStrip BuildMenu()
     {
         // Check marks are drawn in the check margin: without it, Start with Windows looks the same on and off.
-        var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true };
+        var menu = new ContextMenuStrip { ShowImageMargin = false, ShowCheckMargin = true, ShowItemToolTips = true };
         menu.Items.Add("&Open", null, (_, _) => OpenPopup());
         menu.Items.Add("&Refresh now", null, (_, _) => RefreshNow());
         menu.Items.Add(new ToolStripSeparator());
@@ -826,18 +834,47 @@ internal sealed class TrayApp : ApplicationContext
         else if (!StartupEntry.CurrentUser.Set(enabled, Uninstall.LaunchPath))
         {
             Balloon("RunnerTray", "Start with Windows could not be changed. Details were saved in the log.", ToolTipIcon.Warning, null);
+            SyncStartupItem();
+            return;
         }
 
         SyncStartupItem();
+        ConfirmStartup();
     }
 
     private void SyncStartupItem()
     {
         var state = CurrentStartup;
         _startupItem.Checked = state == StartupState.On;
-        _startupItem.Text = state == StartupState.DisabledInWindows
-            ? "Start with &Windows (turned off in Task Manager)"
-            : "Start with &Windows";
+        _startupItem.Text = StartupText(state);
+        _startupItem.ToolTipText = state switch
+        {
+            StartupState.On => "RunnerTray starts when you sign in to Windows. Select to turn it off.",
+            StartupState.DisabledInWindows => "Turned off in Task Manager's Startup tab. Select to turn it back on.",
+            _ => "RunnerTray does not start with Windows. Select to turn it on.",
+        };
+    }
+
+    /// <summary>The menu text says the state in words too; the check mark alone is easy to miss.</summary>
+    private static string StartupText(StartupState state) => state switch
+    {
+        StartupState.On => "Start with &Windows: on",
+        StartupState.DisabledInWindows => "Start with &Windows: off in Task Manager",
+        _ => "Start with &Windows: off",
+    };
+
+    /// <summary>Confirms a change the user made, in words, as a notification.</summary>
+    private void ConfirmStartup()
+    {
+        var state = CurrentStartup;
+        if (state == StartupState.On)
+        {
+            Balloon("Start with Windows is on", "RunnerTray starts when you sign in to Windows. Turn it off in the tray menu or in Settings.", ToolTipIcon.Info, null);
+        }
+        else
+        {
+            Balloon("Start with Windows is off", "RunnerTray does not start when you sign in. Turn it on in the tray menu or in Settings.", ToolTipIcon.Info, null);
+        }
     }
 
     protected override void ExitThreadCore()

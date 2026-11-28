@@ -321,7 +321,7 @@ public sealed class UiTests : IDisposable
     public void Start_with_Windows_shows_its_state_and_keeps_the_menu_open()
     {
         var menu = Start("menu", "");
-        var item = menu.FindFirstDescendant(cf => cf.ByName("Start with Windows").And(cf.ByControlType(ControlType.MenuItem)));
+        var item = menu.FindFirstDescendant(cf => cf.ByName("Start with Windows: off").And(cf.ByControlType(ControlType.MenuItem)));
         Assert.NotNull(item);
         Assert.Equal(ToggleState.Off, item.Patterns.Toggle.Pattern.ToggleState.Value);
 
@@ -329,6 +329,7 @@ public sealed class UiTests : IDisposable
         FlaUI.Core.Tools.Retry.WhileFalse(() => item.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(3));
 
         Assert.Equal(ToggleState.On, item.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal("Start with Windows: on", item.Name); // the state in words, not only a check mark
         Assert.False(menu.IsOffscreen, "The menu closed, so the user cannot see the new state.");
     }
 

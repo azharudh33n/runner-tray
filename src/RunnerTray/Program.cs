@@ -18,7 +18,9 @@ internal static class Program
     {
         // Velopack handles install, update and uninstall hooks first, then returns.
         // A first install turns Start with Windows on; updates keep the user's choice.
+        var firstRun = false;
         VelopackApp.Build()
+            .OnFirstRun(_ => firstRun = true)
             .OnAfterInstallFastCallback(_ => Uninstall.EnableStartupAfterInstall())
             .OnBeforeUninstallFastCallback(_ => Uninstall.CleanUp(keepSettings: true))
             .Run();
@@ -50,7 +52,10 @@ internal static class Program
         var testUi = Array.IndexOf(args, "--test-ui");
         var options = new StartOptions(
             Demo: args.Contains("--demo") || testUi >= 0,
-            TestUi: testUi >= 0 ? (testUi + 1 < args.Length && !args[testUi + 1].StartsWith("--", StringComparison.Ordinal) ? args[testUi + 1] : "panel") : null);
+            TestUi: testUi >= 0 ? (testUi + 1 < args.Length && !args[testUi + 1].StartsWith("--", StringComparison.Ordinal) ? args[testUi + 1] : "panel") : null)
+        {
+            FirstRun = firstRun,
+        };
 
         using var mutex = new Mutex(true, SingleInstance.MutexName, out var firstInstance);
         if (!firstInstance && options.TestUi is null)
@@ -66,7 +71,11 @@ internal static class Program
     }
 }
 
-internal sealed record StartOptions(bool Demo, string? TestUi);
+internal sealed record StartOptions(bool Demo, string? TestUi)
+{
+    /// <summary>True on the first start right after Setup.exe installed RunnerTray.</summary>
+    public bool FirstRun { get; init; }
+}
 
 internal static class AppVersion
 {

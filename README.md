@@ -165,7 +165,7 @@ list with the CLI, run `gh auth refresh -h github.com -s admin:org`.
 | **Refresh** in the panel, or F5 | Refresh now |
 | **⚙** in the panel | Open Settings |
 | Esc, or click elsewhere | Close the panel |
-| Right-click the tray icon | Menu: refresh, sign in or out, open in GitHub, settings, diagnostics, notifications, start with Windows (a check mark shows when it is on), update, exit |
+| Right-click the tray icon | Menu: refresh, sign in or out, open in GitHub, settings, diagnostics, notifications, "Start with Windows: on" or "off", update, exit |
 
 When something is wrong, a message at the top of the panel says what and offers the fix:
 
