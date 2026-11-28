@@ -178,7 +178,8 @@ public sealed record PolicySettings
             StartWithWindows = disable ? false : force ? true : null,
             Owner = First(Names.Owner, v => v is string s ? s.Trim() : null),
             Repos = First(Names.Repos, v => List(v) is { } list ? list.Take(AppConfig.MaxRepos).ToList() : null),
-            AllowedHosts = First(Names.AllowedHosts, v => List(v)?.Select(h => h.ToLowerInvariant()).ToList()),
+            // "https://GHE.acme.com/" and "ghe.acme.com" are the same server, as in the account settings.
+            AllowedHosts = First(Names.AllowedHosts, v => List(v)?.Select(GitHubHosts.Normalize).Where(h => h.Length > 0).Distinct().ToList()),
             FeedAllowed = Flag(Names.FeedAllowed),
             Hotkey = First(Names.Hotkey, v => v is not string s ? null
                 : string.IsNullOrWhiteSpace(s) ? ""

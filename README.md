@@ -467,10 +467,12 @@ contains no tokens.
 
 Full details: [PRIVACY.md](PRIVACY.md). Security: [SECURITY.md](SECURITY.md).
 
-RunnerTray talks only to `github.com` and `api.github.com`, and to your local Docker engine if
-you turn that on. It sends no telemetry. On your PC it keeps: your sign-in (Windows Credential
-Manager), settings (`%APPDATA%\RunnerTray`), and a cache, the last data, and logs
-(`%LOCALAPPDATA%\RunnerTray-data`). Logs never contain tokens.
+RunnerTray talks only to `github.com` and `api.github.com`, to the GitHub Enterprise Servers you add
+as accounts, and to your local Docker engine if you turn that on. The optional CCTray feed listens on
+`127.0.0.1` only. It sends no telemetry. On your PC it keeps: your sign-ins (Windows Credential
+Manager; each token is used only on the server it was made for), settings (`%APPDATA%\RunnerTray`),
+and a cache, the last data, and logs (`%LOCALAPPDATA%\RunnerTray-data`). Logs never contain tokens.
+Links in the panel and in notifications open only pages on github.com and on your accounts' servers.
 
 ## Contributing
 

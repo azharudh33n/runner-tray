@@ -120,11 +120,34 @@ public static class AccountSecrets
     /// The accounts whose sign-in must go after the settings changed: removed accounts, and accounts that now use
     /// another server. A token is never sent to a server it was not made for.
     /// </summary>
-    public static IReadOnlyList<string> Obsolete(IEnumerable<AccountConfig> before, IReadOnlyList<AccountConfig> after) => before
+    /// <param name="before">The accounts before the change.</param>
+    /// <param name="after">The accounts after the change.</param>
+    /// <param name="unsaved">IDs that were only made up when loading and never saved (<see cref="AppConfig.UnsavedIds"/>): kept.</param>
+    public static IReadOnlyList<string> Obsolete(IEnumerable<AccountConfig> before, IReadOnlyList<AccountConfig> after, IEnumerable<string>? unsaved = null) => before
         .Where(old => !after.Any(now => now.Id == old.Id && now.Host.Equals(old.Host, StringComparison.OrdinalIgnoreCase)))
         .Select(old => old.Id)
+        .Except(unsaved ?? Array.Empty<string>(), StringComparer.Ordinal)
         .Distinct(StringComparer.Ordinal)
         .ToList();
+
+    /// <summary>
+    /// Removes what RunnerTray kept on this PC for an account: its sign-in, its cache folder and its last data.
+    /// <paramref name="dataRoot"/> is for tests; default: the data folder.
+    /// </summary>
+    public static void Forget(string accountId, ISecretStore store, string? dataRoot = null)
+    {
+        store.Delete(Key(accountId));
+        SnapshotStore.Delete(AccountPaths.SnapshotPath(accountId, dataRoot));
+        try
+        {
+            var cache = AccountPaths.CacheDir(accountId, dataRoot);
+            if (Directory.Exists(cache)) Directory.Delete(cache, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Could not remove the cache of a removed account: {ex.Message}");
+        }
+    }
 
     /// <summary>Removes every account's sign-in, also of accounts no longer in the settings. Returns how many were removed.</summary>
     public static int DeleteAll(ISecretStore store)
@@ -228,15 +251,15 @@ public static class GitHubHosts
 /// <summary>Where each account keeps its data on this PC: the ETag cache and the last data shown.</summary>
 public static class AccountPaths
 {
-    /// <summary>The cache folder. The first account keeps the folder used before 1.3.</summary>
-    public static string CacheDir(string accountId) => accountId == AccountConfig.DefaultId
-        ? ResponseCache.DefaultDir
-        : Path.Combine(DataFolder.Path, "accounts", accountId, "cache");
+    /// <summary>The cache folder. The first account keeps the folder used before 1.3. <paramref name="root"/>: for tests.</summary>
+    public static string CacheDir(string accountId, string? root = null) => accountId == AccountConfig.DefaultId
+        ? Path.Combine(root ?? DataFolder.Path, "cache")
+        : Path.Combine(root ?? DataFolder.Path, "accounts", accountId, "cache");
 
-    /// <summary>The saved data of the last refresh. The first account keeps the file used before 1.3.</summary>
-    public static string SnapshotPath(string accountId) => accountId == AccountConfig.DefaultId
-        ? SnapshotStore.DefaultPath
-        : Path.Combine(DataFolder.Path, "accounts", accountId, "last.json");
+    /// <summary>The saved data of the last refresh. The first account keeps the file used before 1.3. <paramref name="root"/>: for tests.</summary>
+    public static string SnapshotPath(string accountId, string? root = null) => accountId == AccountConfig.DefaultId
+        ? Path.Combine(root ?? DataFolder.Path, "last.json")
+        : Path.Combine(root ?? DataFolder.Path, "accounts", accountId, "last.json");
 }
 
 /// <summary>Which token sources an account uses, in order: the first that has a token is used.</summary>
@@ -294,6 +317,7 @@ public sealed class BlockedSource : IDataSource
         Failure = FailureKind.Forbidden,
         Error = _reason,
         Host = _account.Host,
+        Blocked = true,
     });
 
     public Task<IReadOnlyList<LocalJob>> FetchLocalAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<LocalJob>>(Array.Empty<LocalJob>());

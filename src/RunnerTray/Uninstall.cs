@@ -153,7 +153,7 @@ internal sealed class UninstallForm : Form
         };
         var revoke = new LinkLabel { AutoSize = true, Text = "To also remove RunnerTray's access on GitHub, revoke it in GitHub settings.", MaximumSize = new Size(Theme.Scaled(440), 0), Margin = new Padding(0, 10, 0, 6) };
         revoke.LinkArea = new LinkArea(revoke.Text.IndexOf("revoke", StringComparison.Ordinal), "revoke it in GitHub settings".Length);
-        revoke.LinkClicked += (_, _) => Proc.Open("https://github.com/settings/apps/authorizations");
+        revoke.LinkClicked += (_, _) => Proc.OpenPage("https://github.com/settings/apps/authorizations");
         _keep.Margin = new Padding(0, 8, 0, 8);
 
         var ok = new Button { Text = installed ? "&Uninstall" : "&Remove", AutoSize = true, DialogResult = DialogResult.OK };

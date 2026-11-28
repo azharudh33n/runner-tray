@@ -17,6 +17,7 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
     private readonly Func<DateTimeOffset> _now;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly string _key;
+    private readonly string _host;
     private TokenKind _kind = TokenKind.SignedIn;
 
     /// <param name="store">Where the tokens are kept.</param>
@@ -24,12 +25,14 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
     /// <param name="now">For tests: the clock.</param>
     /// <param name="key">The account's place in the store. Default: "github", the place used before 1.3.</param>
     public SignedInTokenSource(
-        ISecretStore store, Func<string, CancellationToken, Task<TokenSet>> refresh, Func<DateTimeOffset>? now = null, string key = AccountSecrets.DefaultKey)
+        ISecretStore store, Func<string, CancellationToken, Task<TokenSet>> refresh, Func<DateTimeOffset>? now = null, string key = AccountSecrets.DefaultKey,
+        string? host = null)
     {
         _store = store;
         _refresh = refresh;
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _key = key;
+        _host = GitHubHosts.IsDotCom(host) ? GitHubHosts.DotCom : host!;
     }
 
     /// <summary>SignedIn, or Pasted when the saved token is one the user pasted.</summary>
@@ -43,8 +46,12 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
 
     public bool IsSignedIn => Load() is not null;
 
+    /// <summary>The server the account uses. A saved token is used only on the server it was saved for.</summary>
+    public string Host => _host;
+
     public void Save(TokenSet tokens)
     {
+        tokens = tokens with { Host = _host }; // the token is bound to this server
         _store.Write(_key, JsonSerializer.Serialize(tokens));
         _kind = tokens.Pasted ? TokenKind.Pasted : TokenKind.SignedIn;
         Changed?.Invoke(this, EventArgs.Empty);
@@ -143,6 +150,14 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
         try
         {
             var set = JsonSerializer.Deserialize<TokenSet>(json);
+            if (set is not null && !SameHost(set.Host, _host))
+            {
+                // config.json now gives this account another server (edited by hand, a backup, a preset): the token
+                // was made for another server and is never sent there. Signed out until the user signs in again.
+                Log.Warn($"The saved sign-in {_key} is for {set.Host ?? GitHubHosts.DotCom}, not {_host}; it is not used.");
+                return null;
+            }
+
             if (set is not null) _kind = set.Pasted ? TokenKind.Pasted : TokenKind.SignedIn;
             return set;
         }
@@ -153,6 +168,10 @@ public sealed class SignedInTokenSource : ITokenSource, IDisposable
             return null;
         }
     }
+
+    /// <summary>A token saved before 1.3 has no server: it was made for github.com.</summary>
+    internal static bool SameHost(string? saved, string host) =>
+        GitHubHosts.IsDotCom(saved) ? GitHubHosts.IsDotCom(host) : string.Equals(saved, host, StringComparison.OrdinalIgnoreCase);
 
     public void Dispose() => _lock.Dispose();
 }

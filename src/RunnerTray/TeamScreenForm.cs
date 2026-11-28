@@ -290,7 +290,7 @@ internal sealed class TeamScreenForm : Form
     {
         if (tile.Tile?.Run.Url is { Length: > 0 } url)
         {
-            Proc.Open(url);
+            Proc.OpenPage(url);
             return true;
         }
 
