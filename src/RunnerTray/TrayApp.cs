@@ -48,6 +48,12 @@ internal sealed class TrayApp : ApplicationContext
     private NotificationMemory _notified = NotificationMemory.Empty;
     private bool _demoStartup; // demo and UI tests never touch the real Start with Windows entry
 
+    // Team screen and CCTray feed.
+    private readonly FeedServer? _feed; // null in demo mode and UI tests: they never open a network listener
+    private readonly IDisposable _teamScreenSignal;
+    private TeamScreenForm? _teamScreen;
+    private string? _feedProblemShown;
+
     public TrayApp(StartOptions options)
     {
         _options = options;
@@ -129,6 +135,9 @@ internal sealed class TrayApp : ApplicationContext
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         NetworkChange.NetworkAvailabilityChanged += OnNetworkChanged;
         _showSignal = SingleInstance.Listen(() => Post(OpenPopup));
+        _teamScreenSignal = SingleInstance.Listen(() => Post(OpenTeamScreen), SingleInstance.TeamScreenEventName);
+        _feed = options.Demo ? null : new FeedServer();
+        ApplyFeed();
 
         RefreshNow();
         _ = RefreshLocalAsync();
@@ -146,7 +155,9 @@ internal sealed class TrayApp : ApplicationContext
             case "welcome": Post(ShowWelcome); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
             case "menu": Post(ShowMenuForTest); break;
+            case "team-screen": Post(OpenTeamScreen); break;
             case not null: Post(OpenPopup); break;
+            case null when options.TeamScreen: Post(OpenTeamScreen); break;
         }
     }
 
@@ -242,6 +253,7 @@ internal sealed class TrayApp : ApplicationContext
 
             _last = snapshot;
             _popup.ShowSnapshot(snapshot);
+            ShowOnTeamScreenAndFeed(snapshot);
             UpdateIcon();
         }
         catch (Exception ex)
@@ -338,6 +350,7 @@ internal sealed class TrayApp : ApplicationContext
     {
         Icons.Reset();
         UpdateIcon();
+        _teamScreen?.FitScreen();
     });
 
     private void OnNetworkChanged(object? sender, NetworkAvailabilityEventArgs e)
@@ -901,6 +914,8 @@ internal sealed class TrayApp : ApplicationContext
         _services?.Api.ClearCache();
         _notified = NotificationMemory.Empty;
         ApplyPullRequestConfig();
+        ApplyFeed();
+        _teamScreen?.MoveTo(config.TeamScreenMonitor);
 
         // _health is kept: RunnerHealth starts over by itself when the owner, Docker label or a runner alert
         // setting changes (RunnerHealthMemory.Scope), so a theme or shortcut change does not lose offline runners.
@@ -910,7 +925,11 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>Panel theme, groups and row size from the settings; the theme can follow Windows.</summary>
-    private void ApplyAppearance() => _popup.ApplyAppearance(_config.Theme, _config.GroupRunsBy, _config.CompactRows);
+    private void ApplyAppearance()
+    {
+        _popup.ApplyAppearance(_config.Theme, _config.GroupRunsBy, _config.CompactRows);
+        _teamScreen?.Recolor();
+    }
 
     /// <summary>Registers the shortcut from the settings. When Windows refuses it, says so once for that shortcut.</summary>
     private void ApplyHotkey()
@@ -1017,6 +1036,7 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"Next refresh in:     {(_pollTimer.Enabled ? $"{_pollTimer.Interval / 1000} s" : _locked ? "paused (screen locked)" : "-")}");
         sb.AppendLine($"Last result:         {_last?.Failure.ToString() ?? "-"}{(_last?.Error is { } e ? $": {e}" : "")}");
         sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
+        sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}" : "off")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
         sb.AppendLine($"Preset file:         {PresetConfig.DefaultPath}{(!_options.Demo && File.Exists(PresetConfig.DefaultPath) ? "" : " (none)")}");
         var policies = _config.Policy.Lines;
@@ -1029,6 +1049,72 @@ internal sealed class TrayApp : ApplicationContext
         if (recent.Count == 0) sb.AppendLine("  none");
         foreach (var line in recent.TakeLast(20)) sb.AppendLine("  " + line);
         return sb.ToString();
+    }
+
+    // ---------- team screen and CCTray feed ----------
+
+    /// <summary>Opens the team screen, or brings it to the front. Full screen on the chosen display, except in UI tests.</summary>
+    private void OpenTeamScreen()
+    {
+        _popup.Hide();
+        if (_teamScreen is { IsDisposed: false })
+        {
+            _teamScreen.WindowState = FormWindowState.Normal;
+            _teamScreen.Activate();
+            return;
+        }
+
+        _teamScreen = new TeamScreenForm(_config.TeamScreenMonitor, fullScreen: _options.TestUi is null);
+        _teamScreen.FormClosed += (s, _) =>
+        {
+            if (ReferenceEquals(s, _teamScreen)) _teamScreen = null;
+            ((Form)s!).Dispose();
+        };
+        _teamScreen.ShowSnapshot(_last);
+        _teamScreen.Show();
+        _teamScreen.Activate();
+    }
+
+    /// <summary>A new refresh for the team screen and the feed. Both use this snapshot; neither makes requests.</summary>
+    private void ShowOnTeamScreenAndFeed(Snapshot snapshot)
+    {
+        _teamScreen?.ShowSnapshot(snapshot);
+        _feed?.Publish(snapshot);
+    }
+
+    /// <summary>Starts, moves or stops the feed to match the settings. Says once per port when it cannot listen.</summary>
+    private void ApplyFeed()
+    {
+        if (_feed is null)
+        {
+            return;
+        }
+
+        if (!_config.ShareCcTrayFeed)
+        {
+            _feed.Stop();
+            _feedProblemShown = null;
+            return;
+        }
+
+        if (_last is not null) _feed.Publish(_last);
+        if (_feed.Running && _feed.Port == _config.FeedPort)
+        {
+            return;
+        }
+
+        if (_feed.Start(_config.FeedPort) is { } problem)
+        {
+            if (_feedProblemShown != problem)
+            {
+                _feedProblemShown = problem;
+                Balloon("CCTray feed not available", problem, ToolTipIcon.Warning, null);
+            }
+
+            return;
+        }
+
+        _feedProblemShown = null;
     }
 
     // ---------- updates ----------
@@ -1192,6 +1278,10 @@ internal sealed class TrayApp : ApplicationContext
         });
         menu.Items.Add("S&ettings…", null, (_, _) => OpenSettings());
         menu.Items.Add("&Diagnostics…", null, (_, _) => OpenDiagnostics());
+        menu.Items.Add(new ToolStripMenuItem("Te&am screen", null, (_, _) => OpenTeamScreen())
+        {
+            ToolTipText = "A big view of the builds for a team monitor. F11 full screen, Esc leave full screen, Alt+F4 close.",
+        });
         menu.Items.Add(BuildNotificationsMenu());
         menu.Opening += (_, _) => SyncNotificationsItem(); // a pause ends on its own
         _startupItem.Click += (_, _) => SetStartup(_startupItem.Checked); // CheckOnClick already flipped it; SetStartup then shows the real state
@@ -1351,6 +1441,9 @@ internal sealed class TrayApp : ApplicationContext
         NetworkChange.NetworkAvailabilityChanged -= OnNetworkChanged;
         Problems.Raised -= OnProblem;
         _showSignal.Dispose();
+        _teamScreenSignal.Dispose();
+        _feed?.Dispose();
+        _teamScreen?.Dispose();
         _hotkey.Dispose();
         _configWatcher?.Dispose();
         _configDebounce.Dispose();

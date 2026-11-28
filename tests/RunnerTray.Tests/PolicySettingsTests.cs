@@ -120,6 +120,21 @@ public class PolicySettingsTests
     }
 
     [Fact]
+    public void Feed_not_allowed_turns_the_feed_off_and_allowed_leaves_the_choice_to_the_user()
+    {
+        var config = new AppConfig { ShareCcTrayFeed = true };
+
+        config.ApplyPolicy(PolicySettings.Read(Store(("FeedAllowed", 1))));
+        Assert.True(config.ShareCcTrayFeed);
+
+        config.ApplyPolicy(PolicySettings.Read(Store(("FeedAllowed", 0))));
+        Assert.False(config.ShareCcTrayFeed);
+
+        config.ApplyPolicy(PolicySettings.None);
+        Assert.True(config.ShareCcTrayFeed); // the user's own choice comes back
+    }
+
+    [Fact]
     public void Saving_keeps_the_users_own_values_so_they_come_back_without_the_policy()
     {
         var path = Path.Combine(Path.GetTempPath(), $"runnertray-test-{Guid.NewGuid():N}.json");
