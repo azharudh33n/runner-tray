@@ -46,6 +46,9 @@ public sealed record RunnerInfo(string Name, bool Online, bool Busy, IReadOnlyLi
 public sealed record LocalJob(string Container, string? Repo, string? Job, DateTimeOffset? Started)
 {
     public bool Busy => Job is not null;
+
+    /// <summary>Docker's container ID. A new container with the same name has another ID. Empty if unknown.</summary>
+    public string Id { get; init; } = "";
 }
 
 /// <summary>What the app knows at one moment. Always complete: on errors it carries the last good data.</summary>

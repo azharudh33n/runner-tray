@@ -215,7 +215,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
 
                 Notify(snapshot);
-                NotifyRunnerHealth(snapshot);
+                NotifyRunnerHealth(snapshot, fetched.Runs);
                 SnapshotStore.Save(fetched); // unfiltered, so a wider filter after a restart still has runs to show
             }
 
@@ -462,28 +462,36 @@ internal sealed class TrayApp : ApplicationContext
     private RunnerHealthMemory _health = RunnerHealthMemory.Empty;
 
     /// <summary>Alerts for runners offline too long, runs waiting too long and stopped containers on this PC.</summary>
-    private void NotifyRunnerHealth(Snapshot snapshot)
+    /// <param name="snapshot">The refresh, after the scope filters.</param>
+    /// <param name="allRuns">Every run read, unfiltered: a stopped container's job can be in any of them.</param>
+    private void NotifyRunnerHealth(Snapshot snapshot, IReadOnlyList<RunInfo> allRuns)
     {
         _popup.RunnerWaitingMinutes = _config.AlertJobWaiting ? _config.JobWaitingMinutes : 0;
 
         // Null: the containers on this PC are unknown now (not set up, or Docker not reachable), so none "stopped".
+        var now = DateTimeOffset.Now;
         var local = _options.Demo || (_config.DockerJobLabel.Length > 0 && _services?.Docker.Available != false) ? _local : null;
-        var result = RunnerHealth.Evaluate(_health, snapshot, local, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
-        _health = result.Memory;
-        if (result.Alerts.Count > 0)
+        var result = RunnerHealth.Evaluate(_health, snapshot, local, _config, now, WindowsQuietState.IsQuiet());
+        var (memory, stopped) = RunnerHealth.TakeStopped(result.Memory, now);
+        _health = memory;
+        if (!result.Silent && (result.Alerts.Count > 0 || stopped.Count > 0))
         {
-            _ = ShowRunnerAlertsAsync(result.Alerts, snapshot);
+            _ = ShowRunnerAlertsAsync(result.Alerts, stopped, allRuns, snapshot);
         }
     }
 
     /// <summary>
-    /// Shows the alerts in one balloon. For a run that waits for a runner, its jobs are read first (one request
-    /// per incident, through ApiClient with ETags) to name the labels it waits for.
+    /// Shows the alerts in one balloon. For a run that waits for a runner, its jobs are read first to name the
+    /// labels it waits for. A stopped container is told only when its job did not finish on GitHub. Each is at
+    /// most one jobs request per incident, through ApiClient with ETags.
     /// </summary>
-    private async Task ShowRunnerAlertsAsync(IReadOnlyList<RunnerAlert> alerts, Snapshot snapshot)
+    private async Task ShowRunnerAlertsAsync(
+        IReadOnlyList<RunnerAlert> alerts, IReadOnlyList<StoppedContainer> stopped, IReadOnlyList<RunInfo> allRuns, Snapshot snapshot)
     {
         try
         {
+            alerts = alerts.Concat(await RunnerHealth.ResolveStoppedAsync(
+                stopped, allRuns, run => _source.FetchJobsAsync(run, CancellationToken.None), DateTimeOffset.Now)).ToList();
             var withLabels = new List<RunnerAlert>(alerts.Count);
             var reads = 0;
             foreach (var alert in alerts)

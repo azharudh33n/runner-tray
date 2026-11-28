@@ -159,7 +159,7 @@ internal sealed class SettingsForm : Form
         AlertRow(_alertOffline, _offlineMinutes, "Minutes offline before an alert");
         AlertRow(_alertWaiting, _waitingMinutes, "Minutes waiting before an alert");
         AlertRow(_alertContainer, null, "");
-        _alertContainer.AccessibleDescription = "Needs the Docker label. Turn it off if your runner containers stop after each job.";
+        _alertContainer.AccessibleDescription = "Needs the Docker label. Only when the job did not finish on GitHub; ephemeral runners that exit after each job stay quiet.";
         void SyncRunnerFields()
         {
             _runnerFilter.Enabled = _runners.Checked;
