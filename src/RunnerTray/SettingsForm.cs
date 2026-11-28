@@ -815,17 +815,37 @@ internal sealed class SettingsForm : Form
     /// <summary>A tab control as big as its largest page, so the window sizes itself like the other dialogs.</summary>
     private sealed class FittingTabControl : TabControl
     {
+        /// <summary>
+        /// Highest tab area at 100 % scaling. With the buttons, padding and title bar the window stays within
+        /// 700 px, whatever the language or the fonts of the PC. A taller tab scrolls instead.
+        /// </summary>
+        private const int MaxLogicalHeight = 560;
+
         public override Size GetPreferredSize(Size proposedSize)
         {
             var content = Size.Empty;
             foreach (TabPage page in TabPages)
             {
+                page.AutoScroll = true;
                 var size = page.Controls.Count == 0 ? Size.Empty : page.Controls[0].GetPreferredSize(Size.Empty) + page.Padding.Size;
                 content = new Size(Math.Max(content.Width, size.Width), Math.Max(content.Height, size.Height));
             }
 
             // Tab headers and borders: the difference between the control and its page area.
-            return content + (Size - DisplayRectangle.Size);
+            var preferred = content + (Size - DisplayRectangle.Size);
+            var limit = LogicalToDeviceUnits(MaxLogicalHeight);
+            if (IsHandleCreated)
+            {
+                limit = Math.Min(limit, (int)(Screen.FromControl(this).WorkingArea.Height * 0.75));
+            }
+
+            if (preferred.Height > limit)
+            {
+                // Room for the vertical scroll bar, so no field is covered.
+                preferred = new Size(preferred.Width + SystemInformation.VerticalScrollBarWidth, limit);
+            }
+
+            return preferred;
         }
     }
 }
