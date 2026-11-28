@@ -2,10 +2,11 @@
 
 ## Unreleased
 
+- **Welcome window** on the first start: sign in (or use the GitHub CLI sign-in), choose your account or one of your organizations, and see Start with Windows "on" or "off". When your organization's repositories do not show, the panel says why and opens the fix: authorize single sign-on, choose more repositories for the app, or add the missing token permission. Diagnostics shows the access state.
+- **Export settings** and **Import settings** in Settings > General share the watch list, filters and notification rules with your team as a file. Import shows what changes first. The file never contains your sign-in.
 - **Runner health:** RunnerTray tells you when a self-hosted runner is offline for more than 5 minutes (and when it is back), when a run waits for a runner for more than 10 minutes, and when a runner container on this PC stops before its job finished (ephemeral runners that exit after each job stay quiet). Change or turn off each alert on the Runners tab of Settings.
 - The panel shows a runner summary per label, for example "linux-x64: 3 busy, 1 idle, 1 offline", with a status shape and words.
 - **Start with Windows** says its state in words: the tray menu shows "Start with Windows: on" with a check mark, or "Start with Windows: off". The menu stays open after you select it, a notification confirms the change, and screen readers say "checked" or "not checked". (Before, on and off looked the same.)
-- After a new install, a notification says RunnerTray is running, where its icon is, and that it starts with Windows.
 - A **Settings** button (⚙) in the panel header. In Settings, runner fields that do not apply are turned off, and notification options are in the order a run goes through them.
 - **Better notifications:** RunnerTray tells you when a workflow is fixed or is still failing, and optionally when a run starts. Several events in one refresh come as one notification; click it to open the latest run.
 - **Mute** repositories or workflows in Settings, and **pause** notifications for 1 hour or until tomorrow from the tray menu. RunnerTray stays quiet while a full-screen app or presentation runs; Windows Do Not Disturb also applies.

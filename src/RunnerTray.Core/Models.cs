@@ -77,6 +77,9 @@ public sealed record Snapshot(
 
     public TokenKind TokenKind { get; init; }
 
+    /// <summary>Why some or all repositories cannot be seen (single sign-on, app installation, token permission), or null.</summary>
+    public AccessProblem? Access { get; init; }
+
     /// <summary>Typical durations and who broke failing workflows, learned from the runs read so far.</summary>
     public RunInsights Insights { get; init; } = RunInsights.Empty;
 

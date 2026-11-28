@@ -226,12 +226,14 @@ public sealed partial class ApiClient : IDisposable
                         throw new GitHubException(FailureKind.ServerError, $"GitHub is having problems ({status}). Trying again later.");
                     }
 
-                    throw status switch
+                    // Status, message and headers let callers explain access problems (single sign-on, permissions).
+                    var (kind, text) = status switch
                     {
-                        404 => new GitHubException(FailureKind.NotFound, $"Not found: {path}"),
-                        403 => new GitHubException(FailureKind.Forbidden, $"No access: {message}"),
-                        _ => new GitHubException(FailureKind.Unexpected, $"GitHub answered {status}: {message}"),
+                        404 => (FailureKind.NotFound, $"Not found: {path}"),
+                        403 => (FailureKind.Forbidden, $"No access: {message}"),
+                        _ => (FailureKind.Unexpected, $"GitHub answered {status}: {message}"),
                     };
+                    throw new GitHubException(kind, text) { Status = status, ApiMessage = message, Headers = HeaderMap(response) };
                 }
             }
         }
@@ -278,6 +280,9 @@ public sealed partial class ApiClient : IDisposable
         // GitHub: otherwise wait at least one minute, longer on repeated errors.
         return _now().AddSeconds(60 * Math.Pow(2, attempt - 1));
     }
+
+    private static Dictionary<string, string> HeaderMap(HttpResponseMessage r) =>
+        r.Headers.ToDictionary(h => h.Key, h => string.Join(", ", h.Value), StringComparer.OrdinalIgnoreCase);
 
     private static string? Header(HttpResponseMessage r, string name) =>
         r.Headers.TryGetValues(name, out var values) ? values.FirstOrDefault() : null;
