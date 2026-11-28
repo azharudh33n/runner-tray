@@ -9,6 +9,8 @@ licence, reproduced or linked below.
 |---|---|---|
 | .NET runtime and Windows Forms (self-contained builds) | MIT | https://github.com/dotnet/runtime, https://github.com/dotnet/winforms |
 | Velopack (installer and updates) | MIT | https://github.com/velopack/velopack |
+| Microsoft.Toolkit.Uwp.Notifications (toast notifications, Windows Community Toolkit) | MIT | https://github.com/CommunityToolkit/WindowsCommunityToolkit |
+| C#/WinRT Windows SDK projection (Microsoft.Windows.SDK.NET) | MIT | https://github.com/microsoft/CsWinRT |
 
 The MIT licence text: https://opensource.org/license/mit
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Notifications with buttons:** run notifications are Windows toasts with **Open run**, **Open logs** (the failed job's logs) and **Mute workflow**. Optional sound (Settings, **Play a sound**). If Windows cannot show toasts, RunnerTray uses the old notification.
+- **Less noise:** mute people and bots (such as dependabot) in Settings, and choose which run events notify: push, pull request, schedule, manual or other. Muted runs still show in the panel.
 - **Welcome window** on the first start: sign in (or use the GitHub CLI sign-in), choose your account or one of your organizations, and see Start with Windows "on" or "off". When your organization's repositories do not show, the panel says why and opens the fix: authorize single sign-on, choose more repositories for the app, or add the missing token permission. Diagnostics shows the access state.
 - **Export settings** and **Import settings** in Settings > General share the watch list, filters and notification rules with your team as a file. Import shows what changes first. The file never contains your sign-in.
 - **Runner health:** RunnerTray tells you when a self-hosted runner is offline for more than 5 minutes (and when it is back), when a run waits for a runner for more than 10 minutes, and when a runner container on this PC stops before its job finished (ephemeral runners that exit after each job stay quiet). Change or turn off each alert on the Runners tab of Settings.

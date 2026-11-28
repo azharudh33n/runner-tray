@@ -81,6 +81,18 @@ public sealed class AppConfig
     /// <summary>No run notifications until this time. Null: not paused.</summary>
     public DateTimeOffset? NotificationsPausedUntil { get; set; }
 
+    /// <summary>No notifications for runs started by these GitHub logins. Case does not matter. Their runs still show.</summary>
+    public List<string> MutedActors { get; set; } = new();
+
+    /// <summary>No notifications for runs started by bot accounts (logins that end in "[bot]").</summary>
+    public bool MuteBots { get; set; }
+
+    /// <summary>Run events that notify: push, pull_request, schedule, workflow_dispatch and other. Default: all.</summary>
+    public List<string> NotifyEvents { get; set; } = NotificationPolicy.EventGroups.ToList();
+
+    /// <summary>Play the Windows notification sound with a notification.</summary>
+    public bool PlaySound { get; set; }
+
     /// <summary>Download and install new versions automatically (installed version only).</summary>
     public bool AutoUpdate { get; set; } = true;
 
@@ -176,6 +188,11 @@ public sealed class AppConfig
         {
             NotificationsPausedUntil = DateTimeOffset.Now.AddDays(7); // a hand-edited pause cannot hide notifications for ever
         }
+
+        MutedActors = CleanList((MutedActors ?? new List<string>()).Select(a => (a ?? "").Trim().TrimStart('@')).ToList());
+        NotifyEvents = NotifyEvents is null
+            ? NotificationPolicy.EventGroups.ToList()
+            : NotificationPolicy.EventGroups.Where(g => NotifyEvents.Any(e => g.Equals((e ?? "").Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
 
         UpdateChannel = UpdateChannels.Normalize(UpdateChannel);
 

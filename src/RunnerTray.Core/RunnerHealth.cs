@@ -117,7 +117,7 @@ public static class RunnerHealth
     public static RunnerHealthResult Evaluate(
         RunnerHealthMemory previous, Snapshot snapshot, IReadOnlyList<LocalJob>? local, AppConfig config, DateTimeOffset now, bool windowsQuiet)
     {
-        var silent = windowsQuiet || NotificationPolicy.IsPaused(config, now);
+        var silent = !NotificationPolicy.CanNotifyNow(config, now, windowsQuiet);
         var alerts = new List<RunnerAlert>();
 
         // 1. Self-hosted runners: offline too long, then back online.

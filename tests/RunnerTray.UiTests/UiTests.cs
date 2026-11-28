@@ -32,7 +32,7 @@ public sealed class UiTests : IDisposable
         var dir = AppContext.BaseDirectory;
         var config = dir.Contains($"{Path.DirectorySeparatorChar}Debug{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ? "Debug" : "Release";
         var root = Path.GetFullPath(Path.Combine(dir, "..", "..", "..", "..", ".."));
-        return Path.Combine(root, "src", "RunnerTray", "bin", config, "net8.0-windows", "RunnerTray.exe");
+        return Path.Combine(root, "src", "RunnerTray", "bin", config, "net8.0-windows10.0.17763.0", "RunnerTray.exe");
     }
 
     private Window Start(string window, string titleContains)
@@ -210,6 +210,39 @@ public sealed class UiTests : IDisposable
 
         Assert.NotNull(Find(settings, "Mute workflows", ControlType.Edit));
     }
+
+    [Fact]
+    public void Settings_offers_noise_control_and_sound()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "Notifications");
+        Assert.NotNull(Find(settings, "Run events", ControlType.Group));
+        foreach (var name in new[] { "Push", "Pull request", "Schedule", "Manual", "Other" })
+        {
+            var box = Find(settings, name, ControlType.CheckBox);
+            Assert.NotNull(box);
+            Assert.Equal(ToggleState.On, box.Patterns.Toggle.Pattern.ToggleState.Value); // every event notifies by default
+        }
+
+        var sound = Find(settings, "Play a sound", ControlType.CheckBox);
+        Assert.NotNull(sound);
+        Assert.Equal(ToggleState.Off, sound.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.NotNull(Find(settings, "Mute people", ControlType.Edit));
+        var bots = Find(settings, "Mute bots", ControlType.CheckBox);
+        Assert.NotNull(bots);
+        Assert.Contains("[bot]", bots.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
+
+        // The window must fit a 768-pixel-high screen: at most 700 pixels at 100 % scaling.
+        var height = settings.BoundingRectangle.Height / (settings.Properties.NativeWindowHandle.IsSupported ? Dpi(settings.Properties.NativeWindowHandle.Value) / 96.0 : 1.0);
+        _output.WriteLine($"Settings height at 100 %: {height:F0} px");
+        Assert.True(height <= 700, $"Settings is {height:F0} px high at 100 % scaling.");
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    private static uint Dpi(IntPtr hwnd) => Math.Max(96u, GetDpiForWindow(hwnd));
 
     [Fact]
     public void Settings_offers_runner_options()

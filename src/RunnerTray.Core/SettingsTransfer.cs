@@ -29,6 +29,7 @@ public static class SettingsTransfer
     internal static readonly string[] LocalOnly =
     {
         "hotkey", "refreshSeconds", "autoUpdate", "updateChannel", "notificationsPausedUntil",
+        "playSound", // a personal choice, like the shortcut key
     };
 
     /// <summary>Settings about this PC's Docker containers, shared only when the user ticks "include Docker settings".</summary>
@@ -57,6 +58,9 @@ public static class SettingsTransfer
         ["pinnedRepos"] = "Pinned repositories",
         ["showSelfHostedRunners"] = "Self-hosted runners",
         ["mutedWorkflows"] = "Mute workflows",
+        ["mutedActors"] = "Mute people",
+        ["muteBots"] = "Mute bots",
+        ["notifyEvents"] = "Run events",
         ["notifyOnFailure"] = "Notify when a run fails",
         ["notifyOnSuccess"] = "Notify when a run passes",
         ["notifyOnStart"] = "Notify when a run starts",

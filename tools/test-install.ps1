@@ -42,6 +42,23 @@ function Installed-Version {
     return $(if ($m.Success) { $m.Groups[1].Value } else { $null })
 }
 
+# Toast notifications (Microsoft.Toolkit.Uwp.Notifications) register each app identity (AUMID) under
+# HKCU\Software\Classes\AppUserModelId, with a click handler under HKCU\Software\Classes\CLSID that starts
+# RunnerTray.exe, and an icon in %LOCALAPPDATA%\ToastNotificationManagerCompat\Apps.
+function Toast-Registrations {
+    $ids = 'HKCU:\Software\Classes\AppUserModelId'
+    if (-not (Test-Path $ids)) { return @() }
+    foreach ($key in Get-ChildItem $ids) {
+        $clsid = (Get-ItemProperty $key.PSPath -Name CustomActivator -ErrorAction SilentlyContinue).CustomActivator
+        if (-not $clsid) { continue }
+        $server = "HKCU:\Software\Classes\CLSID\$clsid\LocalServer32"
+        $command = (Get-ItemProperty $server -ErrorAction SilentlyContinue).'(default)'
+        if ($command -and $command -like "*$root*" -and $command -like '*-ToastActivated*') {
+            [pscustomobject]@{ Key = $key.PSPath; Clsid = "HKCU:\Software\Classes\CLSID\$clsid"; Name = $key.PSChildName }
+        }
+    }
+}
+
 function Stop-RunnerTray {
     Get-Process RunnerTray -ErrorAction SilentlyContinue | Stop-Process -Force
     Start-Sleep -Seconds 1
@@ -86,6 +103,8 @@ Write-Host "4. Start the new version, then uninstall the way Settings > Apps doe
 Start-Process (Join-Path $root 'RunnerTray.exe')
 Check (Wait-Until { Get-Process RunnerTray -ErrorAction SilentlyContinue } 20 'RunnerTray running') 'updated app starts'
 Check (Wait-Until { Test-Path $data } 20 'data folder') 'data folder created'
+Check (Wait-Until { @(Toast-Registrations).Count -gt 0 } 20 'toast registration') 'toast notifications registered'
+$toasts = @(Toast-Registrations)
 $uninstall = (Get-ItemProperty $uninstallKey).QuietUninstallString
 $exe, $args1 = $uninstall -split '"\s+', 2
 $p = Start-Process $exe.Trim('"') -ArgumentList $args1 -Wait -PassThru
@@ -100,6 +119,10 @@ Check ($null -eq (Get-ItemProperty $runKey -Name RunnerTray -ErrorAction Silentl
 Check ($null -eq (Get-ItemProperty $approvedKey -Name RunnerTray -ErrorAction SilentlyContinue)) 'Task Manager startup mark removed'
 Check (-not ((cmdkey /list:RunnerTray:github) -match 'Target:')) 'sign-in removed from Credential Manager'
 Check (-not (Test-Path $data)) 'cache and logs removed'
+Check (@(Toast-Registrations).Count -eq 0) 'toast registration removed (AppUserModelId)'
+Check (@($toasts | Where-Object { Test-Path $_.Clsid }).Count -eq 0) 'toast click handler removed (CLSID)'
+$toastIcons = Join-Path $env:LOCALAPPDATA 'ToastNotificationManagerCompat\Apps'
+Check (@($toasts | Where-Object { $_.Name -notmatch '[\\/]' -and (Test-Path (Join-Path $toastIcons $_.Name)) }).Count -eq 0) 'toast icon folder removed'
 Check (Test-Path $settings) 'settings kept for a reinstall (by design)'
 
 Remove-Item $settings -Recurse -Force -ErrorAction SilentlyContinue

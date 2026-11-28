@@ -35,6 +35,19 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _notifyFixed = new() { Text = "Notify when a failing workflow is fi&xed", AutoSize = true };
     private readonly CheckBox _notifyStill = new() { Text = "Notify when a workflow fails &again", AutoSize = true };
     private readonly TextBox _muted = new();
+    private readonly TextBox _mutedActors = new();
+    private readonly CheckBox _muteBots = new() { Text = "Mute &bots", AutoSize = true };
+    private readonly CheckBox _sound = new() { Text = "Play a &sound", AutoSize = true };
+
+    // Run events that notify, in the order of NotificationPolicy.EventGroups.
+    private readonly CheckBox[] _events =
+    {
+        new() { Text = "P&ush", AutoSize = true },
+        new() { Text = "Pu&ll request", AutoSize = true },
+        new() { Text = "Sc&hedule", AutoSize = true },
+        new() { Text = "Ma&nual", AutoSize = true },
+        new() { Text = "Othe&r", AutoSize = true },
+    };
     private readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
@@ -182,7 +195,23 @@ internal sealed class SettingsForm : Form
         Check(notifications, _notifyPass);
         _notifyStill.AccessibleDescription = "Needs: notify when a run fails.";
         _notifyFail.CheckedChanged += (_, _) => _notifyStill.Enabled = _notifyFail.Checked;
+        var events = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = new Padding(0, 2, 0, 2), AccessibleRole = AccessibleRole.Grouping };
+        foreach (var box in _events)
+        {
+            box.Margin = new Padding(0, 3, 10, 3);
+            box.AccessibleDescription = "Notify for runs started by this event.";
+            events.Controls.Add(box);
+        }
+
+        Row(notifications, "Run events:", events);
+        _events[3].AccessibleDescription = "Notify for runs started by hand (workflow_dispatch).";
+        _events[4].AccessibleDescription = "Notify for runs started by any other event, for example release.";
+        Check(notifications, _sound);
+        Heading(notifications, "Mute");
         Row(notifications, "Mut&e workflows:", _muted, "Comma-separated: repo, owner/repo or repo/Workflow name.");
+        Row(notifications, "Mute pe&ople:", _mutedActors, "Comma-separated GitHub logins. Their runs still show in the panel.");
+        Check(notifications, _muteBots);
+        Note(notifications, _muteBots, "Accounts whose login ends in [bot], for example dependabot[bot].");
         var quiet = new Label { Text = QuietNote, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(460), 0), Margin = new Padding(0, 0, 0, 6) };
         notifications.Controls.Add(quiet);
         notifications.SetColumnSpan(quiet, 2);
@@ -267,6 +296,13 @@ internal sealed class SettingsForm : Form
         _notifyStill.Checked = _config.NotifyStillFailing;
         _notifyStill.Enabled = _config.NotifyOnFailure;
         _muted.Text = string.Join(", ", _config.MutedWorkflows);
+        _mutedActors.Text = string.Join(", ", _config.MutedActors);
+        _muteBots.Checked = _config.MuteBots;
+        _sound.Checked = _config.PlaySound;
+        for (var i = 0; i < _events.Length; i++)
+        {
+            _events[i].Checked = _config.NotifyEvents.Contains(NotificationPolicy.EventGroups[i], StringComparer.OrdinalIgnoreCase);
+        }
         _startup.Checked = startup == StartupState.On;
         _autoUpdate.Checked = _config.AutoUpdate;
         _channel.Items.AddRange(new object[] { "Stable releases", "Beta: stable and pre-releases" });
@@ -307,6 +343,10 @@ internal sealed class SettingsForm : Form
             _config.NotifyOnFixed = _notifyFixed.Checked;
             _config.NotifyStillFailing = _notifyStill.Checked;
             _config.MutedWorkflows = _muted.Text.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            _config.MutedActors = SplitList(_mutedActors.Text);
+            _config.MuteBots = _muteBots.Checked;
+            _config.PlaySound = _sound.Checked;
+            _config.NotifyEvents = NotificationPolicy.EventGroups.Where((_, i) => _events[i].Checked).ToList();
             _config.AutoUpdate = _autoUpdate.Checked;
             _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
             _config.Normalize();
