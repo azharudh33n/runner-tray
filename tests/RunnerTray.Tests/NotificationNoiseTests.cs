@@ -72,6 +72,26 @@ public class NotificationNoiseTests
     }
 
     [Fact]
+    public void Shared_settings_bring_the_mute_rules_but_not_the_sound()
+    {
+        var team = Config(c =>
+        {
+            c.MutedActors = new() { "renovate[bot]" };
+            c.MuteBots = true;
+            c.NotifyEvents = new() { "push", "schedule" };
+            c.PlaySound = true;
+        });
+        var import = SettingsTransfer.Read(SettingsTransfer.Export(team, includeDocker: false, T), new AppConfig());
+
+        Assert.Null(import.Error);
+        Assert.Equal(new[] { "renovate[bot]" }, import.Config!.MutedActors);
+        Assert.True(import.Config.MuteBots);
+        Assert.Equal(new[] { "push", "schedule" }, import.Config.NotifyEvents);
+        Assert.False(import.Config.PlaySound); // a personal choice stays on this PC
+        Assert.Contains(import.Changes, c => c.StartsWith("Mute people", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Normalize_cleans_muted_people_and_events()
     {
         var config = Config(c =>

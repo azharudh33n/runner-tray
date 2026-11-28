@@ -577,6 +577,18 @@ internal sealed class PopupForm : Form
             text = ConfigError;
             action = BannerAction.Settings;
         }
+        else if (s.Access is { } access && s.Failure is FailureKind.None or FailureKind.Forbidden or FailureKind.NotFound)
+        {
+            // Organization access problems (R4): each names the cause and opens the page that fixes it.
+            text = access.Message;
+            action = access.Kind switch
+            {
+                AccessProblemKind.SingleSignOn => BannerAction.Authorize,
+                AccessProblemKind.SomeRepositories => BannerAction.ChooseRepositories,
+                _ => BannerAction.FixPermission,
+            };
+            urgent = access.Kind != AccessProblemKind.SomeRepositories;
+        }
         else switch (s.Failure)
         {
             case FailureKind.SignInRequired:
@@ -769,7 +781,7 @@ internal sealed class SummaryControl : Control
     }
 }
 
-public enum BannerAction { SignIn, Install, Retry, Status, Settings, Diagnostics }
+public enum BannerAction { SignIn, Install, Retry, Status, Settings, Diagnostics, Authorize, ChooseRepositories, FixPermission }
 
 /// <summary>A message line under the header with one action button. Announced to screen readers.</summary>
 internal sealed class Banner : Panel
@@ -823,6 +835,9 @@ internal sealed class Banner : Panel
             BannerAction.Status => "GitHub status",
             BannerAction.Settings => "Open settings",
             BannerAction.Diagnostics => "Details",
+            BannerAction.Authorize => "Authorize",
+            BannerAction.ChooseRepositories => "Choose repositories",
+            BannerAction.FixPermission => "How to fix",
             _ => "",
         };
         AccessibleRole = AccessibleRole.Alert;

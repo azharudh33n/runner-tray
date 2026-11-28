@@ -52,6 +52,8 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
     private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly CheckBox _exportDocker = new() { Text = "Include &Docker settings when exporting", AutoSize = true };
+    private AppConfig? _imported;
 
     public SettingsForm(AppConfig config, string account, StartupState startup, bool updatesAvailable, string? viewerLogin = null)
     {
@@ -233,6 +235,21 @@ internal sealed class SettingsForm : Form
         Row(general, "&Get updates from:", _channel, "Update channel. Beta also installs pre-releases. A change applies at the next update check.");
         _channel.Enabled = updatesAvailable;
 
+        // Share settings with a team: the watch list, filters and notification rules, never the sign-in.
+        Heading(general, "Share settings");
+        var share = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        var exportButton = new Button { Text = "&Export settings…", AutoSize = true };
+        var importButton = new Button { Text = "&Import settings…", AutoSize = true };
+        exportButton.AccessibleDescription = "Saves the watch list, filters and notification rules to a file for your team. Never your sign-in.";
+        importButton.AccessibleDescription = "Reads settings from a file. RunnerTray shows what changes before it imports them.";
+        exportButton.Click += (_, _) => ExportSettings();
+        importButton.Click += (_, _) => ImportSettings();
+        share.Controls.AddRange(new Control[] { exportButton, importButton });
+        general.Controls.Add(share);
+        general.SetColumnSpan(share, 2);
+        Check(general, _exportDocker);
+        Note(general, _exportDocker, "The watch list, filters and notification rules. Your sign-in is never in the file.");
+
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
         var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -299,6 +316,8 @@ internal sealed class SettingsForm : Form
     {
         get
         {
+            if (_imported is not null) return _imported; // Import settings closed the window with the imported settings
+
             _config.Owner = _owner.Text;
             _config.Repos = _repos.Text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
             _config.LookbackDays = (int)_lookback.Value;
@@ -332,6 +351,75 @@ internal sealed class SettingsForm : Form
             _config.UpdateChannel = _channel.SelectedIndex == 1 ? UpdateChannels.Beta : UpdateChannels.Stable;
             _config.Normalize();
             return _config;
+        }
+    }
+
+    private void ExportSettings()
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Title = "Export settings", Filter = "RunnerTray settings (*.json)|*.json", FileName = "runnertray-settings.json",
+            DefaultExt = "json", AddExtension = true,
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        try
+        {
+            File.WriteAllText(dialog.FileName, SettingsTransfer.Export(Result, _exportDocker.Checked, DateTimeOffset.Now));
+            MessageBox.Show(this, $"Settings exported to {Path.GetFileName(dialog.FileName)}. Share the file with your team; they choose Import settings.",
+                "Export settings - RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"The settings could not be exported: {ex.Message}", "Export settings - RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>Reads a settings file, shows what changes, and on Yes closes the window with the imported settings.</summary>
+    private void ImportSettings()
+    {
+        const string title = "Import settings - RunnerTray";
+        using var dialog = new OpenFileDialog { Title = "Import settings", Filter = "RunnerTray settings (*.json)|*.json|All files (*.*)|*.*" };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+
+        string text;
+        try
+        {
+            text = new FileInfo(dialog.FileName).Length > 1_000_000 ? "" : File.ReadAllText(dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"The file could not be read: {ex.Message}", title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        var import = SettingsTransfer.Read(text, Result);
+        if (import.Config is null)
+        {
+            MessageBox.Show(this, import.Error, title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        if (import.Changes.Count == 0)
+        {
+            MessageBox.Show(this, "This file has the same settings as you have now. Nothing changes.", title, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var shown = import.Changes.Take(12).Select(c => "• " + c).ToList();
+        if (import.Changes.Count > shown.Count) shown.Add($"• and {import.Changes.Count - shown.Count} more");
+        var answer = MessageBox.Show(this, $"Import these settings? They apply at once.\n\n{string.Join("\n", shown)}",
+            title, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+        if (answer == DialogResult.Yes)
+        {
+            _imported = import.Config;
+            DialogResult = DialogResult.OK; // saved and applied like Save
         }
     }
 
