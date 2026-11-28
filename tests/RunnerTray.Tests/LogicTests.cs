@@ -192,6 +192,15 @@ public class LocalDockerTests
     }
 
     [Fact]
+    public async Task Docker_error_marks_the_containers_unknown()
+    {
+        var reader = new LocalDockerReader((a, t, c) => throw new InvalidOperationException("docker broke"));
+
+        Assert.Empty(await reader.GetJobsAsync(new AppConfig { DockerJobLabel = "ci" }, default));
+        Assert.False(reader.Available); // runner health then does not take the empty list as "every container stopped"
+    }
+
+    [Fact]
     public async Task No_label_means_no_docker_calls()
     {
         var calls = 0;

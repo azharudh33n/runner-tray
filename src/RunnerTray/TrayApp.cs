@@ -218,6 +218,7 @@ internal sealed class TrayApp : ApplicationContext
                 }
 
                 Notify(snapshot);
+                NotifyRunnerHealth(snapshot);
                 SnapshotStore.Save(fetched); // unfiltered, so a wider filter after a restart still has runs to show
             }
 
@@ -478,7 +479,7 @@ internal sealed class TrayApp : ApplicationContext
             return; // UI tests start many copies; they must not fill the user's screen with notifications
         }
 
-        if (_toasts?.Show(message, _config.PlaySound) == true)
+        if (_toasts?.Show(message, _config.PlaySound, important: icon is ToolTipIcon.Warning or ToolTipIcon.Error) == true)
         {
             return;
         }
@@ -538,6 +539,61 @@ internal sealed class TrayApp : ApplicationContext
         _icon.Icon = Icons.Get(state);
         var text = $"RunnerTray: {tip}";
         _icon.Text = text.Length > 63 ? text[..63] : text; // NotifyIcon limit
+    }
+
+    // ---------- runner health ----------
+
+    private RunnerHealthMemory _health = RunnerHealthMemory.Empty;
+
+    /// <summary>Alerts for runners offline too long, runs waiting too long and stopped containers on this PC.</summary>
+    private void NotifyRunnerHealth(Snapshot snapshot)
+    {
+        _popup.RunnerWaitingMinutes = _config.AlertJobWaiting ? _config.JobWaitingMinutes : 0;
+
+        // Null: the containers on this PC are unknown now (not set up, or Docker not reachable), so none "stopped".
+        var local = _options.Demo || (_config.DockerJobLabel.Length > 0 && _services?.Docker.Available != false) ? _local : null;
+        var result = RunnerHealth.Evaluate(_health, snapshot, local, _config, DateTimeOffset.Now, WindowsQuietState.IsQuiet());
+        _health = result.Memory;
+        if (result.Alerts.Count > 0)
+        {
+            _ = ShowRunnerAlertsAsync(result.Alerts, snapshot);
+        }
+    }
+
+    /// <summary>
+    /// Shows the alerts in one balloon. For a run that waits for a runner, its jobs are read first (one request
+    /// per incident, through ApiClient with ETags) to name the labels it waits for.
+    /// </summary>
+    private async Task ShowRunnerAlertsAsync(IReadOnlyList<RunnerAlert> alerts, Snapshot snapshot)
+    {
+        try
+        {
+            var withLabels = new List<RunnerAlert>(alerts.Count);
+            var reads = 0;
+            foreach (var alert in alerts)
+            {
+                if (alert.Kind == RunnerAlertKind.JobWaiting && alert.Run is { } run && reads++ < RunnerHealth.MaxLines)
+                {
+                    var jobs = await _source.FetchJobsAsync(run, CancellationToken.None);
+                    withLabels.Add(alert with { Labels = RunnerHealth.WaitingLabels(jobs) });
+                }
+                else
+                {
+                    withLabels.Add(alert);
+                }
+            }
+
+            foreach (var alert in withLabels) Log.Info($"Runner alert: {RunnerHealth.Line(alert)}");
+            if (RunnerHealth.Message(withLabels, snapshot) is { } message && !_options.Demo) // demo mode shows no real notifications
+            {
+                Balloon(message.Title, message.Text, message.Warning ? ToolTipIcon.Warning : ToolTipIcon.Info, message.Url);
+            }
+        }
+        catch (Exception ex)
+        {
+            // An alert must never break refreshing.
+            Log.Error("Showing runner alerts failed", ex);
+        }
     }
 
     // ---------- sign-in ----------

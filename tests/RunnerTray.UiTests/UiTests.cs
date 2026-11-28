@@ -257,6 +257,46 @@ public sealed class UiTests : IDisposable
     }
 
     [Fact]
+    public void Settings_offers_runner_health_alerts()
+    {
+        var settings = Start("settings", "Settings - RunnerTray");
+
+        SelectTab(settings, "Runners");
+        var offline = Find(settings, "Alert when a runner is offline for more than", ControlType.CheckBox);
+        Assert.NotNull(offline);
+        Assert.Equal(ToggleState.On, offline.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.NotNull(Find(settings, "Alert when a job waits for a runner more than", ControlType.CheckBox));
+        Assert.NotNull(Find(settings, "Alert when a runner container on this PC stops", ControlType.CheckBox));
+        var minutes = settings.FindFirstDescendant(cf => cf.ByName("Minutes offline before an alert"));
+        Assert.NotNull(minutes);
+        Assert.NotNull(settings.FindFirstDescendant(cf => cf.ByName("Minutes waiting before an alert")));
+
+        // Turning the alert off turns its minutes off too.
+        offline.Patterns.Toggle.Pattern.Toggle();
+        FlaUI.Core.Tools.Retry.WhileTrue(() => minutes.IsEnabled, TimeSpan.FromSeconds(3));
+        Assert.False(minutes.IsEnabled);
+    }
+
+    [Fact]
+    public void Panel_shows_runner_health_per_label_in_words()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var summary = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(e => e.Name)
+            .FirstOrDefault(n => n.StartsWith("Runner summary:", StringComparison.Ordinal));
+        _output.WriteLine(summary);
+        Assert.NotNull(summary);
+        Assert.Contains("xcode-16: 1 offline", summary, StringComparison.Ordinal);
+        Assert.Contains("linux-large, docker: 2 busy, 2 idle", summary, StringComparison.Ordinal);
+        Assert.Contains("1 run waits for a runner for more than 10 minutes", summary, StringComparison.Ordinal);
+
+        var scanner = ScannerFactory.CreateScanner(Config.Builder.ForProcessId(_process!.Id).Build());
+        var errors = scanner.Scan(null).WindowScanOutputs.SelectMany(w => w.Errors).ToList();
+        foreach (var e in errors) _output.WriteLine($"{e.Rule.ID}: {e.Element.Properties?.GetValueOrDefault("Name")}");
+        Assert.Empty(errors);
+    }
+
+    [Fact]
     public void Settings_offers_an_update_channel()
     {
         var settings = Start("settings", "Settings - RunnerTray");

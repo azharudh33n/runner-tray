@@ -53,7 +53,10 @@ internal sealed class Toasts
     /// Shows the message as a toast. False when that failed and the caller must show a balloon instead
     /// (the reason is logged). True also when the user turned RunnerTray's notifications off in Windows.
     /// </summary>
-    public bool Show(NotificationMessage message, bool sound)
+    /// <param name="message">Title, text, and the run for the buttons.</param>
+    /// <param name="sound">Play the Windows notification sound.</param>
+    /// <param name="important">A failure or warning: the toast stays on screen longer (about 25 seconds instead of 7).</param>
+    public bool Show(NotificationMessage message, bool sound, bool important = false)
     {
         try
         {
@@ -85,6 +88,11 @@ internal sealed class Toasts
             }
 
             builder.AddAudio(new ToastAudio { Silent = !sound });
+            if (important)
+            {
+                builder.SetToastDuration(ToastDuration.Long);
+            }
+
             var content = builder.GetToastContent();
             content.Launch = new ToastCommand(ToastAction.Open, message.Url).Format();
             notifier.Show(new ToastNotification(content.GetXml()) { ExpirationTime = DateTimeOffset.Now.AddDays(1) });

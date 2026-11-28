@@ -49,6 +49,19 @@ public sealed class AppConfig
     /// <summary>Runner work folder inside those containers.</summary>
     public string DockerWorkDir { get; set; } = "/actions-runner/_work";
 
+    /// <summary>Alert when a self-hosted runner that was online is offline for more than RunnerOfflineMinutes.</summary>
+    public bool AlertRunnerOffline { get; set; } = true;
+
+    public int RunnerOfflineMinutes { get; set; } = 5;
+
+    /// <summary>Alert when a run waits for a runner for more than JobWaitingMinutes.</summary>
+    public bool AlertJobWaiting { get; set; } = true;
+
+    public int JobWaitingMinutes { get; set; } = 10;
+
+    /// <summary>Alert when a runner container on this PC stops while it runs a job.</summary>
+    public bool AlertContainerStopped { get; set; } = true;
+
     public bool NotifyOnFailure { get; set; } = true;
 
     public bool NotifyOnSuccess { get; set; }
@@ -85,6 +98,9 @@ public sealed class AppConfig
 
     /// <summary>Update channel: "stable", or "beta" to also get GitHub pre-releases (installed version only).</summary>
     public string UpdateChannel { get; set; } = UpdateChannels.Stable;
+
+    /// <summary>Longest limit for runner alerts: one day.</summary>
+    public const int MaxAlertMinutes = 1440;
 
     public static string Dir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RunnerTray");
@@ -165,6 +181,8 @@ public sealed class AppConfig
         RunnerNameFilter = (RunnerNameFilter ?? "").Trim();
         DockerJobLabel = (DockerJobLabel ?? "").Trim();
         DockerWorkDir = string.IsNullOrWhiteSpace(DockerWorkDir) ? "/actions-runner/_work" : DockerWorkDir.Trim();
+        RunnerOfflineMinutes = Math.Clamp(RunnerOfflineMinutes, 1, MaxAlertMinutes);
+        JobWaitingMinutes = Math.Clamp(JobWaitingMinutes, 1, MaxAlertMinutes);
         MutedWorkflows = (MutedWorkflows ?? new List<string>()).Select(m => (m ?? "").Trim().Trim('/').Trim()).Where(m => m.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (NotificationsPausedUntil is { } until && until > DateTimeOffset.Now.AddDays(7))
         {
