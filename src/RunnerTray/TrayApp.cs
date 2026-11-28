@@ -690,6 +690,7 @@ internal sealed class TrayApp : ApplicationContext
         _services.Source.ResetIdentity();
         SnapshotStore.Delete();
         _notified = NotificationMemory.Empty;
+        _health = RunnerHealthMemory.Empty;
         UpdateSignInItem();
         RefreshNow();
     }
@@ -761,6 +762,9 @@ internal sealed class TrayApp : ApplicationContext
         _services?.Source.UpdateConfig(config);
         _services?.Api.ClearCache();
         _notified = NotificationMemory.Empty;
+
+        // _health is kept: RunnerHealth starts over by itself when the owner, Docker label or a runner alert
+        // setting changes (RunnerHealthMemory.Scope), so a theme or shortcut change does not lose offline runners.
         RefreshNow();
         _ = RefreshLocalAsync();
         if (channelChanged) _ = CheckUpdatesAsync(); // forgets the old channel's update, then checks the new one
