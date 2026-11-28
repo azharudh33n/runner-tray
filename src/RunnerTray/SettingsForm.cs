@@ -49,6 +49,11 @@ internal sealed class SettingsForm : Form
         new() { Text = "Othe&r", AutoSize = true },
     };
     private readonly ComboBox _hotkey = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _theme = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _groupRuns = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly CheckBox _compactRows = new() { Text = "&Compact rows (one line per run)", AutoSize = true };
+    private static readonly string[] ThemeValues = { ThemeModes.System, ThemeModes.Light, ThemeModes.Dark };
+    private static readonly string[] GroupValues = { RunGroupings.None, RunGroupings.Repository, RunGroupings.Status };
     private readonly CheckBox _startup = new() { Text = "Start with &Windows", AutoSize = true };
     private readonly CheckBox _autoUpdate = new() { Text = "Install &updates automatically", AutoSize = true };
     private readonly ComboBox _channel = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -218,6 +223,18 @@ internal sealed class SettingsForm : Form
 
         var general = Page("General");
         Row(general, "Shortcut &key:", _hotkey, "Opens or closes the panel from anywhere.");
+
+        // Appearance: a small group, so the General tab stays short.
+        var appearance = new GroupBox { Text = "Appearance", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill, Padding = new Padding(8, 4, 8, 4), Margin = new Padding(0, 6, 0, 6) };
+        var look = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Dock = DockStyle.Fill };
+        look.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        look.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(200)));
+        appearance.Controls.Add(look);
+        Row(look, "&Theme:", _theme);
+        Row(look, "Group runs &by:", _groupRuns);
+        Check(look, _compactRows);
+        general.Controls.Add(appearance);
+        general.SetColumnSpan(appearance, 2);
         Check(general, _startup);
         if (startup == StartupState.DisabledInWindows)
         {
@@ -277,6 +294,11 @@ internal sealed class SettingsForm : Form
         var hotkey = string.IsNullOrEmpty(_config.Hotkey) ? HotkeyOff : _config.Hotkey;
         if (!_hotkey.Items.Contains(hotkey)) _hotkey.Items.Add(hotkey); // a shortcut written in the settings file
         _hotkey.SelectedItem = hotkey;
+        _theme.Items.AddRange(new object[] { "System (follow Windows)", "Light", "Dark" });
+        _theme.SelectedIndex = Math.Max(0, Array.IndexOf(ThemeValues, _config.Theme));
+        _groupRuns.Items.AddRange(new object[] { "None", "Repository", "Status" });
+        _groupRuns.SelectedIndex = Math.Max(0, Array.IndexOf(GroupValues, _config.GroupRunsBy));
+        _compactRows.Checked = _config.CompactRows;
         _refresh.Value = _config.RefreshSeconds;
         _runners.Checked = _config.ShowSelfHostedRunners;
         _runnerFilter.Text = _config.RunnerNameFilter;
@@ -327,6 +349,9 @@ internal sealed class SettingsForm : Form
             _config.OnlyMyRuns = _onlyMine.Checked;
             _config.PinnedRepos = SplitList(_pinned.Text);
             _config.Hotkey = _hotkey.SelectedItem is string picked && picked != HotkeyOff ? picked : "";
+            _config.Theme = ThemeValues[Math.Max(0, _theme.SelectedIndex)];
+            _config.GroupRunsBy = GroupValues[Math.Max(0, _groupRuns.SelectedIndex)];
+            _config.CompactRows = _compactRows.Checked;
             _config.RefreshSeconds = (int)_refresh.Value;
             _config.ShowSelfHostedRunners = _runners.Checked;
             _config.RunnerNameFilter = _runnerFilter.Text;

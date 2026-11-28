@@ -8,12 +8,18 @@ internal sealed class PopupForm : Form
     private readonly Label _title;
     private readonly Label _status;
     private readonly Button _refresh;
+    private readonly Button _searchButton;
+    private readonly PictureBox? _brand;
+    private readonly TableLayoutPanel _searchBar;
+    private readonly Panel _searchBorder;
+    private readonly TextBox _search;
     private readonly SummaryControl _summary;
     private readonly Banner _banner;
     private readonly Panel _viewport;
     private readonly FlowLayoutPanel _list;
     private readonly System.Windows.Forms.Timer _tick;
     private readonly ToolTip _tips = new() { ShowAlways = true, AutoPopDelay = 15000 };
+    private readonly ToolTip _headerTips = new() { ShowAlways = true, AutoPopDelay = 15000 };
 
     private readonly List<RowControl> _noticeRows = new();
     private Snapshot? _snapshot;
@@ -24,6 +30,9 @@ internal sealed class PopupForm : Form
     private RunInfo? _jobsReadFor;
     private RunDetails? _details;
     private int _jobsLoad;
+    private string _groupBy = RunGroupings.None;
+    private bool _compactRows;
+    private int _matches;
 
     public event EventHandler? RefreshRequested;
 
@@ -82,46 +91,52 @@ internal sealed class PopupForm : Form
         var header = new TableLayoutPanel
         {
             Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 3,
-            BackColor = Theme.Bg, Padding = new Padding(14, 10, 10, 6),
+            BackColor = Theme.Bg, Padding = new Padding(14, 10, 10, 6), TabIndex = 0,
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        _title = new Label { Text = "RunnerTray", Font = Theme.Title, AutoSize = true, UseMnemonic = false, ForeColor = Theme.Fg, Margin = new Padding(0, 2, 0, 0) };
+        // A long owner name ends with "…"; the full title is in the tooltip and the accessible name.
+        _title = new Label
+        {
+            Text = "RunnerTray", Font = Theme.Title, AutoSize = false, AutoEllipsis = true, UseMnemonic = false, ForeColor = Theme.Fg,
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(0, 2, 0, 0), AccessibleName = "RunnerTray",
+        };
+        _title.Height = _title.PreferredHeight;
 
-        // The RunnerTray mark, then the title, side by side.
-        var titleRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg };
+        // The RunnerTray mark, then the title, side by side. The title gets the room the buttons leave.
+        var titleRow = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, RowCount = 1, Margin = Padding.Empty, BackColor = Theme.Bg,
+        };
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        titleRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         if (BrandMark(LogicalToDeviceUnits(Theme.Scaled(24))) is { } mark)
         {
-            titleRow.Controls.Add(new PictureBox
+            _brand = new PictureBox
             {
                 Image = mark, SizeMode = PictureBoxSizeMode.AutoSize, Margin = new Padding(0, 4, 8, 0),
                 AccessibleRole = AccessibleRole.Graphic, AccessibleName = "RunnerTray logo",
-            });
+            };
+            titleRow.Controls.Add(_brand, 0, 0);
         }
 
-        titleRow.Controls.Add(_title);
-        _refresh = new Button
-        {
-            Text = "⟳  Refresh", AutoSize = true, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Fg, BackColor = Theme.Surface,
-            Font = Theme.Small, Cursor = Cursors.Hand, AccessibleName = "Refresh now", Padding = new Padding(4, 1, 4, 1),
-            MinimumSize = new Size(Theme.Scaled(28), Theme.Scaled(28)),
-        };
-        _refresh.FlatAppearance.BorderColor = Theme.Border;
-        _refresh.FlatAppearance.MouseOverBackColor = Theme.Hover;
-        _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
-
-        var settings = new Button
-        {
-            Text = "⚙", AutoSize = false, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Fg, BackColor = Theme.Surface,
-            Font = Theme.Small, Cursor = Cursors.Hand, AccessibleName = "Settings", Padding = Padding.Empty,
-            Size = new Size(Theme.Scaled(30), _refresh.PreferredSize.Height), Margin = new Padding(0, 3, 6, 3),
-        };
-        settings.FlatAppearance.BorderColor = Theme.Border;
-        settings.FlatAppearance.MouseOverBackColor = Theme.Hover;
+        titleRow.Controls.Add(_title, 1, 0);
+        // Three square icon buttons, so a long owner name keeps as much room as it can.
+        var buttonSize = LogicalToDeviceUnits(Theme.Scaled(30));
+        _searchButton = IconButton("", "Search runs (Ctrl+F)", buttonSize);
+        _searchButton.Click += (_, _) => OpenSearch();
+        var settings = IconButton("", "Settings", buttonSize);
         settings.Click += (_, _) => BannerActionRequested?.Invoke(this, BannerAction.Settings);
-        new ToolTip().SetToolTip(settings, "Settings");
-        var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg };
+        _refresh = IconButton("", "Refresh now (F5)", buttonSize);
+        _refresh.AccessibleName = "Refresh now";
+        _refresh.Margin = new Padding(0, 3, 0, 3);
+        _refresh.Click += (_, _) => RefreshRequested?.Invoke(this, EventArgs.Empty);
+        var buttons = new FlowLayoutPanel
+        {
+            AutoSize = true, WrapContents = false, Margin = Padding.Empty, BackColor = Theme.Bg, Anchor = AnchorStyles.Top | AnchorStyles.Right,
+        };
+        buttons.Controls.Add(_searchButton);
         buttons.Controls.Add(settings);
         buttons.Controls.Add(_refresh);
 
@@ -135,12 +150,53 @@ internal sealed class PopupForm : Form
         header.Controls.Add(_summary, 0, 2);
         header.SetColumnSpan(_summary, 2);
 
-        _banner = new Banner { Dock = DockStyle.Top, Visible = false };
+        _banner = new Banner { Dock = DockStyle.Top, Visible = false, TabIndex = 1 };
         _banner.ActionClicked += (_, a) => BannerActionRequested?.Invoke(this, a);
+
+        // Search box above the list: hidden until Ctrl+F or the search button. Filters the recent runs as you type.
+        _search = new TextBox
+        {
+            BorderStyle = BorderStyle.None, BackColor = Theme.Surface, ForeColor = Theme.Fg, Font = Theme.Body, Dock = DockStyle.Top,
+            AccessibleName = "Search runs",
+            AccessibleDescription = "Filters the recent runs by repository, workflow, branch, actor or commit text. Esc clears the search.",
+        };
+        _search.TextChanged += (_, _) => OnSearchChanged();
+        var searchInner = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Surface, Padding = new Padding(6, 4, 6, 4), Margin = Padding.Empty };
+        searchInner.Controls.Add(_search);
+
+        // A 1-pixel border in the muted text colour (at least 4.5:1), in the focus colour while the box has focus.
+        _searchBorder = new Panel
+        {
+            Dock = DockStyle.Fill, BackColor = Theme.Muted, Padding = new Padding(1), Margin = new Padding(0, 0, 6, 0),
+            Height = _search.PreferredHeight + 10,
+        };
+        _searchBorder.Controls.Add(searchInner);
+        _search.GotFocus += (_, _) => _searchBorder.BackColor = Theme.Focus;
+        _search.LostFocus += (_, _) => _searchBorder.BackColor = Theme.Muted;
+
+        var searchLabel = new Label
+        {
+            Text = "Search:", AutoSize = true, UseMnemonic = false, ForeColor = Theme.Muted, Font = Theme.Small,
+            Anchor = AnchorStyles.Left, Margin = new Padding(0, 0, 6, 0),
+        };
+        var closeSearch = IconButton("", "Close search (Esc)", _search.PreferredHeight + 10);
+        closeSearch.Margin = Padding.Empty;
+        closeSearch.Click += (_, _) => CloseSearch();
+        _searchBar = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, RowCount = 1, Visible = false, BackColor = Theme.Bg,
+            Padding = new Padding(14, 2, 10, 8), TabIndex = 2,
+        };
+        _searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        _searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _searchBar.Controls.Add(searchLabel, 0, 0);
+        _searchBar.Controls.Add(_searchBorder, 1, 0);
+        _searchBar.Controls.Add(closeSearch, 2, 0);
 
         // The list is wider than its viewport, so the light Windows scrollbar is clipped away.
         // Scrolling works with the mouse wheel, and keyboard focus scrolls the focused row into view.
-        _viewport = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+        _viewport = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, TabIndex = 3 };
         _list = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.TopDown, WrapContents = false, Location = Point.Empty,
@@ -150,8 +206,9 @@ internal sealed class PopupForm : Form
         _viewport.Controls.Add(_list);
         _viewport.Resize += (_, _) => FitRows();
 
-        // Docking runs in reverse order of adding: header first, then error, then the list fills the rest.
+        // Docking runs in reverse order of adding: header first, then the banner, then search, then the list fills the rest.
         Controls.Add(_viewport);
+        Controls.Add(_searchBar);
         Controls.Add(_banner);
         Controls.Add(header);
 
@@ -230,6 +287,12 @@ internal sealed class PopupForm : Form
         // Windows 11: rounded corners and a border colour.
         var round = 2;
         _ = DwmSetWindowAttribute(Handle, 33, ref round, sizeof(int));
+        SetWindowBorder();
+    }
+
+    private void SetWindowBorder()
+    {
+        if (!IsHandleCreated) return;
         var border = ColorTranslator.ToWin32(Theme.Border);
         _ = DwmSetWindowAttribute(Handle, 34, ref border, sizeof(int));
     }
@@ -238,6 +301,7 @@ internal sealed class PopupForm : Form
     {
         base.OnVisibleChanged(e);
         _tick.Enabled = Visible;
+        if (!Visible && _searchBar.Visible) CloseSearch(); // the panel opens again with the full list
     }
 
     protected override void OnDeactivate(EventArgs e)
@@ -255,8 +319,21 @@ internal sealed class PopupForm : Form
         switch (keyData)
         {
             case Keys.Escape:
+                // The first Esc clears and closes the search; the next one closes the panel.
+                if (_searchBar.Visible)
+                {
+                    CloseSearch();
+                    return true;
+                }
+
                 Hide();
                 LastHidden = DateTime.Now;
+                return true;
+            case Keys.Control | Keys.F:
+                OpenSearch();
+                return true;
+            case Keys.Down when _search.Focused:
+                FocusFirstRun();
                 return true;
             case Keys.F5:
                 RefreshRequested?.Invoke(this, EventArgs.Empty);
@@ -281,6 +358,8 @@ internal sealed class PopupForm : Form
             ? _expandedRun
             : _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.Focused)?.Tag as long?;
         _list.SuspendLayout();
+        // Hide a tooltip that is showing: its row goes away, and a tooltip without a row has no text for screen readers.
+        _tips.Active = false;
         _tips.RemoveAll();
         _details = null;
         while (_list.Controls.Count > 0)
@@ -292,9 +371,9 @@ internal sealed class PopupForm : Form
 
         if (s is not null)
         {
-            _title.Text = $"RunnerTray  ·  {s.Owner}";
+            SetTitle($"RunnerTray  ·  {s.Owner}");
             _status.Text = (s.Stale && s.DataAt is { } dataAt ? $"Showing data from {dataAt.ToLocalTime():HH:mm}" : $"Updated {s.At.ToLocalTime():HH:mm:ss}")
-                           + $"   ·   {s.Runs.Count} recent runs   ·   F5 refresh, Esc close";
+                           + $"   ·   {s.Runs.Count} recent runs   ·   F5 refresh, Ctrl+F search, Esc close";
 
             var running = s.Runs.Count(r => r.State == RunState.Running);
             var queued = s.Runs.Count(r => r.State == RunState.Queued);
@@ -343,7 +422,7 @@ internal sealed class PopupForm : Form
                 var started = j.Started;
                 AddRow(new RowControl
                 {
-                    Dot = Theme.Blue, Glyph = Glyph.Play, Live = true, StateWords = "Running on this machine",
+                    Dot = Theme.Blue, Glyph = Glyph.Play, Live = true, Compact = _compactRows, StateWords = "Running on this machine",
                     Title = j.Repo ?? "(checking out)", Subtitle = j.Job ?? "",
                     RightText = () => started is null ? "" : Theme.Elapsed(started.Value),
                     RightWords = () => started is null ? "" : Theme.ElapsedWords(started.Value),
@@ -365,14 +444,18 @@ internal sealed class PopupForm : Form
         if (s is not null)
         {
             // 2. Recent runs.
-            var shown = RunLogic.Visible(s.Runs, _hidePassing);
-            var hidden = s.Runs.Count - shown.Count;
-            AddSection(hidden > 0 ? $"RECENT RUNS   {hidden} passing hidden" : "RECENT RUNS");
+            var visible = RunLogic.Visible(s.Runs, _hidePassing);
+            var hidden = s.Runs.Count - visible.Count;
+            var query = _search.Text.Trim();
+            var shown = RunView.Search(visible, query);
+            _matches = shown.Count;
+            AddSection(query.Length > 0 ? $"RECENT RUNS   {shown.Count} of {visible.Count} match"
+                : hidden > 0 ? $"RECENT RUNS   {hidden} passing hidden" : "RECENT RUNS");
             if (FilterNote is not null)
             {
                 _list.Controls.Add(new Label
                 {
-                    Text = FilterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false, UseMnemonic = false,
+                    Text = FilterNote, Font = Theme.Small, ForeColor = Theme.Muted, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
                     Height = LogicalToDeviceUnits(Theme.Scaled(22)), Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, 0),
                     Margin = Padding.Empty, AccessibleRole = AccessibleRole.StaticText, AccessibleName = FilterNote,
                 });
@@ -382,14 +465,20 @@ internal sealed class PopupForm : Form
             {
                 AddRow(new RowControl { Compact = true, Title = "No runs yet", Subtitle = FilterNote is null ? "in the watched repositories" : "that match the filters" });
             }
+            else if (shown.Count == 0 && query.Length > 0)
+            {
+                AddRow(new RowControl { Compact = true, Title = $"No runs match \"{query}\"", Subtitle = "Esc clears the search" });
+            }
             else if (shown.Count == 0)
             {
                 AddRow(new RowControl { Compact = true, Title = "All recent runs passed", Subtitle = "passing runs are hidden" });
             }
 
             var insights = s.Insights;
-            foreach (var r in shown)
+            var groups = shown.Count == 0 ? new List<RunGroup>() : RunView.Group(shown, _groupBy);
+            foreach (var (group, r) in groups.SelectMany(g => g.Runs.Select(run => (g, run))))
             {
+                if (group.Title.Length > 0 && ReferenceEquals(group.Runs[0], r)) AddGroupHeader(group);
                 var run = r;
                 var start = run.Started ?? run.Created;
                 var running = run.State == RunState.Running;
@@ -403,14 +492,16 @@ internal sealed class PopupForm : Form
                     Title = $"{run.Repo}  ·  {run.Workflow}",
                     Subtitle = $"{run.Branch}   ·   {EventName(run.Event)}   ·   {run.Actor}",
                     Description = string.Join("\n", new[] { run.Message, brokenBy }.Where(t => !string.IsNullOrEmpty(t))),
-                    RightText = () => running ? Theme.Elapsed(start) : Theme.Age(run.Updated),
+                    RightText = () => running ? Theme.Elapsed(start)
+                        : run.State == RunState.Queued ? RunnerHealth.WaitingText(run, DateTimeOffset.Now) : Theme.Age(run.Updated),
                     RightDetail = () => running ? insights.Estimate(run, DateTimeOffset.Now)?.Text ?? "" : "",
                     RightWords = () => running
                         ? Theme.ElapsedWords(start) + (insights.Estimate(run, DateTimeOffset.Now) is { } e ? $", {e.Words}" : "")
-                        : Theme.Age(run.Updated),
+                        : run.State == RunState.Queued ? RunnerHealth.WaitingText(run, DateTimeOffset.Now) : Theme.Age(run.Updated),
                     Url = run.Url,
                     Expandable = true,
                     Expanded = run.Id == _expandedRun,
+                    Compact = _compactRows,
                     Tag = run.Id,
                 };
                 row.ToggleRequested += (_, _) => ToggleDetails(row, run);
@@ -461,6 +552,7 @@ internal sealed class PopupForm : Form
 
         FitRows();
         _list.ResumeLayout();
+        _tips.Active = true;
         if (hadFocus && Visible)
         {
             var same = _list.Controls.OfType<RowControl>().FirstOrDefault(r => focusRun is not null && Equals(r.Tag, focusRun));
@@ -633,21 +725,155 @@ internal sealed class PopupForm : Form
     {
         _list.Controls.Add(new Label
         {
-            Text = text, Font = Theme.Section, ForeColor = Theme.Muted, AutoSize = false, UseMnemonic = false,
+            Text = text, Font = Theme.Section, ForeColor = Theme.Muted, AutoSize = false, AutoEllipsis = true, UseMnemonic = false,
             Height = LogicalToDeviceUnits(Theme.Scaled(30)), TextAlign = ContentAlignment.BottomLeft,
             Padding = new Padding(LogicalToDeviceUnits(6), 0, 0, LogicalToDeviceUnits(4)), Margin = Padding.Empty,
             AccessibleRole = AccessibleRole.StaticText,
         });
     }
 
+    /// <summary>
+    /// A group header in Recent runs. Not focusable, so Tab and the arrow keys go from run to run, top to bottom;
+    /// screen readers read it, for example "Repository atlas-mobile, 3 runs".
+    /// </summary>
+    private void AddGroupHeader(RunGroup group)
+    {
+        _list.Controls.Add(new Label
+        {
+            Text = $"{group.Title}  ·  {group.Runs.Count}", Font = Theme.Group, ForeColor = Theme.Fg, AutoSize = false, AutoEllipsis = true,
+            UseMnemonic = false, Height = LogicalToDeviceUnits(Theme.Scaled(26)), TextAlign = ContentAlignment.BottomLeft,
+            Padding = new Padding(LogicalToDeviceUnits(Theme.Scaled(10)), 0, 0, LogicalToDeviceUnits(3)), Margin = Padding.Empty,
+            AccessibleRole = AccessibleRole.StaticText, AccessibleName = group.Spoken,
+        });
+    }
+
     private void AddRow(RowControl row)
     {
-        row.Height = LogicalToDeviceUnits(Theme.Scaled(row.Compact ? 34 : 48));
+        var height = _compactRows ? 32 : row.Compact ? 34 : 48;
+        row.Height = LogicalToDeviceUnits(Theme.Scaled(height));
         _list.Controls.Add(row);
-        if (!string.IsNullOrEmpty(row.Description))
+
+        // A tooltip with the full text when the row has a description or a long name that ends with "…".
+        if (!string.IsNullOrEmpty(row.Description) || IsCut(row))
         {
-            _tips.SetToolTip(row, $"{row.Title}\n{row.Description}");
+            _tips.SetToolTip(row, string.Join("\n", new[] { row.Title, row.Subtitle, row.Description }.Where(t => !string.IsNullOrEmpty(t))));
         }
+    }
+
+    /// <summary>True when the title or subtitle is probably too long for the row (badge, time and chevron take the rest).</summary>
+    private bool IsCut(RowControl row)
+    {
+        var room = _viewport.ClientSize.Width - _list.Padding.Horizontal - LogicalToDeviceUnits(Theme.Scaled(150));
+        var oneLine = row.Compact || string.IsNullOrEmpty(row.Subtitle);
+        var title = TextRenderer.MeasureText(row.Title, oneLine ? Theme.Body : Theme.Strong).Width;
+        var subtitle = TextRenderer.MeasureText(row.Subtitle, Theme.Small).Width;
+        return oneLine ? title + subtitle > room : Math.Max(title, subtitle) > room;
+    }
+
+    // ---------- search ----------
+
+    private void OpenSearch()
+    {
+        _searchBar.Visible = true;
+        _search.Focus();
+        _search.SelectAll();
+    }
+
+    /// <summary>Clears the search and hides the box. The focus goes back to the list when the box had it.</summary>
+    private void CloseSearch()
+    {
+        var hadFocus = _searchBar.ContainsFocus;
+        _search.Text = "";
+        _searchBar.Visible = false;
+        if (hadFocus && Visible) FocusFirst();
+    }
+
+    private void OnSearchChanged()
+    {
+        if (_snapshot is null) return;
+        Rebuild();
+        if (_search.Text.Trim().Length > 0) Announce(_search, RunView.MatchWords(_matches));
+    }
+
+    private void FocusFirstRun() => _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.TabStop)?.Focus();
+
+    // ---------- appearance ----------
+
+    /// <summary>
+    /// Applies the Theme, GroupRunsBy and CompactRows settings. Called again when Windows changes its app mode or
+    /// high contrast: the panel changes colours at once, without being built again.
+    /// </summary>
+    public void ApplyAppearance(string theme, string groupBy, bool compactRows)
+    {
+        var before = Theme.Swatches();
+        var recolor = Theme.Use(theme);
+        var relist = recolor || groupBy != _groupBy || compactRows != _compactRows;
+        _groupBy = groupBy;
+        _compactRows = compactRows;
+        if (recolor)
+        {
+            Recolor(this, before, Theme.Swatches());
+            if (_brand is not null)
+            {
+                var old = _brand.Image;
+                _brand.Image = BrandMark(LogicalToDeviceUnits(Theme.Scaled(24)));
+                old?.Dispose();
+            }
+
+            SetWindowBorder();
+        }
+
+        if (relist) Rebuild();
+        if (recolor) Invalidate(true);
+    }
+
+    /// <summary>Gives each control the colour at the same place in the new palette. Other colours stay.</summary>
+    private static void Recolor(Control control, Color[] from, Color[] to)
+    {
+        Color Map(Color c)
+        {
+            if (c.A == 0) return c;
+            var i = Array.FindIndex(from, f => f.ToArgb() == c.ToArgb());
+            return i >= 0 ? to[i] : c;
+        }
+
+        control.BackColor = Map(control.BackColor);
+        control.ForeColor = Map(control.ForeColor);
+        if (control is Button { FlatStyle: FlatStyle.Flat } button)
+        {
+            button.FlatAppearance.BorderColor = Map(button.FlatAppearance.BorderColor);
+            button.FlatAppearance.MouseOverBackColor = Map(button.FlatAppearance.MouseOverBackColor);
+        }
+        else if (control is LinkLabel link)
+        {
+            link.LinkColor = Map(link.LinkColor);
+            link.ActiveLinkColor = Map(link.ActiveLinkColor);
+            link.VisitedLinkColor = Map(link.VisitedLinkColor);
+        }
+
+        foreach (Control child in control.Controls) Recolor(child, from, to);
+    }
+
+    private void SetTitle(string text)
+    {
+        _title.Text = text;
+        _title.AccessibleName = text;
+        _headerTips.SetToolTip(_title, text);
+    }
+
+    /// <summary>A small square header button with an icon, a tooltip, and the same words for screen readers.</summary>
+    private Button IconButton(string glyph, string words, int size)
+    {
+        var button = new Button
+        {
+            Text = glyph, AutoSize = false, FlatStyle = FlatStyle.Flat, ForeColor = Theme.Fg, BackColor = Theme.Surface,
+            Font = Theme.Icon, Cursor = Cursors.Hand, AccessibleName = words, UseMnemonic = false,
+            Padding = Padding.Empty, Size = new Size(size, size), Margin = new Padding(0, 3, 6, 3),
+        };
+        button.FlatAppearance.BorderColor = Theme.Border;
+        button.FlatAppearance.MouseOverBackColor = Theme.Hover;
+        _headerTips.SetToolTip(button, words);
+        return button;
     }
 
     protected override void Dispose(bool disposing)
@@ -655,6 +881,7 @@ internal sealed class PopupForm : Form
         if (disposing)
         {
             _tips.Dispose();
+            _headerTips.Dispose();
         }
 
         base.Dispose(disposing);
@@ -687,7 +914,22 @@ internal sealed class PopupForm : Form
         using var stream = typeof(PopupForm).Assembly.GetManifestResourceStream($"RunnerTray.TrayIcons.brand-{pick}.png");
         if (stream is null || Theme.HighContrast) return null;
         using var src = new Bitmap(stream);
-        return new Bitmap(src, size, size);
+        var mark = new Bitmap(src, size, size);
+        if (Theme.IsLight)
+        {
+            // The mark is white and orange, made for dark backgrounds: draw the white part in the text colour.
+            var ink = Theme.Fg;
+            for (var y = 0; y < mark.Height; y++)
+            {
+                for (var x = 0; x < mark.Width; x++)
+                {
+                    var p = mark.GetPixel(x, y);
+                    if (p.A > 0 && p.R > 200 && p.G > 200 && p.B > 200) mark.SetPixel(x, y, Color.FromArgb(p.A, ink));
+                }
+            }
+        }
+
+        return mark;
     }
 
     [DllImport("dwmapi.dll")]

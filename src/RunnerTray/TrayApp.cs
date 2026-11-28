@@ -57,6 +57,7 @@ internal sealed class TrayApp : ApplicationContext
         _popup.RefreshRequested += (_, _) => RefreshNow();
         _popup.BannerActionRequested += (_, a) => OnBannerAction(a);
         _popup.JobsLoader = (run, ct) => _source!.FetchJobsAsync(run, ct); // _source is set below, before the panel can open.
+        ApplyAppearance();
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
         if (options.Demo)
@@ -311,10 +312,12 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     // Taskbar theme (dark or light) or display scale changed: redraw the tray icon to match.
+    // Also the app mode (light or dark) and high contrast: the panel follows them.
     private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => Post(() =>
     {
         Icons.Reset();
         UpdateIcon();
+        ApplyAppearance();
     });
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) => Post(() =>
@@ -741,6 +744,7 @@ internal sealed class TrayApp : ApplicationContext
         _config = config;
         _popup.ConfigError = config.LoadError;
         _popup.HidePassingRuns = config.HidePassingRuns;
+        ApplyAppearance();
         ApplyHotkey();
         _services?.Source.UpdateConfig(config);
         _services?.Api.ClearCache();
@@ -749,6 +753,9 @@ internal sealed class TrayApp : ApplicationContext
         _ = RefreshLocalAsync();
         if (channelChanged) _ = CheckUpdatesAsync(); // forgets the old channel's update, then checks the new one
     }
+
+    /// <summary>Panel theme, groups and row size from the settings; the theme can follow Windows.</summary>
+    private void ApplyAppearance() => _popup.ApplyAppearance(_config.Theme, _config.GroupRunsBy, _config.CompactRows);
 
     /// <summary>Registers the shortcut from the settings. When Windows refuses it, says so once for that shortcut.</summary>
     private void ApplyHotkey()

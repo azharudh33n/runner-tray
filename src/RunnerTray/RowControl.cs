@@ -188,7 +188,7 @@ internal sealed class RowControl : Control
         var rightSize = TextRenderer.MeasureText(g, right, Theme.Small);
         var detail = Compact || string.IsNullOrEmpty(Subtitle) ? "" : RightDetail();
         var textX = (int)S(36);
-        var textW = rightEdge - textX - rightSize.Width - (int)S(6);
+        var textW = Math.Max(0, rightEdge - textX - rightSize.Width - (int)S(6)); // long names end with "…" before the time column
         const TextFormatFlags flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
 
         if (Compact || string.IsNullOrEmpty(Subtitle))
@@ -213,7 +213,7 @@ internal sealed class RowControl : Control
             {
                 // Two lines on the right: the value next to the title, the detail next to the subtitle.
                 var detailSize = TextRenderer.MeasureText(g, detail, Theme.Small);
-                var subW = rightEdge - textX - detailSize.Width - (int)S(6);
+                var subW = Math.Max(0, rightEdge - textX - detailSize.Width - (int)S(6));
                 TextRenderer.DrawText(g, Subtitle, Theme.Small, new Rectangle(textX, top + lineH, subW, subH), muted, flags);
                 TextRenderer.DrawText(g, right, Theme.Small, new Rectangle(rightEdge - rightSize.Width, top, rightSize.Width, lineH), rightColor,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.NoPrefix);

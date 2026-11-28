@@ -74,11 +74,11 @@ applies to a desktop app.
 | WCAG | What RunnerTray does |
 |---|---|
 | 1.4.1 Use of colour | Every status has a shape (check, cross, play, clock, dash, exclamation mark) and words, not only a colour. |
-| 1.4.3 Contrast (minimum) | All text has a contrast ratio of at least 4.5:1. Body text is 16:1, secondary text 6.1:1. |
-| 1.4.11 Non-text contrast | Status badges and the focus ring have at least 3:1 against the background. |
+| 1.4.3 Contrast (minimum) | All text has a contrast ratio of at least 4.5:1, in the dark and the light theme. Body text is about 16:1, secondary text 6.1:1. A unit test checks every colour pair. |
+| 1.4.11 Non-text contrast | Status badges, their shapes, the search box border and the focus ring have at least 3:1 against the background. |
 | 1.4.4 Resize text | Follows **Settings > Accessibility > Text size** (up to 225%) and display scaling. |
 | 1.4.10 Reflow | The summary line wraps when the text does not fit. |
-| Windows high contrast | In high contrast mode (contrast themes), RunnerTray uses your system colours. |
+| Windows high contrast | In high contrast mode (contrast themes), RunnerTray uses your system colours, whatever the Theme setting. |
 | 2.1.1 Keyboard | Everything works with the keyboard (see [Keyboard](#keyboard)). |
 | 2.4.3, 2.4.7 Focus order and focus visible | Focus moves top to bottom and has a clear ring. |
 | 4.1.2 Name, role, value | Each row tells screen readers its status, repository, workflow, branch, and time, for example "Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8m ago". |
@@ -97,8 +97,9 @@ Every build runs [Axe.Windows](https://github.com/microsoft/axe-windows) on the 
 | Tab, Shift+Tab, Up, Down | Move between runs |
 | Enter or Space | Show or hide the jobs of the selected run; on a runner, open it on GitHub |
 | Ctrl+Enter | Open the selected run on GitHub without showing its jobs |
+| Ctrl+F | Search the recent runs by repository, workflow, branch, actor or commit text; Down moves to the first match |
 | F5 | Refresh now |
-| Esc | Close the panel |
+| Esc | Clear and close the search; when there is no search, close the panel |
 
 ## Install
 
@@ -194,8 +195,9 @@ found an installation on the owner, and if single sign-on is needed.
 | Left-click the tray icon | Open or close the panel (keyboard: see [Keyboard](#keyboard)) |
 | Click a run | Open the run on GitHub |
 | Click a busy runner on this machine | Open the repository's Actions page |
-| **Refresh** in the panel, or F5 | Refresh now |
+| **Refresh** (circle arrow) in the panel, or F5 | Refresh now |
 | **⚙** in the panel | Open Settings |
+| **Search** (magnifier) in the panel, or Ctrl+F | Show only the runs that match the text you type. Screen readers say how many runs match. |
 | Esc, or click elsewhere | Close the panel |
 | Right-click the tray icon | Menu: refresh, sign in or out, open in GitHub, settings, diagnostics, notifications, "Start with Windows: on" or "off", update, exit |
 
@@ -244,6 +246,9 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 | Mute people | none | No notifications for runs started by these GitHub logins, comma-separated. Their runs still show in the panel. |
 | Mute bots | off | No notifications for runs started by bot accounts (logins that end in `[bot]`, for example `dependabot[bot]`). |
 | Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once; pick another or Off. |
+| Theme | System | Panel colours. **System** follows **Settings > Personalization > Colors > Choose your app mode** and changes when Windows does; or **Light** or **Dark**. High contrast mode always uses your system colours. |
+| Group runs by | None | Headers in Recent runs: by **Repository** (in list order) or by **Status** (failed, running, queued, passed, cancelled). |
+| Compact rows | off | Smaller rows, one line per run. |
 | Start with Windows | on (installer), off (portable) | Start RunnerTray when you sign in to Windows. If you turn RunnerTray off in Task Manager's Startup tab, RunnerTray shows that and you can turn it back on. |
 | Install updates automatically | on | Installer and portable zip from a release. |
 | Get updates from | Stable releases | Update channel. **Beta** also installs pre-releases. A change applies at the next update check. Installer and portable zip only. |
@@ -259,7 +264,7 @@ To give your team the same watch list, filters and notification rules:
    and asks before it imports. The new settings apply at once.
 
 The file never contains your sign-in or tokens. Personal settings stay on each PC: shortcut key,
-refresh interval, updates and a notification pause. The Docker label and work folder are in the
+refresh interval, updates, a notification pause, sound, theme, grouping and compact rows. The Docker label and work folder are in the
 file only if you select **Include Docker settings when exporting**. Settings that a version of
 RunnerTray does not know are ignored, so the file also works across versions.
 
