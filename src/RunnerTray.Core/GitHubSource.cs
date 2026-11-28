@@ -108,7 +108,7 @@ public sealed class GitHubSource : IDataSource
                 }
             }
 
-            var access = AccessCheck.FromError(denied, _owner!, _api.Tokens.Kind) ?? _installProblem;
+            var access = AccessCheck.FromError(denied, _owner!, _api.Tokens.Kind, _api.Host) ?? _installProblem;
             _ssoRequired = access?.Kind == AccessProblemKind.SingleSignOn;
 
             if (skipped > 0)
@@ -141,6 +141,7 @@ public sealed class GitHubSource : IDataSource
                 InstallUrl = _installUrl,
                 TokenKind = _api.Tokens.Kind,
                 Access = access,
+                Host = _api.Host,
             };
             _lastGood = snapshot;
             return snapshot;
@@ -148,7 +149,7 @@ public sealed class GitHubSource : IDataSource
         catch (GitHubException ex)
         {
             if (ex.Kind != FailureKind.SignInRequired) Log.Warn($"Refresh failed ({ex.Kind}): {ex.Message}");
-            var access = AccessCheck.FromError(ex, _owner ?? _config.Owner, _api.Tokens.Kind);
+            var access = AccessCheck.FromError(ex, _owner ?? _config.Owner, _api.Tokens.Kind, _api.Host);
             _ssoRequired = access?.Kind == AccessProblemKind.SingleSignOn;
             return Stale(ex.Kind, ex.Message, ex.RetryAt) with { Access = access };
         }
@@ -249,6 +250,7 @@ public sealed class GitHubSource : IDataSource
             RetryAt = retryAt,
             TokenKind = _api.Tokens.Kind,
             Access = null,
+            Host = _api.Host,
         };
     }
 
@@ -316,7 +318,9 @@ public sealed class GitHubSource : IDataSource
 
         ForgetInstallation();
         var since = _now().AddDays(-_config.LookbackDays);
-        var found = _api.Tokens.Kind == TokenKind.SignedIn
+        // The RunnerTray GitHub App exists on github.com only. On a GitHub Enterprise Server the app of the
+        // administrator may be an OAuth app, which has no installations: list the repositories there.
+        var found = _api.Tokens.Kind == TokenKind.SignedIn && GitHubHosts.IsDotCom(_api.Host)
             ? await ReposFromInstallationsAsync(ct)
             : await ReposFromListingAsync(since, ct);
 

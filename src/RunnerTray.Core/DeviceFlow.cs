@@ -7,7 +7,11 @@ namespace RunnerTray;
 public sealed record DeviceCode(string Code, string UserCode, string VerificationUri, TimeSpan ExpiresIn, TimeSpan Interval);
 
 /// <summary>A user access token, with its refresh token when token expiration is on.</summary>
-public sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset? AccessExpires, DateTimeOffset? RefreshExpires);
+public sealed record TokenSet(string AccessToken, string? RefreshToken, DateTimeOffset? AccessExpires, DateTimeOffset? RefreshExpires)
+{
+    /// <summary>True for a personal access token the user pasted. It is never refreshed.</summary>
+    public bool Pasted { get; init; }
+}
 
 public enum DeviceFlowError { Expired, Denied, BadRefreshToken, Disabled, Network, Other }
 
@@ -24,6 +28,8 @@ public sealed class DeviceFlowException : Exception
 /// <summary>
 /// GitHub App device flow. Needs only the public client ID: no client secret, for sign-in and for refresh.
 /// https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app
+/// On a GitHub Enterprise Server the same pages are at https://HOST/login/device/code and so on, with the
+/// client ID of an app that an administrator registered on that server.
 /// </summary>
 public sealed class DeviceFlowClient : IDisposable
 {
@@ -36,19 +42,24 @@ public sealed class DeviceFlowClient : IDisposable
         string clientId,
         HttpMessageHandler? handler = null,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
-        Func<DateTimeOffset>? now = null)
+        Func<DateTimeOffset>? now = null,
+        string? host = null)
     {
         _clientId = clientId;
+        BaseAddress = new Uri(GitHubHosts.Web(host));
         _delay = delay ?? ((t, ct) => Task.Delay(t, ct));
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _http = new HttpClient(handler ?? new SocketsHttpHandler())
         {
-            BaseAddress = new Uri("https://github.com/"),
+            BaseAddress = this.BaseAddress,
             Timeout = TimeSpan.FromSeconds(30),
         };
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("RunnerTray");
     }
+
+    /// <summary>https://github.com/ or https://HOST/: where the sign-in pages are.</summary>
+    public Uri BaseAddress { get; }
 
     /// <summary>Step 1: get a user code to show.</summary>
     public async Task<DeviceCode> StartAsync(CancellationToken ct)

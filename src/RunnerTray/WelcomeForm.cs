@@ -11,7 +11,11 @@ internal sealed record WelcomeOptions(
     Func<IWin32Window, bool> SignIn,
     Func<CancellationToken, Task<OwnerList>> LoadOwners,
     bool StartWithWindows,
-    string CurrentOwner);
+    string CurrentOwner)
+{
+    /// <summary>Opens the account dialog for a GitHub Enterprise Server account over the given window. True when added. Null: no link.</summary>
+    public Func<IWin32Window, bool>? AddEnterpriseAccount { get; init; }
+}
 
 /// <summary>
 /// First start: sign in, choose what to watch, Start with Windows, on one small window.
@@ -102,6 +106,20 @@ internal sealed class WelcomeForm : Form
         _startup.AccessibleDescription = "RunnerTray starts when you sign in to Windows.";
         SyncStartupText();
 
+        // A work account on a GitHub Enterprise Server: the account dialog. Its own section shows in the panel.
+        var enterprise = new LinkLabel
+        {
+            Text = "Add a GitHub &Enterprise Server account", AutoSize = true, Margin = new Padding(0, 8, 0, 0), Visible = options.AddEnterpriseAccount is not null,
+            AccessibleDescription = "Watch a work account on your company's GitHub server too. It gets its own section in the panel.",
+        };
+        enterprise.LinkClicked += (_, _) =>
+        {
+            if (_options.AddEnterpriseAccount?.Invoke(this) == true)
+            {
+                enterprise.Text = "GitHub Enterprise Server account added. Add &another";
+            }
+        };
+
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
         var done = new Button { Text = "&Done", AutoSize = true, DialogResult = DialogResult.OK };
         var skip = new Button { Text = "S&kip", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -116,7 +134,7 @@ internal sealed class WelcomeForm : Form
         {
             intro,
             Heading("1. Sign in"), _status, signInButtons,
-            Heading("2. Choose what to watch"), grid,
+            Heading("2. Choose what to watch"), grid, enterprise,
             Heading("3. Start with Windows"), _startup,
             buttons,
         });

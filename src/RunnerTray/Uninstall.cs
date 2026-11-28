@@ -63,7 +63,7 @@ internal static class Uninstall
     public static void CleanUp(bool keepSettings)
     {
         Try(StartupEntry.CurrentUser.Remove);
-        Try(() => new CredentialManagerStore().Delete("github"));
+        Try(() => AccountSecrets.DeleteAll(new CredentialManagerStore())); // every account's sign-in, also of removed accounts
         Try(() => Toasts.Uninstall(AppFolder));
         Try(() =>
         {

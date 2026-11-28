@@ -242,7 +242,7 @@ public sealed class PullRequestSource
         {
             ex.Headers.TryGetValue("X-Accepted-GitHub-Permissions", out var accepted);
             var name = string.IsNullOrWhiteSpace(accepted) ? permission : AccessCheck.PermissionName(accepted);
-            throw new PermissionMissingException(AccessCheck.PullRequestsPermission(name, _api.Tokens.Kind));
+            throw new PermissionMissingException(AccessCheck.PullRequestsPermission(name, _api.Tokens.Kind, _api.Host));
         }
     }
 

@@ -386,7 +386,7 @@ public static class RunnerHealth
             return null;
         }
 
-        var runnersUrl = snapshot.OwnerIsOrg ? $"https://github.com/organizations/{snapshot.Owner}/settings/actions/runners" : null;
+        var runnersUrl = snapshot.OwnerIsOrg ? GitHubHosts.RunnersPage(snapshot.Host, snapshot.Owner) : null;
         string? Url(RunnerAlert a) => a.Kind switch
         {
             RunnerAlertKind.JobWaiting or RunnerAlertKind.ContainerStopped => a.Run?.Url,

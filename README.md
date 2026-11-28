@@ -186,6 +186,57 @@ renewed automatically for up to 6 months. To sign out, right-click the icon, the
 not signed in, and also a `GITHUB_TOKEN` environment variable. For an organization's runner
 list with the CLI, run `gh auth refresh -h github.com -s admin:org`.
 
+## Several accounts
+
+RunnerTray watches up to 5 accounts at the same time, for example a personal account on github.com
+and a work account on GitHub Enterprise Server. Each account has a server, an owner, repositories
+and its own filters (branches, only my runs, pinned repositories).
+
+1. Right-click the icon, then **Settings**. On the **Watch** tab, select **Add…**.
+2. Type a **Name** (for example "Work"), the **Server** (`github.com` or your server's address)
+   and the **Owner**. Select **OK**, then **Save**.
+3. The panel shows **Sign in** for the new account. Select it.
+
+With more than one account, the panel has one section for each account, with its name, owner and
+summary. The tray icon shows the worst state of all accounts, and its tooltip names each account.
+Notifications start with the account name, for example "Work: billing-core failed". With one
+account, RunnerTray looks as before.
+
+Each account has its own sign-in in Windows Credential Manager. The first account keeps the sign-in
+of RunnerTray 1.2, so you stay signed in after the update. To sign out of one account, right-click
+the icon, then **Accounts** and the account. Removing an account in Settings also removes its
+sign-in. Uninstalling RunnerTray removes the sign-ins of every account.
+
+The first github.com account also uses the GitHub CLI sign-in and `GITHUB_TOKEN`, as before. Other
+github.com accounts use only their own **Sign in with GitHub**, so they never show the first
+account's data. Accounts are refreshed one after another, never at the same time, and each has its
+own rate limit.
+
+## GitHub Enterprise Server
+
+RunnerTray works with GitHub Enterprise Server 3.x. Add an account with your server's address
+(Settings > Watch > **Add…**, or **Add a GitHub Enterprise Server account** in the welcome window).
+RunnerTray uses the REST API at `https://SERVER/api/v3/`.
+
+The RunnerTray GitHub App exists on github.com only. To sign in to your server, choose one of these
+ways in the **Sign in** window:
+
+| Way | How |
+|---|---|
+| GitHub CLI | Run `gh auth login --hostname SERVER`. RunnerTray uses `gh auth token --hostname SERVER`. |
+| Personal access token | Create a token on your server and paste it. It is saved in Windows Credential Manager and never in the settings file. |
+| Your administrator's app | An administrator registers a GitHub App or OAuth app on the server with device flow turned on, and gives you its client ID. Type it in **Client ID** (Settings > Watch > **Edit…**). Then **Sign in with GitHub** works as on github.com. |
+
+A token needs read-only access. RunnerTray never changes anything:
+
+| Token | Permissions |
+|---|---|
+| Fine-grained | Repository: **Actions: read**, **Metadata: read** (and **Pull requests: read**, **Checks: read** for My pull requests). Organization: **Self-hosted runners: read**, only to see the organization's runners. |
+| Classic | `repo` (to read private repositories and their runs), and `admin:org` only to see the organization's runners. |
+
+Links in the panel and in notifications open only pages on github.com and on the servers of your
+accounts.
+
 ## Organizations and single sign-on
 
 If your organization's repositories do not show, the panel says why and offers the fix:
@@ -237,14 +288,18 @@ Right-click the icon, then **Settings**. The settings are on four tabs: **Watch*
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Owner | you | GitHub user or organization to watch. |
-| Repositories | all | Names to watch. At most 100: each repository costs one request per refresh. Empty: every repository with a push in the last *Look back* days (at most 40). |
+| Accounts | one github.com account | Up to 5 accounts, each with the settings below marked *(account)*. **Add…**, **Edit…**, **Remove**, **Move up** and **Move down** on the Watch tab. See [Several accounts](#several-accounts). |
+| Name *(account)* | the owner | Shown in the panel section and in notifications, for example "Work". |
+| Server *(account)* | github.com | `github.com`, or the address of your GitHub Enterprise Server. See [GitHub Enterprise Server](#github-enterprise-server). |
+| Owner *(account)* | you | GitHub user or organization to watch. |
+| Repositories *(account)* | all | Names to watch. At most 100: each repository costs one request per refresh. Empty: every repository with a push in the last *Look back* days (at most 40). |
+| Branches *(account)* | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. At most 50. |
+| Only my runs *(account)* | off | Only runs you started. Applies to the list, the tray icon and notifications. With this setting or one exact branch name, GitHub filters the runs, so the list stays full. |
+| Pinned repositories *(account)* | none | Runs of these repositories come first in the list. Nothing is hidden. At most 50. |
+| Client ID *(account)* | none | GitHub Enterprise Server only: the client ID of an app your administrator registered, for **Sign in with GitHub**. |
 | Look back (days) | 2 | How far back to look for active repositories. |
-| Runs shown | 15 | Number of runs in the panel. |
+| Runs shown | 15 | Number of runs in the panel, per account. |
 | Hide passing runs | off | Leave passing runs out of the list. The summary line still counts them. |
-| Branches | all | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. At most 50. |
-| Only my runs | off | Only runs you started. Applies to the list, the tray icon and notifications. With this setting or one exact branch name, GitHub filters the runs, so the list stays full. |
-| Pinned repositories | none | Runs of these repositories come first in the list. Nothing is hidden. At most 50. |
 | Show my pull requests | on | Show **My pull requests** below Recent runs: your open pull requests with their checks, and the ones that wait for your review. Read at most every 2 minutes. |
 | Notify about my pull requests | on | Notify when your pull request's checks fail or turn green ("Ready to merge"), and when someone asks for your review. Once per change. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
@@ -281,6 +336,10 @@ To give your team the same watch list, filters and notification rules:
 2. Share the file, for example in your repository or team chat.
 3. Each person selects **Import settings…** and chooses the file. RunnerTray shows what changes
    and asks before it imports. The new settings apply at once.
+
+The accounts (server, owner, repositories and filters) are in the file without your sign-in. When
+you import, an account on the same server as one of yours keeps your sign-in; another account asks
+you to sign in.
 
 The file never contains your sign-in or tokens. Personal settings stay on each PC: shortcut key,
 refresh interval, updates, a notification pause, sound, theme, grouping, compact rows, the team screen

@@ -86,6 +86,9 @@ public sealed record Snapshot(
     /// <summary>Typical durations and who broke failing workflows, learned from the runs read so far.</summary>
     public RunInsights Insights { get; init; } = RunInsights.Empty;
 
+    /// <summary>"github.com" or the GitHub Enterprise Server the data is from, for links to its pages.</summary>
+    public string Host { get; init; } = GitHubHosts.DotCom;
+
     /// <summary>True when the data is not from the latest refresh.</summary>
     public bool Stale => Failure != FailureKind.None;
 

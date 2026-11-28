@@ -15,7 +15,7 @@ internal static class Screenshots
         Directory.CreateDirectory(folder);
         _assets = Path.GetFullPath(Path.Combine(folder, "..", "assets"));
         using var services = live ? Services.Create(AppConfig.Load()) : null;
-        IDataSource source = services is not null ? services.Source : new DemoSource();
+        IDataSource source = services is not null ? services.First.Source : new DemoSource();
         var snapshot = Task.Run(() => source.FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
         var local = Task.Run(() => source.FetchLocalAsync(CancellationToken.None)).GetAwaiter().GetResult();
 
@@ -27,6 +27,15 @@ internal static class Screenshots
 
         // The same panel in the light theme, grouped by repository.
         RenderPopup(snapshot, local, ThemeModes.Light, Path.Combine(folder, "popup-light.png"), RunGroupings.Repository).Dispose();
+
+        // Two accounts, a personal one on github.com and a work one on a GitHub Enterprise Server: one section each.
+        var accounts = DemoSource.Accounts();
+        var work = Task.Run(() => new DemoSource(enterprise: true).FetchAsync(CancellationToken.None)).GetAwaiter().GetResult();
+        RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, "popup-accounts.png"), sections: new[]
+        {
+            new PanelSection(accounts[0], snapshot, null),
+            new PanelSection(accounts[1], work, null),
+        }).Dispose();
 
         using var hero = Hero(panel);
         hero.Save(Path.Combine(folder, "hero.png"), ImageFormat.Png);
@@ -46,19 +55,21 @@ internal static class Screenshots
             SaveWindow(signIn, Path.Combine(folder, "sign-in.png"));
         }
 
-        using (var settings = new SettingsForm(new AppConfig { Owner = "northwind-labs" }, "Signed in with GitHub, watching northwind-labs.", StartupState.On, true))
+        using (var settings = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts() }, _ => "Signed in with GitHub.", StartupState.On, true))
         {
             SaveWindow(settings, Path.Combine(folder, "settings.png"));
         }
     }
 
     /// <summary>Renders the panel with a theme, saves it with rounded corners and returns the square image.</summary>
-    private static Bitmap RenderPopup(Snapshot snapshot, IReadOnlyList<LocalJob> local, string theme, string path, string groupBy = RunGroupings.None)
+    private static Bitmap RenderPopup(
+        Snapshot snapshot, IReadOnlyList<LocalJob> local, string theme, string path, string groupBy = RunGroupings.None, IReadOnlyList<PanelSection>? sections = null)
     {
         using var popup = new PopupForm { AutoHide = false, Opacity = 0, Location = new Point(-4000, -4000) };
         popup.ApplyAppearance(theme, groupBy, compactRows: false);
         popup.Show();
-        popup.ShowSnapshot(snapshot);
+        if (sections is null) popup.ShowSnapshot(snapshot);
+        else popup.ShowAccounts(sections);
         popup.ShowLocal(local);
         popup.PerformLayout();
         Application.DoEvents();

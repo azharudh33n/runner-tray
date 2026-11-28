@@ -1,15 +1,26 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace RunnerTray;
 
 /// <summary>Settings in %APPDATA%\RunnerTray\config.json.</summary>
 public sealed class AppConfig
 {
-    /// <summary>GitHub user or organization to watch. Empty: the signed-in user.</summary>
+    /// <summary>
+    /// The GitHub accounts to watch, at most <see cref="MaxAccounts"/>, in the order of the panel sections.
+    /// <see cref="Normalize"/> makes one github.com account from the settings of older versions.
+    /// </summary>
+    public List<AccountConfig> Accounts { get; set; } = new();
+
+    // The five watch settings below were top-level before 1.3. They are read from older files (Normalize moves
+    // them into the first account) and are not written once Accounts has an account. After Normalize they hold
+    // the first account's values: change Accounts instead. ForAccount sets them for one account.
+
+    /// <summary>GitHub user or organization to watch. Empty: the signed-in user. See <see cref="Accounts"/>.</summary>
     public string Owner { get; set; } = "";
 
-    /// <summary>Repositories to watch. Empty: every repository pushed in the last LookbackDays.</summary>
+    /// <summary>Repositories to watch. Empty: every repository pushed in the last LookbackDays. See <see cref="Accounts"/>.</summary>
     public List<string> Repos { get; set; } = new();
 
     public int LookbackDays { get; set; } = 2;
@@ -145,6 +156,12 @@ public sealed class AppConfig
     /// <summary>Most entries in the other lists: branches, pinned repositories, muted actors.</summary>
     public const int MaxListItems = 50;
 
+    /// <summary>Most accounts in <see cref="Accounts"/>: they are refreshed one after another.</summary>
+    public const int MaxAccounts = 5;
+
+    /// <summary>Names of the watch settings that were top-level before 1.3 (camelCase, as in config.json).</summary>
+    internal static readonly string[] LegacyWatchNames = { "owner", "repos", "branchFilter", "onlyMyRuns", "pinnedRepos" };
+
     public static string Dir =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RunnerTray");
 
@@ -156,7 +173,25 @@ public sealed class AppConfig
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { SkipLegacyWatchSettings } },
     };
+
+    /// <summary>The JSON names and rules of config.json, also used by <see cref="SettingsTransfer"/>.</summary>
+    internal static JsonSerializerOptions JsonOptions => Options;
+
+    /// <summary>The old top-level watch settings are read, but written only while there is no account (the new shape).</summary>
+    private static void SkipLegacyWatchSettings(JsonTypeInfo info)
+    {
+        if (info.Type != typeof(AppConfig))
+        {
+            return;
+        }
+
+        foreach (var property in info.Properties.Where(p => LegacyWatchNames.Contains(p.Name, StringComparer.Ordinal)))
+        {
+            property.ShouldSerialize = (config, _) => ((AppConfig)config).Accounts is not { Count: > 0 };
+        }
+    }
 
     /// <summary>The problem found when the file was last loaded, or null.</summary>
     [JsonIgnore]
@@ -180,23 +215,32 @@ public sealed class AppConfig
             // Keep the broken file so the user can fix it; tell them where the problem is.
             var where = ex.LineNumber is { } line ? $" on line {line + 1}" : "";
             Log.Warn($"config.json has an error{where}: {ex.Message}");
-            return new AppConfig { LoadError = $"The settings file has an error{where}. Default settings are used until it is fixed." };
+            return Broken($"The settings file has an error{where}. Default settings are used until it is fixed.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Warn($"Could not read config.json: {ex.Message}");
-            return new AppConfig { LoadError = "The settings file could not be read. Default settings are used." };
+            return Broken("The settings file could not be read. Default settings are used.");
         }
         catch (Exception ex)
         {
             // Any other problem in the file (a value of an unexpected kind) must not stop RunnerTray from starting.
             Log.Error("config.json could not be used", ex);
-            return new AppConfig { LoadError = "The settings file has a value RunnerTray cannot use. Default settings are used until it is fixed." };
+            return Broken("The settings file has a value RunnerTray cannot use. Default settings are used until it is fixed.");
         }
 
         var created = new AppConfig();
+        created.Normalize();
         created.Save(path);
         return created;
+    }
+
+    /// <summary>Default settings (with one account) and the problem with the file.</summary>
+    private static AppConfig Broken(string error)
+    {
+        var config = new AppConfig { LoadError = error };
+        config.Normalize();
+        return config;
     }
 
     /// <summary>
@@ -242,12 +286,9 @@ public sealed class AppConfig
     /// <summary>Keeps every value in a safe range.</summary>
     public void Normalize()
     {
-        Owner = (Owner ?? "").Trim();
-        Repos = CleanList(Repos, MaxRepos);
+        NormalizeAccounts();
         LookbackDays = Math.Clamp(LookbackDays, 1, 90);
         RunCount = Math.Clamp(RunCount, 5, 50);
-        BranchFilter = CleanList(BranchFilter, MaxListItems);
-        PinnedRepos = CleanList(PinnedRepos, MaxListItems);
         RefreshSeconds = Math.Clamp(RefreshSeconds, 30, 900);
         RunnerNameFilter = (RunnerNameFilter ?? "").Trim();
         DockerJobLabel = (DockerJobLabel ?? "").Trim();
@@ -277,9 +318,81 @@ public sealed class AppConfig
             : Hotkey.Trim();
     }
 
+    /// <summary>
+    /// Settings from before 1.3 (no accounts) become one github.com account that keeps the old sign-in.
+    /// Every account is cleaned, IDs are made unique, and at most <see cref="MaxAccounts"/> are kept.
+    /// </summary>
+    private void NormalizeAccounts()
+    {
+        var accounts = (Accounts ?? new List<AccountConfig>()).Where(a => a is not null).ToList();
+        if (accounts.Count == 0)
+        {
+            accounts.Add(new AccountConfig
+            {
+                Id = AccountConfig.DefaultId,
+                Host = GitHubHosts.DotCom,
+                Owner = Owner ?? "",
+                Repos = Repos ?? new List<string>(),
+                BranchFilter = BranchFilter ?? new List<string>(),
+                OnlyMyRuns = OnlyMyRuns,
+                PinnedRepos = PinnedRepos ?? new List<string>(),
+            });
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var account in accounts)
+        {
+            account.Normalize();
+            while (account.Id.Length == 0 || !ids.Add(account.Id))
+            {
+                account.Id = AccountConfig.NewId();
+            }
+        }
+
+        Accounts = accounts.Take(MaxAccounts).ToList();
+        MirrorFirstAccount();
+    }
+
+    /// <summary>The old top-level watch settings show the first account, for code and files that know one account.</summary>
+    private void MirrorFirstAccount()
+    {
+        if (Accounts is not { Count: > 0 })
+        {
+            return;
+        }
+
+        var first = Accounts[0];
+        Owner = first.Owner;
+        Repos = first.Repos.ToList();
+        BranchFilter = first.BranchFilter.ToList();
+        OnlyMyRuns = first.OnlyMyRuns;
+        PinnedRepos = first.PinnedRepos.ToList();
+    }
+
+    /// <summary>
+    /// The settings as one account sees them: its owner, repositories and filters in the top-level watch settings,
+    /// and only that account in <see cref="Accounts"/>. Shares the other lists with this object: read it, do not change it.
+    /// </summary>
+    public AppConfig ForAccount(AccountConfig account)
+    {
+        var view = (AppConfig)MemberwiseClone();
+        view.Accounts = new List<AccountConfig> { account };
+        view.Owner = account.Owner;
+        view.Repos = account.Repos;
+        view.BranchFilter = account.BranchFilter;
+        view.OnlyMyRuns = account.OnlyMyRuns;
+        view.PinnedRepos = account.PinnedRepos;
+        return view;
+    }
+
     /// <summary>Trimmed, non-empty (null entries dropped), no duplicates (case-insensitive), at most <paramref name="max"/> entries.</summary>
-    private static List<string> CleanList(List<string>? items, int max) => (items ?? new List<string>())
+    internal static List<string> CleanList(List<string>? items, int max) => (items ?? new List<string>())
         .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(max).ToList();
 
-    public AppConfig Clone() => JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
+    public AppConfig Clone()
+    {
+        var copy = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
+        copy.MirrorFirstAccount();
+        return copy;
+    }
 }

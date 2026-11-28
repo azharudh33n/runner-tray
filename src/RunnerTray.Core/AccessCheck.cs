@@ -47,7 +47,11 @@ public static class AccessCheck
     private const string GitHub = "https://github.com/";
 
     /// <summary>The access problem behind a failed request, or null when the failure is something else.</summary>
-    public static AccessProblem? FromError(GitHubException? error, string owner, TokenKind tokens)
+    /// <param name="error">The failed request.</param>
+    /// <param name="owner">The watched user or organization.</param>
+    /// <param name="tokens">Where the token came from: each kind has another fix.</param>
+    /// <param name="host">"github.com" (null) or the account's GitHub Enterprise Server: its pages are the fix.</param>
+    public static AccessProblem? FromError(GitHubException? error, string owner, TokenKind tokens, string? host = null)
     {
         if (error is null || error.Status != 403)
         {
@@ -56,23 +60,23 @@ public static class AccessCheck
 
         if (error.Headers.TryGetValue("X-GitHub-SSO", out var sso) && sso.StartsWith("required", StringComparison.OrdinalIgnoreCase))
         {
-            return SingleSignOn(owner, sso);
+            return SingleSignOn(owner, sso, host);
         }
 
         if (error.ApiMessage.Contains("Resource not accessible", StringComparison.OrdinalIgnoreCase))
         {
             error.Headers.TryGetValue("X-Accepted-GitHub-Permissions", out var accepted);
-            return MissingPermission(owner, PermissionName(accepted), tokens);
+            return MissingPermission(owner, PermissionName(accepted), tokens, host);
         }
 
         return null;
     }
 
     /// <summary>"Your organization X uses single sign-on." with the authorization page from the X-GitHub-SSO header.</summary>
-    public static AccessProblem SingleSignOn(string owner, string? header) => new(
+    public static AccessProblem SingleSignOn(string owner, string? header, string? host = null) => new(
         AccessProblemKind.SingleSignOn,
         $"Your organization {owner} uses single sign-on. Authorize RunnerTray for {owner}.",
-        SsoUrl(header) ?? $"{GitHub}orgs/{Uri.EscapeDataString(owner)}/sso");
+        SsoUrl(header, host) ?? $"{GitHubHosts.Web(host)}orgs/{Uri.EscapeDataString(owner)}/sso");
 
     /// <summary>"RunnerTray can see N of M repositories in X." M is left out when it is not known.</summary>
     public static AccessProblem SomeRepositories(string owner, int seen, int? total, string settingsUrl)
@@ -87,28 +91,50 @@ public static class AccessCheck
     }
 
     /// <summary>Names the missing permission, and where to give it, for each kind of token.</summary>
-    public static AccessProblem MissingPermission(string owner, string permission, TokenKind tokens) => tokens switch
+    public static AccessProblem MissingPermission(string owner, string permission, TokenKind tokens, string? host = null)
     {
-        TokenKind.Environment => new(
-            AccessProblemKind.MissingPermission,
-            $"The GITHUB_TOKEN cannot read {owner}. Give it the \"{permission}\" permission, or sign in with GitHub.",
-            $"{GitHub}settings/personal-access-tokens"),
-        TokenKind.SignedIn => new(
-            AccessProblemKind.MissingPermission,
-            $"RunnerTray does not have the \"{permission}\" permission on {owner}. An owner of {owner} must approve it.",
-            GitHubAppInfo.InstallUrl),
-        _ => new(
-            AccessProblemKind.MissingPermission,
-            $"Your token cannot read {owner}. Give it the \"{permission}\" permission, or sign in with GitHub.",
-            $"{GitHub}settings/personal-access-tokens"),
-    };
+        if (!GitHubHosts.IsDotCom(host))
+        {
+            // GitHub Enterprise Server: no RunnerTray app there. The token pages are on the server.
+            var server = GitHubHosts.Web(host);
+            return tokens == TokenKind.SignedIn
+                ? new(
+                    AccessProblemKind.MissingPermission,
+                    $"The sign-in app cannot read {owner} (\"{permission}\"). Ask the administrator of {host} to give the app this permission.",
+                    $"{server}settings/applications")
+                : new(
+                    AccessProblemKind.MissingPermission,
+                    $"Your token cannot read {owner} on {host}. Give it the \"{permission}\" permission or the repo scope.",
+                    $"{server}settings/tokens");
+        }
+
+        return tokens switch
+        {
+            TokenKind.Environment => new(
+                AccessProblemKind.MissingPermission,
+                $"The GITHUB_TOKEN cannot read {owner}. Give it the \"{permission}\" permission, or sign in with GitHub.",
+                $"{GitHub}settings/personal-access-tokens"),
+            TokenKind.SignedIn => new(
+                AccessProblemKind.MissingPermission,
+                $"RunnerTray does not have the \"{permission}\" permission on {owner}. An owner of {owner} must approve it.",
+                GitHubAppInfo.InstallUrl),
+            _ => new(
+                AccessProblemKind.MissingPermission,
+                $"Your token cannot read {owner}. Give it the \"{permission}\" permission, or sign in with GitHub.",
+                $"{GitHub}settings/personal-access-tokens"),
+        };
+    }
 
     /// <summary>
     /// "My pull requests" cannot be read: names the missing permission (for example "Pull requests: read") and
     /// where to give it, for each kind of token. Shown once; pull request polling then stops until the settings change.
     /// </summary>
-    public static AccessProblem PullRequestsPermission(string permission, TokenKind tokens) => tokens switch
+    public static AccessProblem PullRequestsPermission(string permission, TokenKind tokens, string? host = null) => tokens switch
     {
+        _ when !GitHubHosts.IsDotCom(host) => new(
+            AccessProblemKind.MissingPermission,
+            $"Pull requests on {host} need the \"{permission}\" permission. Give it to your sign-in, or turn off My pull requests in Settings.",
+            tokens == TokenKind.SignedIn ? $"{GitHubHosts.Web(host)}settings/applications" : $"{GitHubHosts.Web(host)}settings/tokens"),
         TokenKind.SignedIn => new(
             AccessProblemKind.MissingPermission,
             $"Pull requests need the \"{permission}\" permission. The RunnerTray app does not have it on this account.",
@@ -125,9 +151,9 @@ public static class AccessCheck
 
     /// <summary>
     /// The authorization page from an X-GitHub-SSO header such as "required; url=https://github.com/orgs/acme/sso?…".
-    /// Only github.com pages are accepted.
+    /// Only pages on github.com, or on <paramref name="host"/> when it is a GitHub Enterprise Server, are accepted.
     /// </summary>
-    public static string? SsoUrl(string? header)
+    public static string? SsoUrl(string? header, string? host = null)
     {
         if (string.IsNullOrEmpty(header))
         {
@@ -139,7 +165,7 @@ public static class AccessCheck
             if (part.StartsWith("url=", StringComparison.OrdinalIgnoreCase))
             {
                 var url = part[4..].Trim();
-                return IsGitHubPage(url) ? url : null;
+                return GitHubHosts.IsPage(url, GitHubHosts.IsDotCom(host) ? null : new[] { host! }) ? url : null;
             }
         }
 
