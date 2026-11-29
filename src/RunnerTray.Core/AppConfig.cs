@@ -40,11 +40,15 @@ public sealed class AppConfig
     /// <summary>Repositories whose runs come first in the list. Nothing is hidden.</summary>
     public List<string> PinnedRepos { get; set; } = new();
 
-    /// <summary>Show "My pull requests" in the panel: the checks of my pull requests and the ones that wait for my review.</summary>
-    public bool ShowPullRequests { get; set; } = true;
+    /// <summary>
+    /// Show "My pull requests" in the panel: the checks of my pull requests and the ones that wait for my review.
+    /// Off by default: it needs the "Pull requests: read" and "Checks: read" permissions, which the GitHub App of an
+    /// earlier sign-in may not have yet. A file that has the setting keeps its value.
+    /// </summary>
+    public bool ShowPullRequests { get; set; }
 
-    /// <summary>Notify when my pull request's checks fail or turn green, and when someone asks for my review.</summary>
-    public bool NotifyPullRequests { get; set; } = true;
+    /// <summary>Notify when my pull request's checks fail or turn green, and when someone asks for my review. Off by default, like ShowPullRequests.</summary>
+    public bool NotifyPullRequests { get; set; }
 
     /// <summary>The "My pull requests" section of the panel is closed.</summary>
     public bool PullRequestsCollapsed { get; set; }
@@ -231,9 +235,37 @@ public sealed class AppConfig
         }
     }
 
-    /// <summary>The problem found when the file was last loaded, or null.</summary>
+    /// <summary>
+    /// The problem found when the file was last loaded, or null. While it is set, the file on disk is not these
+    /// settings: <see cref="TrySave"/> writes nothing, and <see cref="Save"/> first keeps a copy of the file.
+    /// </summary>
     [JsonIgnore]
     public string? LoadError { get; private set; }
+
+    /// <summary>
+    /// False when the settings file had no shortcut: it is from a version without the shortcut, so the user never chose
+    /// one. True for new settings and for a file that has the setting.
+    /// </summary>
+    [JsonIgnore]
+    public bool HotkeyInFile { get; private set; } = true;
+
+    /// <summary>
+    /// True when RunnerTray tells the user that Windows refused the shortcut. Not for the default shortcut of an older
+    /// settings file: the user never turned it on, so a warning about it is noise (it is logged instead).
+    /// </summary>
+    [JsonIgnore]
+    public bool ReportHotkeyProblems =>
+        HotkeyInFile || Policy.Hotkey is not null || !string.Equals(Hotkey, GlobalHotkey.Default, StringComparison.Ordinal);
+
+    /// <summary>
+    /// How many repositories <see cref="Normalize"/> left out because an account listed more than <see cref="MaxRepos"/>.
+    /// Diagnostics shows it. Zero after the settings are saved, because the file then has the repositories that are kept.
+    /// </summary>
+    [JsonIgnore]
+    public int DroppedRepos { get; private set; }
+
+    /// <summary>The settings come from a file that failed to load, like <paramref name="loaded"/> (an import keeps this).</summary>
+    internal void KeepLoadError(AppConfig loaded) => LoadError ??= loaded.LoadError;
 
     /// <summary>The organization's policies applied to these settings (<see cref="ApplyPolicy"/>).</summary>
     [JsonIgnore]
@@ -259,8 +291,17 @@ public sealed class AppConfig
         {
             if (File.Exists(path))
             {
-                var config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path), Options) ?? new AppConfig();
+                var text = File.ReadAllText(path);
+                var config = JsonSerializer.Deserialize<AppConfig>(text, Options) ?? new AppConfig();
+                var names = TopLevelNames(text);
+                config.HotkeyInFile = names.Contains("hotkey");
+                config.QuietNewNotifications(names);
                 config.Normalize();
+                if (config.DroppedRepos > 0)
+                {
+                    Log.Warn($"config.json lists more than {MaxRepos} repositories for an account; {config.DroppedRepos} were left out. Only the first {MaxRepos} are watched.");
+                }
+
                 if (config._generatedIds.Count > 0 && !config.TrySave(path))
                 {
                     Log.Warn("New account IDs could not be saved in config.json.");
@@ -290,8 +331,60 @@ public sealed class AppConfig
 
         var created = new AppConfig();
         created.Normalize();
-        created.Save(path);
+        try
+        {
+            created.Save(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // For example %APPDATA% is read-only: RunnerTray runs with the defaults and says so.
+            return Broken(Strings.ConfigNotCreated);
+        }
+
         return created;
+    }
+
+    /// <summary>
+    /// Settings files from before 1.3 (no "accounts") knew only two notifications: failures and successes. When the user
+    /// turned both off, the notifications added later are turned off too, so an update does not start notifying them.
+    /// A value the file sets is kept. This is done here and not in <see cref="Normalize"/>, because presets and imports
+    /// also come without accounts and say what they want.
+    /// </summary>
+    private void QuietNewNotifications(HashSet<string> names)
+    {
+        if (names.Contains("accounts") || NotifyOnFailure || NotifyOnSuccess)
+        {
+            return;
+        }
+
+        if (!names.Contains("notifyOnFixed")) NotifyOnFixed = false;
+        if (!names.Contains("notifyStillFailing")) NotifyStillFailing = false;
+        if (!names.Contains("notifyOnStart")) NotifyOnStart = false;
+        if (!names.Contains("alertRunnerOffline")) AlertRunnerOffline = false;
+        if (!names.Contains("alertJobWaiting")) AlertJobWaiting = false;
+        if (!names.Contains("alertContainerStopped")) AlertContainerStopped = false;
+        if (!names.Contains("notifyPullRequests")) NotifyPullRequests = false;
+        Log.Info("Settings from an older version with notifications off: the new notification kinds are off too.");
+    }
+
+    /// <summary>The names of the top-level settings in a JSON file, as written (camelCase in config.json).</summary>
+    internal static HashSet<string> TopLevelNames(string json)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1)
+            {
+                names.Add(reader.GetString()!);
+            }
+            else if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray && reader.CurrentDepth > 0)
+            {
+                reader.Skip(); // the names inside an account or a list are not top-level settings
+            }
+        }
+
+        return names;
     }
 
     /// <summary>Default settings (with one account) and the problem with the file.</summary>
@@ -388,23 +481,52 @@ public sealed class AppConfig
         return node.ToJsonString(Options);
     }
 
-    /// <summary>Writes the file atomically (temporary file, then rename).</summary>
-    public void Save(string? path = null)
+    /// <summary>
+    /// Writes the file atomically (temporary file, then rename). When the file failed to load (<see cref="LoadError"/>),
+    /// it is first copied to "config.json.broken-TIME", so nothing the user wrote is lost, and LoadError is cleared.
+    /// Returns the path of that copy, or null when no copy was made. Throws when the copy or the file cannot be written.
+    /// </summary>
+    public string? Save(string? path = null)
     {
         path ??= FilePath;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var backup = LoadError is null ? null : KeepBrokenFile(path, DateTime.Now);
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, ToFileJson());
             File.Move(tmp, path, overwrite: true);
             _generatedIds.Clear();
+            LoadError = null; // the file now holds these settings
+            return backup;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error("Could not save config.json", ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Copies the file that failed to load to "NAME.broken-yyyyMMdd-HHmmss" next to it. Null when there is no file.
+    /// A copy that fails throws, so the file is never replaced without its copy.
+    /// </summary>
+    private static string? KeepBrokenFile(string path, DateTime now)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var backup = $"{path}.broken-{now:yyyyMMdd-HHmmss}";
+        for (var i = 2; File.Exists(backup); i++)
+        {
+            backup = $"{path}.broken-{now:yyyyMMdd-HHmmss}-{i}";
+        }
+
+        File.Copy(path, backup);
+        Log.Warn($"config.json had an error and is replaced; the old file is kept as {Path.GetFileName(backup)}.");
+        return backup;
     }
 
     /// <summary>Keeps every value in a safe range.</summary>
@@ -466,9 +588,12 @@ public sealed class AppConfig
         }
 
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        DroppedRepos = 0;
         foreach (var account in accounts)
         {
+            var listed = CleanList(account.Repos, int.MaxValue).Count;
             account.Normalize();
+            DroppedRepos += listed - account.Repos.Count; // more than MaxRepos: RunnerTray 0.9.9 had no limit
             while (account.Id.Length == 0 || !ids.Add(account.Id))
             {
                 account.Id = AccountConfig.NewId();
@@ -525,10 +650,11 @@ public sealed class AppConfig
     internal static List<string> CleanList(List<string>? items, int max) => (items ?? new List<string>())
         .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(max).ToList();
 
-    /// <summary>A copy, with the same policies and the user's own values of the settings they override.</summary>
+    /// <summary>A copy, with the same policies, the user's own values of the settings they override, and the same <see cref="LoadError"/>.</summary>
     public AppConfig Clone()
     {
         var copy = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
+        copy.LoadError = LoadError; // a copy of settings from a broken file must not overwrite it without a backup
         copy.Policy = Policy;
         copy._ownValues = _ownValues.ToDictionary(p => p.Key, p => p.Value?.DeepClone(), StringComparer.Ordinal);
         copy._own = _own is null ? null : _own with { Repos = _own.Repos?.ToList() };

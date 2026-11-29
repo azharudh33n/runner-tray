@@ -323,7 +323,7 @@ public class NotificationPolicyTests
 
         var failed = NotificationPolicy.Message(new[] { new RunNotification(NotificationKind.Failed, R(1, RunState.Failure)) })!;
         Assert.Equal("api failed", failed.Title);
-        Assert.Equal("CI on main (jlee)", failed.Text);
+        Assert.Equal("CI on main, by jlee", failed.Text);
         Assert.True(failed.IsError);
 
         var fixedRun = NotificationPolicy.Message(new[] { new RunNotification(NotificationKind.Fixed, R(1, RunState.Success)) })!;

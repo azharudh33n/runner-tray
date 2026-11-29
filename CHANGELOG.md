@@ -1,5 +1,59 @@
 # Changelog
 
+## 1.3.0
+
+The biggest RunnerTray update since 0.9.9, which updates to it automatically and keeps your settings and sign-in. Windows 10 version 1809 or later, or Windows 11, on x64 or ARM64.
+
+### Highlights
+
+- **Runner health:** alerts when a self-hosted runner goes offline, when a job waits too long for a runner, and when a runner container on this PC stops before its job finished. A busy, idle and offline summary per runner label.
+- **Notifications you can act on:** Windows notifications with **Open run**, **Open logs** and **Mute workflow**. Notifications when a workflow is fixed or still failing. Rules per workflow, mute people and bots, choose run events, and pause for 1 hour or until tomorrow.
+- **Run details:** estimated time left, "failing since a run by …", jobs and the failed step when you open a run, and Ctrl+Enter to open it on GitHub.
+- **Several accounts and GitHub Enterprise Server:** up to 5 accounts, each with its own sign-in and section in the panel.
+- **My pull requests** (off by default; it needs two read permissions): checks of your pull requests and reviews that wait for you.
+- **A panel that fits your Windows:** light and dark themes that follow Windows, search (Ctrl+F), grouping, compact rows, filters for branches and your own runs, pinned repositories.
+- **Teams and IT:** a team screen for a shared monitor, a local CCTray feed for other build monitors, settings export and import, a preset file and Group Policy templates, and an [admin guide](docs/ADMIN.md).
+- **Easy start:** a welcome window, clear fixes for organization single sign-on and app access, and **Start with Windows** that says "on" or "off" in words.
+- **Languages:** English, German, Spanish, French and Japanese.
+- **Updates:** stable and beta channels, a note about what is new after each update, and an ARM64 build.
+
+Read the [user guide](docs/USER-GUIDE.md) for details. The full list of changes is below, in this section and in 1.3.0-beta.2.
+
+### Changes since 1.3.0-beta.2
+
+- **Updating from 0.9.9 keeps your choices.** If you turned off both failure and success notifications in 0.9.9, the new notifications (workflow fixed, still failing, runner alerts and pull requests) stay off too.
+- **Setup.exe over an existing copy** keeps Start with Windows as you set it, also "turned off in Task Manager", and does not show the welcome window again. Only a new install for a new user turns Start with Windows on.
+- After the update from 0.9.9, the "updated" notification also shows when you never signed in.
+- If the shortcut key Ctrl+Alt+Shift+R is already taken, RunnerTray no longer warns people who updated from 0.9.9 and never chose a shortcut key. It writes the problem to the log only.
+- Settings from 0.9.9 with more than 100 repositories: RunnerTray watches the first 100, writes a warning to the log, and **Diagnostics** says how many it left out.
+- **My pull requests is off by default**, because it needs the "Pull requests: read" and "Checks: read" permissions. Turn it on in **Settings > Accounts**. Copies that already have the setting keep it.
+- Update checks on the stable channel read the newest release directly from github.com, so they no longer count against the GitHub API limit of 60 requests an hour for each IP address (many PCs behind one company address shared it). The beta channel still uses the GitHub API.
+- Saving Settings when the settings file has an error no longer loses what was in it: RunnerTray first keeps the file as `config.json.broken-DATE-TIME` next to it, and says so.
+- The welcome window shows the owner and repositories that are already set (for example after a reinstall that kept the settings, or from your IT department's preset) and changes only what you change.
+- RunnerTray starts when it cannot create its settings file (for example a read-only `%APPDATA%`): it uses the default settings and says so.
+- The tray icon no longer uses more Windows resources each time the theme or the display changes.
+- The check of runner containers on this PC no longer starts again while Docker is still answering, and an old answer never replaces a newer one.
+- A proxy that asks for sign-in works: RunnerTray signs in to it as the Windows user (Kerberos or NTLM), also for updates.
+- A portable or development copy no longer takes over Start with Windows from the installed copy. An entry for a copy that was moved or deleted, or for an old version of this install, is still repaired.
+- The response cache removes files not used for 14 days and keeps at most 2000 files.
+- "Update ready" shows once for each new version, not every 6 hours.
+- RunnerTray runs `gh` and `docker` only from the folders in PATH, never from its own folder or the current folder.
+- No ghost tray icon is left behind when RunnerTray restarts to install an update.
+- Settings, Diagnostics, the welcome window and sign-in open once: a second request brings the open window to the front.
+- When the GitHub CLI has no token, RunnerTray asks it again after 60 seconds, not before every request.
+- A failed run that leaves the newest runs and comes back no longer notifies "still failing" again.
+- The user guide and the admin guide say that other users of a shared PC (for example a remote desktop server) can read the CCTray feed.
+- The panel no longer blames a person: a failing workflow says "Failing since a run by jlee" (the first failing run after the last success), in every language.
+- The panel says "No runs yet" only when RunnerTray read the runs. Before the first refresh each account says "Loading…" (with its own badge shape), not signed in says "Runs show here after you sign in.", and after a failed refresh only the banner explains.
+- Screen readers no longer read the focused row again on every refresh: the row keeps the focus, and Narrator speaks only when its status or text changed.
+- Every row in the panel takes the keyboard focus, also notes, idle runners, empty states and runners of a personal account; the summary does too, and the panel's description has the summary for screen readers.
+- With several accounts, the runners on this PC come after the account sections, so each account's summary stays at the top of its section. With one account nothing changes.
+- A thin bar at the right edge of the panel shows that the list scrolls.
+- Access keys (Alt+letter) are unique in every window and tab in English, German, Spanish, French and Japanese, for example the tray menu's **Accounts** and **Uninstall**. German, Spanish and French underline a letter of a word instead of "(&X)".
+- Settings shows the help of each field as a tooltip too, not only to screen readers. **Notify me about my pull requests** is on its own line under **Show my pull requests**. The **Watch** tab is now **Accounts**, with a **Sign in…** button for an account that is not signed in. Number fields are narrower.
+- The welcome window turns on step 2 and **Done** after you sign in; until then Enter selects **Sign in with GitHub…**, and **Skip** still works.
+- Clearer words: "THIS PC", **Open on GitHub**, "5 min ago" and "2 h ago", "Choose your account or your organization", "Turn on … first" notes, "Checks not loaded yet", and notifications such as "CI on main, by jlee". German says "fehlgeschlagen" and "behoben" everywhere; French says "Tout est réussi" and "réussis : 2".
+
 ## 1.3.0-beta.2 (beta)
 
 First beta of 1.3. It includes everything planned for 1.1, 1.2 and 1.3 (see docs/REVAMP.md). Only copies on the beta update channel install it; 0.9.9 users are not updated automatically.

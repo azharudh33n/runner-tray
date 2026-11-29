@@ -34,6 +34,12 @@
   <data name="SettingsMoveDown" xml:space="preserve">
     <value>下へ(&amp;W)</value>
   </data>
+  <data name="SettingsSignIn" xml:space="preserve">
+    <value>サインイン(&amp;G)…</value>
+  </data>
+  <data name="SettingsSignInDescription" xml:space="preserve">
+    <value>選択したアカウントにサインインします。</value>
+  </data>
   <data name="SettingsHidePassing" xml:space="preserve">
     <value>成功した実行を非表示(&amp;H)</value>
   </data>
@@ -41,7 +47,7 @@
     <value>自分の pull request を表示(&amp;Q)</value>
   </data>
   <data name="SettingsNotifyPrs" xml:space="preserve">
-    <value>通知する(&amp;F)</value>
+    <value>自分の pull request について通知する(&amp;F)</value>
   </data>
   <data name="SettingsShowRunners" xml:space="preserve">
     <value>Organization のセルフホステッド ランナーを表示(&amp;Z)</value>
@@ -110,7 +116,7 @@
     <value>設定 - RunnerTray</value>
   </data>
   <data name="TabWatch" xml:space="preserve">
-    <value>監視</value>
+    <value>アカウント</value>
   </data>
   <data name="TabRunners" xml:space="preserve">
     <value>ランナー</value>
@@ -142,11 +148,8 @@
   <data name="ShowPrsDescription" xml:space="preserve">
     <value>各アカウントの [最近の実行] の下に、チェック付きの自分のオープンな pull request と、レビュー待ちの pull request を表示します。</value>
   </data>
-  <data name="NotifyPrsName" xml:space="preserve">
-    <value>自分の pull request について通知</value>
-  </data>
   <data name="NotifyPrsDescription" xml:space="preserve">
-    <value>チェックが失敗したとき、成功したとき、レビューを依頼されたとき。必要: 自分の pull request を表示。</value>
+    <value>チェックが失敗したとき、成功したとき、レビューを依頼されたとき。先に [自分の pull request を表示] をオンにしてください。</value>
   </data>
   <data name="LabelRefresh" xml:space="preserve">
     <value>アイドル時の更新間隔 (秒)(&amp;I):</value>
@@ -188,7 +191,7 @@
     <value>Docker ラベルが必要です。GitHub でジョブが完了しなかった場合だけです。ジョブごとに終了するエフェメラル ランナーは通知しません。</value>
   </data>
   <data name="NotifyStillDescription" xml:space="preserve">
-    <value>必要: 実行が失敗したら通知。</value>
+    <value>先に [実行が失敗したら通知] をオンにしてください。</value>
   </data>
   <data name="EventDescription" xml:space="preserve">
     <value>このイベントで開始された実行を通知します。</value>
@@ -474,7 +477,7 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
     <value>GitHub でサインイン(&amp;S)…</value>
   </data>
   <data name="MenuAccounts" xml:space="preserve">
-    <value>アカウント(&amp;U)</value>
+    <value>アカウント(&amp;C)</value>
   </data>
   <data name="MenuAccountSignOut" xml:space="preserve">
     <value>{0}: サインアウト</value>
@@ -520,6 +523,9 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
   </data>
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>設定を保存できませんでした: {0}</value>
+  </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>設定ファイルにエラーがありました。{0} として保存し、この設定に置き換えました。</value>
   </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray はショートカット “{0}” を認識できません。設定で別のショートカットを選んでください。</value>
@@ -663,10 +669,10 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
     <value>実行とランナー</value>
   </data>
   <data name="SectionThisMachine" xml:space="preserve">
-    <value>このマシン   {1} 台中 {0} 台使用中</value>
+    <value>この PC   {1} 台中 {0} 台使用中</value>
   </data>
   <data name="RunningOnThisMachine" xml:space="preserve">
-    <value>このマシンで実行中</value>
+    <value>この PC で実行中</value>
   </data>
   <data name="CheckingOut" xml:space="preserve">
     <value>(チェックアウト中)</value>
@@ -721,6 +727,9 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
   </data>
   <data name="NoRunsYet" xml:space="preserve">
     <value>実行はまだありません</value>
+  </data>
+  <data name="NoRunsSignIn" xml:space="preserve">
+    <value>サインインすると、ここに実行が表示されます。</value>
   </data>
   <data name="InWatchedRepos" xml:space="preserve">
     <value>監視中のリポジトリ内</value>
@@ -1074,7 +1083,7 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
     <value>{0} としてサインインしました。RunnerTray は自分のアカウントを監視します。</value>
   </data>
   <data name="SignedInChooseOne" xml:space="preserve">
-    <value>{1} としてサインインしました。自分のアカウントか {0} 個の Organization から選んでください。</value>
+    <value>{1} としてサインインしました。自分のアカウントか Organization を選んでください。</value>
   </data>
   <data name="SignedInChooseOther" xml:space="preserve">
     <value>{1} としてサインインしました。自分のアカウントか {0} 個の Organization から選んでください。</value>

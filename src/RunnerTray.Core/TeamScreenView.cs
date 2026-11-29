@@ -280,7 +280,7 @@ public static class TeamScreenView
             var prefix = run.State == RunState.Failure ? "" : Strings.LastRunFailed + ". ";
             if (insights.BrokenBy(run) is { } broken && broken.FirstFailure.Actor.Length > 0)
             {
-                return prefix + Lang.Format(broken.AfterSuccess ? Strings.BrokenBy : Strings.FailingSince, broken.FirstFailure.Actor);
+                return prefix + Lang.Format(Strings.FailingSince, broken.FirstFailure.Actor);
             }
 
             var failed = run.State == RunState.Failure ? run : w.LastFinished!;

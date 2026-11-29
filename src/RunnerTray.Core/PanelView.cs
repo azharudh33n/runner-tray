@@ -53,6 +53,22 @@ public static class RunGroupings
 /// <param name="Spoken">What screen readers say for the header, for example "Repository atlas-mobile, 3 runs".</param>
 public sealed record RunGroup(string Title, string Spoken, IReadOnlyList<RunInfo> Runs);
 
+/// <summary>What Recent runs says for an account without runs.</summary>
+public enum NoRunsLine
+{
+    /// <summary>Nothing: the refresh failed, so RunnerTray does not know whether there are runs. The banner says why.</summary>
+    None,
+
+    /// <summary>"Loading…": the first refresh of the account has not finished.</summary>
+    Loading,
+
+    /// <summary>"Runs show here after you sign in."</summary>
+    SignIn,
+
+    /// <summary>"No runs yet": the refresh worked and found no runs.</summary>
+    NoRunsYet,
+}
+
 /// <summary>The status line in the panel header: short visible text and the complete text for screen readers.</summary>
 public sealed record StatusLine(string Text, string Spoken);
 
@@ -108,6 +124,18 @@ public static class RunView
             default:
                 return new List<RunGroup> { new("", "", runs.ToList()) };
         }
+    }
+
+    /// <summary>
+    /// What Recent runs says when the account has no runs. "No runs yet" only when RunnerTray read the runs:
+    /// not before the first refresh, not after a failed one, and not when repositories cannot be seen.
+    /// </summary>
+    public static NoRunsLine NoRuns(Snapshot snapshot)
+    {
+        if (snapshot.Loading) return NoRunsLine.Loading;
+        if (snapshot.Failure == FailureKind.SignInRequired) return NoRunsLine.SignIn;
+        if (snapshot.Failure != FailureKind.None || snapshot.Blocked || snapshot.InstallUrl is not null) return NoRunsLine.None;
+        return snapshot.Access is { Kind: not AccessProblemKind.SomeRepositories } ? NoRunsLine.None : NoRunsLine.NoRunsYet;
     }
 
     /// <summary>All panel keys in words, for the tooltip and screen readers.</summary>

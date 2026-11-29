@@ -28,9 +28,10 @@ On an ARM64 PC, use `RunnerTray-win-arm64-Setup.exe --silent`.
 
 - RunnerTray installs to `%LOCALAPPDATA%\RunnerTray` of the user who runs Setup.exe. There is no
   install for all users of a PC: run Setup.exe once for each user, in that user's context.
-- Setup.exe starts RunnerTray when it is done. On the first start, RunnerTray turns on
-  **Start with Windows** (unless a [policy](#policies-group-policy-and-intune) says otherwise) and shows the
-  welcome window.
+- Setup.exe starts RunnerTray when it is done. For a new user (no Start with Windows entry and no settings),
+  Setup.exe turns on **Start with Windows** (unless a [policy](#policies-group-policy-and-intune) says otherwise)
+  and RunnerTray shows the welcome window. Setup.exe over an existing copy keeps the users Start with Windows
+  choice, the Task Manager setting and the settings, and shows no welcome window.
 - RunnerTray updates itself from GitHub Releases. To control updates, use the `AutoUpdate` and
   `UpdateChannel` [policies](#policies-group-policy-and-intune).
 - Download both Setup.exe files and `SHA256SUMS.txt` from the
@@ -134,7 +135,7 @@ Example:
 }
 ```
 
-The [Settings table in the README](../README.md#settings) lists every setting. The names in the file are
+The [settings reference in the user guide](USER-GUIDE.md#settings-reference) lists every setting. The names in the file are
 the property names in `config.json`. Never put tokens in the preset: each user signs in.
 
 ## Policies (Group Policy and Intune)
@@ -166,8 +167,8 @@ own value stays in `config.json`; when you remove the policy, the user's value c
 
 ### Policies and several accounts
 
-Users can watch up to 5 accounts, on github.com and on GitHub Enterprise Server servers (see the README,
-"Several accounts").
+Users can watch up to 5 accounts, on github.com and on GitHub Enterprise Server servers (see
+[Several accounts](USER-GUIDE.md#several-accounts) in the user guide).
 
 - **`Owner` and `Repos`** set the **first github.com account** in the user's account list only: the
   account that RunnerTray 1.2 and older had. In that account's Edit window, Owner and Repositories are
@@ -242,18 +243,21 @@ RunnerTray does not send data anywhere other than GitHub. It keeps no tokens in 
 
 **Proxy.** RunnerTray uses the Windows proxy settings (**Settings > Network & internet > Proxy**),
 including an automatic configuration script (PAC). You do not configure a proxy in RunnerTray. This
-covers the GitHub API, the sign-in and updates. A proxy that asks for a user name and password is not
-supported; allow the hosts below without authentication.
+covers the GitHub API, the sign-in and updates. When the proxy asks for sign-in, RunnerTray signs in as
+the Windows user (integrated Windows authentication: Kerberos or NTLM). A proxy that asks for a
+different user name and password is not supported; allow the hosts below for the Windows user, or
+without authentication.
 
 **Firewall.** RunnerTray makes only outbound HTTPS connections (TCP port 443):
 
 | Host | Used for |
 |---|---|
-| `api.github.com` | Runs, runners and the signed-in user (read-only) |
-| `github.com` | Sign-in (device flow) and update downloads (GitHub Releases) |
+| `api.github.com` | Runs, runners and the signed-in user (read-only), and update checks on the beta channel |
+| `github.com` | Sign-in (device flow), update checks on the stable channel and update downloads (GitHub Releases) |
 | `objects.githubusercontent.com`, `release-assets.githubusercontent.com` | Update downloads (GitHub stores release files there) |
 | Your GitHub Enterprise Server host | Only when a user adds a GitHub Enterprise Server account |
 
 RunnerTray does not accept connections from other computers. The optional CCTray feed listens on the
 loopback address (`127.0.0.1`) only, so other PCs cannot reach it; the `FeedAllowed` policy can turn it
-off. The Docker runner check talks to the local Docker engine only.
+off. On a PC that several users share at the same time (Remote Desktop Session Host, Azure Virtual
+Desktop), every user of that PC can read each other's feed: set `FeedAllowed` to `0` there. The Docker runner check talks to the local Docker engine only.

@@ -75,7 +75,7 @@ public sealed class UiTests : IDisposable
         throw new TimeoutException($"Window '{titleContains}' did not appear.");
     }
 
-    [Fact]
+    [UiFact]
     public void Panel_rows_have_names_with_status_in_words()
     {
         var panel = Start("panel", "RunnerTray");
@@ -93,7 +93,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("Refresh now").And(cf.ByControlType(ControlType.Button))));
     }
 
-    [Fact]
+    [UiFact]
     public void Keyboard_moves_focus_through_runs()
     {
         var panel = Start("panel", "RunnerTray");
@@ -110,19 +110,19 @@ public sealed class UiTests : IDisposable
         Assert.NotEqual(first.Name, second.Name);
     }
 
-    [Fact]
-    public void Failed_run_says_who_broke_it_and_expands_to_its_jobs()
+    [UiFact]
+    public void Failed_run_says_since_which_run_it_fails_and_expands_to_its_jobs()
     {
         var panel = Start("panel", "RunnerTray");
 
         var summary = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(e => e.Name)
             .FirstOrDefault(n => n.StartsWith("Summary:", StringComparison.Ordinal));
         _output.WriteLine(summary);
-        Assert.Contains("1 failing, broken by m-santos", summary, StringComparison.Ordinal);
+        Assert.Contains("1 failing since a run by m-santos", summary, StringComparison.Ordinal);
 
         var row = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .First(e => e.Name.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
-        Assert.Contains("Broken by m-santos", row.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
+        Assert.Contains("Failing since a run by m-santos", row.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
         Assert.Contains("Ctrl+Enter to open the run on GitHub", row.HelpText, StringComparison.Ordinal);
 
         // Expand with Enter. When another window holds the focus (UI tests run side by side),
@@ -157,7 +157,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    private static readonly string[] SettingsTabs = { "Watch", "Runners", "Notifications", "General" };
+    private static readonly string[] SettingsTabs = { "Accounts", "Runners", "Notifications", "General" };
 
     /// <summary>Selects a Settings tab; only the controls of the selected tab are on screen.</summary>
     private static void SelectTab(Window settings, string name)
@@ -171,21 +171,21 @@ public sealed class UiTests : IDisposable
     private static AutomationElement? Find(Window settings, string name, ControlType type) =>
         settings.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(type)));
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_hide_passing_runs_and_a_shortcut()
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         Assert.NotNull(Find(settings, "Hide passing runs", ControlType.CheckBox));
         SelectTab(settings, "General");
         Assert.NotNull(Find(settings, "Shortcut key", ControlType.ComboBox));
     }
 
-    /// <summary>Settings, Watch: selects the first account and opens its edit dialog.</summary>
+    /// <summary>Settings, Accounts: selects the first account and opens its edit dialog.</summary>
     private static Window EditFirstAccount(Window settings)
     {
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var list = Find(settings, "Accounts", ControlType.List)!.AsListBox();
         list.Select(0);
         Find(settings, "Edit…", ControlType.Button)!.AsButton().Invoke(); // the dialog opens after the click returns
@@ -201,7 +201,7 @@ public sealed class UiTests : IDisposable
         return dialog;
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_branch_my_runs_and_pinned_filters()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -214,7 +214,7 @@ public sealed class UiTests : IDisposable
         Find(account, "Cancel", ControlType.Button)!.AsButton().Invoke();
     }
 
-    [Fact]
+    [UiFact]
     public void New_filters_apply_as_soon_as_settings_are_saved()
     {
         var settings = Start("settings-then-panel", "Settings - RunnerTray");
@@ -240,7 +240,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(note);
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_notification_events_and_a_mute_list()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -254,7 +254,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Mute workflows", ControlType.Edit));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_noise_control_and_sound()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -287,7 +287,7 @@ public sealed class UiTests : IDisposable
 
     private static uint Dpi(IntPtr hwnd) => Math.Max(96u, GetDpiForWindow(hwnd));
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_runner_options()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -299,7 +299,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Runner work folder", ControlType.Edit));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_runner_health_alerts()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -320,7 +320,7 @@ public sealed class UiTests : IDisposable
         Assert.False(minutes.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Panel_shows_runner_health_per_label_in_words()
     {
         var panel = Start("panel", "RunnerTray");
@@ -341,7 +341,7 @@ public sealed class UiTests : IDisposable
 
     // ---------- pull requests ----------
 
-    [Fact]
+    [UiFact]
     public void Panel_shows_my_pull_requests_with_checks_in_words_and_hides_them()
     {
         var panel = Start("panel", "RunnerTray");
@@ -378,14 +378,14 @@ public sealed class UiTests : IDisposable
             "My pull requests. 1 failing, 1 running, 1 waits for your review"))));
     }
 
-    [Fact]
-    public void Settings_offers_my_pull_requests_on_the_watch_tab()
+    [UiFact]
+    public void Settings_offers_my_pull_requests_on_the_accounts_tab()
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var show = Find(settings, "Show my pull requests", ControlType.CheckBox);
-        var notify = Find(settings, "Notify about my pull requests", ControlType.CheckBox);
+        var notify = Find(settings, "Notify me about my pull requests", ControlType.CheckBox);
         Assert.NotNull(show);
         Assert.NotNull(notify);
         Assert.Equal(ToggleState.On, show.Patterns.Toggle.Pattern.ToggleState.Value);
@@ -402,7 +402,7 @@ public sealed class UiTests : IDisposable
 
     // ---------- accounts ----------
 
-    [Fact]
+    [UiFact]
     public void Panel_shows_one_section_per_account_with_its_name_owner_and_server()
     {
         var panel = Start("panel", "RunnerTray");
@@ -417,14 +417,62 @@ public sealed class UiTests : IDisposable
         Assert.Equal(2, texts.Count(t => t.StartsWith("Summary:", StringComparison.Ordinal))); // one summary per account
         Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. billing-core", StringComparison.Ordinal));
         Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("RunnerTray").And(cf.ByControlType(ControlType.Text))));
+
+        // Several accounts: the runners on this PC come after the account sections, so each summary stays at the top
+        // of its section; the panel's description has every account's summary for screen readers.
+        var thisPc = texts.FindIndex(t => t.StartsWith("THIS PC", StringComparison.Ordinal));
+        Assert.True(thisPc > work, "THIS PC must come after the account sections.");
+        var description = panel.Patterns.LegacyIAccessible.Pattern.Description.Value;
+        _output.WriteLine(description);
+        Assert.Contains("Personal: ", description, StringComparison.Ordinal);
+        Assert.Contains("Work: ", description, StringComparison.Ordinal);
     }
 
-    [Fact]
+    [UiFact]
+    public void Every_row_takes_the_keyboard_focus_also_notes_and_idle_runners()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var idle = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            .FirstOrDefault(e => e.Name.StartsWith("Idle. 2 idle", StringComparison.Ordinal));
+        Assert.NotNull(idle);
+        Assert.True(idle.Properties.IsKeyboardFocusable.ValueOrDefault, "Rows without an action must be reachable with the keyboard.");
+        var summaries = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Where(e => e.Name.StartsWith("Summary:", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(summaries);
+        Assert.All(summaries, s => Assert.True(s.Properties.IsKeyboardFocusable.ValueOrDefault, "The summary must be reachable with the keyboard."));
+        Assert.Empty(AxeErrors());
+    }
+
+    [UiFact]
+    public void A_refresh_keeps_the_focus_on_the_same_row()
+    {
+        var panel = Start("panel", "RunnerTray");
+        panel.Focus();
+        Thread.Sleep(300);
+        var row = RunRowElements(panel).First(e => e.Name.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
+        row.Focus();
+        Thread.Sleep(300);
+        var before = _automation.FocusedElement();
+        if (before.Name != row.Name)
+        {
+            _output.WriteLine("Focus taken by another window; test skipped.");
+            return;
+        }
+
+        var handle = before.Properties.NativeWindowHandle.ValueOrDefault;
+        Keyboard.Press(VirtualKeyShort.F5); // refresh: the focused row stays the same control
+        Thread.Sleep(1500);
+        var after = _automation.FocusedElement();
+        Assert.Equal(row.Name, after.Name);
+        Assert.Equal(handle, after.Properties.NativeWindowHandle.ValueOrDefault);
+    }
+
+    [UiFact]
     public void Settings_lists_accounts_with_add_edit_remove_and_move()
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var list = Find(settings, "Accounts", ControlType.List)!.AsListBox();
         var items = list.Items.Select(i => i.Name).ToList();
         foreach (var i in items) _output.WriteLine(i);
@@ -442,7 +490,7 @@ public sealed class UiTests : IDisposable
         Assert.False(Find(settings, "Move up", ControlType.Button)!.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Account_window_access_keys_are_unique()
     {
         var window = Start("account", "Edit account - RunnerTray");
@@ -457,7 +505,7 @@ public sealed class UiTests : IDisposable
             .Where(g => g.Select(k => k.Name.TrimEnd(':')).Distinct(StringComparer.Ordinal).Count() > 1).Select(g => g.Key));
     }
 
-    [Fact]
+    [UiFact]
     public void Welcome_window_offers_a_github_enterprise_server_account()
     {
         var welcome = Start("welcome", "Welcome to RunnerTray");
@@ -466,7 +514,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(link);
     }
 
-    [Fact]
+    [UiFact]
     public void Enterprise_sign_in_lists_the_read_only_token_permissions()
     {
         var window = Start("enterprise-signin", "Sign in to GitHub Enterprise Server - RunnerTray");
@@ -480,7 +528,7 @@ public sealed class UiTests : IDisposable
         Assert.False(Find(window, "Sign in with GitHub…", ControlType.Button)!.IsEnabled); // no client ID in the demo account
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_an_update_channel()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -492,7 +540,7 @@ public sealed class UiTests : IDisposable
         Assert.False(channel.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_tabs_keep_save_and_cancel_and_move_with_ctrl_tab()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -508,7 +556,7 @@ public sealed class UiTests : IDisposable
         }
 
         // Ctrl+Tab and Ctrl+Page Down move to the next tab. Skip the keys when another window holds the focus.
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var owner = Find(settings, "Accounts", ControlType.List)!;
         settings.Focus();
         owner.Focus();
@@ -538,7 +586,7 @@ public sealed class UiTests : IDisposable
         return selected;
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_tabs_have_no_accessibility_errors()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -558,7 +606,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Fact]
+    [UiFact]
     public void Tray_menu_access_keys_are_unique()
     {
         var menu = Start("menu", "");
@@ -574,7 +622,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(duplicates);
     }
 
-    [Fact]
+    [UiFact]
     public void Start_with_Windows_shows_its_state_and_keeps_the_menu_open()
     {
         var menu = Start("menu", "");
@@ -591,13 +639,16 @@ public sealed class UiTests : IDisposable
     }
 
     /// <summary>Names of the run rows (expandable buttons whose name starts with the state in words).</summary>
+    private static List<AutomationElement> RunRowElements(AutomationElement panel) => panel
+        .FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).Where(e => e.Name.Contains(". ", StringComparison.Ordinal)).ToList();
+
     private static List<string> RunRows(AutomationElement panel) => panel
         .FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
         .Select(e => e.Name)
         .Where(n => new[] { "Passed. ", "Failed. ", "Running. ", "Queued. ", "Cancelled. " }.Any(p => n.StartsWith(p, StringComparison.Ordinal)))
         .ToList();
 
-    [Fact]
+    [UiFact]
     public void Status_line_stays_on_one_line_and_screen_readers_hear_every_key()
     {
         var panel = Start("panel", "RunnerTray");
@@ -613,7 +664,7 @@ public sealed class UiTests : IDisposable
             $"The status line wraps: {status.BoundingRectangle.Height} px high.");
     }
 
-    [Fact]
+    [UiFact]
     public void Search_filters_runs_and_esc_clears_it_then_closes_the_panel()
     {
         var panel = Start("panel", "RunnerTray");
@@ -695,7 +746,7 @@ public sealed class UiTests : IDisposable
         Assert.False(PanelShown(), "The second Esc closes the panel.");
     }
 
-    [Fact]
+    [UiFact]
     public void Appearance_settings_group_runs_and_switch_to_light_theme()
     {
         var settings = Start("settings-then-panel", "Settings - RunnerTray");
@@ -780,7 +831,7 @@ public sealed class UiTests : IDisposable
         public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
     }
 
-    [Theory]
+    [UiTheory]
     [InlineData("panel", "RunnerTray")]
     [InlineData("signin", "Sign in with GitHub")]
     [InlineData("diagnostics", "Diagnostics - RunnerTray")]
@@ -805,7 +856,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_general_tab_offers_export_and_import()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -816,7 +867,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Include Docker settings when exporting", ControlType.CheckBox));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_general_tab_offers_the_team_screen_and_the_cctray_feed()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -837,7 +888,7 @@ public sealed class UiTests : IDisposable
         Assert.True(port.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Team_screen_shows_failing_tiles_first_with_status_in_words()
     {
         var team = Start("team-screen", "Team screen - RunnerTray");
@@ -877,7 +928,7 @@ public sealed class UiTests : IDisposable
         }
     }
 
-    [Fact]
+    [UiFact]
     public void Tray_menu_opens_the_team_screen_after_diagnostics()
     {
         var menu = Start("menu", "");
@@ -888,7 +939,7 @@ public sealed class UiTests : IDisposable
         Assert.Equal("Team screen", names[diagnostics + 1]);
     }
 
-    [Fact]
+    [UiFact]
     public void Welcome_window_signs_in_chooses_an_owner_and_opens_the_panel()
     {
         var welcome = Start("welcome", "Welcome to RunnerTray");
@@ -904,14 +955,18 @@ public sealed class UiTests : IDisposable
         FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Start with Windows: on", ControlType.CheckBox), TimeSpan.FromSeconds(3));
         Assert.NotNull(Find(welcome, "Start with Windows: on", ControlType.CheckBox));
 
-        // Demo mode: the GitHub CLI is signed in. Using it lists the organizations.
+        // Demo mode: the GitHub CLI is signed in. Until the user uses it, step 2 and Done are off; Skip works.
         var useCli = FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Use the GitHub CLI sign-in", ControlType.Button), TimeSpan.FromSeconds(5)).Result;
         Assert.NotNull(useCli);
-        useCli.AsButton().Invoke();
         var watch = Find(welcome, "Watch", ControlType.ComboBox)!.AsComboBox();
+        Assert.False(Find(welcome, "Done", ControlType.Button)!.IsEnabled, "Done must wait for a sign-in.");
+        Assert.False(watch.IsEnabled, "What to watch must wait for a sign-in.");
+        Assert.True(Find(welcome, "Skip", ControlType.Button)!.IsEnabled);
+        useCli.AsButton().Invoke();
         FlaUI.Core.Tools.Retry.WhileFalse(() => watch.IsEnabled && watch.Value.StartsWith("Your account (octo-dev", StringComparison.Ordinal), TimeSpan.FromSeconds(5));
         Assert.Equal("Your account (octo-dev, RunnerTray not installed)", watch.Value);
-        Assert.NotNull(welcome.FindFirstDescendant(cf => cf.ByName("Signed in as octo-dev. Choose your account or one of your 1 organization.")));
+        Assert.NotNull(welcome.FindFirstDescendant(cf => cf.ByName("Signed in as octo-dev. Choose your account or your organization.")));
+        Assert.True(Find(welcome, "Done", ControlType.Button)!.IsEnabled);
 
         // Down arrow picks the organization. Skip the key when another window holds the focus (UI tests run side by side).
         welcome.Focus();
@@ -1005,7 +1060,7 @@ public sealed class UiTests : IDisposable
     private static List<string> ListItems(AutomationElement list) =>
         list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem)).Select(i => i.Name).ToList();
 
-    [Fact]
+    [UiFact]
     public void Rules_per_workflow_edit_the_list_and_have_no_accessibility_errors()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -1068,7 +1123,7 @@ public sealed class UiTests : IDisposable
         "{\"Owner\":\"northwind-labs\",\"Repos\":\"storefront-web, payments-api\",\"Hotkey\":\"\","
         + "\"ForceStartWithWindows\":1,\"AutoUpdate\":0,\"UpdateChannel\":\"stable\",\"FeedAllowed\":0}";
 
-    [Fact]
+    [UiFact]
     public void Settings_set_by_the_organization_are_turned_off_with_a_note()
     {
         var settings = Start("settings", "Settings - RunnerTray", TestPolicy);
@@ -1115,7 +1170,7 @@ public sealed class UiTests : IDisposable
         }
     }
 
-    [Fact]
+    [UiFact]
     public void Account_on_a_server_the_organization_does_not_allow_is_not_used_and_says_why()
     {
         var panel = Start("panel", "RunnerTray", "{\"AllowedHosts\":[\"github.com\"]}");
@@ -1129,7 +1184,7 @@ public sealed class UiTests : IDisposable
         Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal)); // github.com still works
     }
 
-    [Fact]
+    [UiFact]
     public void Diagnostics_lists_the_policies_set_by_the_organization()
     {
         var diagnostics = Start("diagnostics", "Diagnostics - RunnerTray", TestPolicy);
@@ -1162,7 +1217,7 @@ public sealed class UiTests : IDisposable
         return lines;
     }
 
-    [Theory]
+    [UiTheory]
     [InlineData("de", "Einstellungen - RunnerTray")]
     [InlineData("qps-ploc", "[Šéţţîñĝš")] // pseudo-localization: English 40 % longer, with accents
     public void Settings_fit_in_a_longer_language_with_no_clipped_text(string language, string title)
@@ -1196,7 +1251,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Theory]
+    [UiTheory]
     [InlineData("de", "RunnerTray", "Aktualisiert")]
     [InlineData("qps-ploc", "ŔûññéŕŢŕàý", "[Ûþðàţéð")] // the panel's accessible name is pseudo-localized too
     public void Panel_speaks_a_longer_language_with_no_clipped_text(string language, string title, string statusStart)

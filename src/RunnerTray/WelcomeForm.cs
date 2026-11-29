@@ -15,11 +15,15 @@ internal sealed record WelcomeOptions(
 {
     /// <summary>Opens the account dialog for a GitHub Enterprise Server account over the given window. True when added. Null: no link.</summary>
     public Func<IWin32Window, bool>? AddEnterpriseAccount { get; init; }
+
+    /// <summary>The repositories in the settings now, shown in the Repositories box. Empty: none.</summary>
+    public IReadOnlyList<string> CurrentRepos { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
 /// First start: sign in, choose what to watch, Start with Windows, on one small window.
-/// Done saves the choices and opens the panel; Skip keeps the defaults. Standard controls with system
+/// Done saves the choices and opens the panel; Skip keeps the defaults. Until the user is signed in, step 2 and
+/// Done are off and Sign in is the default button (see <see cref="WelcomeSteps"/>). Standard controls with system
 /// colours, so the keyboard, Narrator and high contrast work as in any Windows dialog.
 /// </summary>
 internal sealed class WelcomeForm : Form
@@ -34,6 +38,11 @@ internal sealed class WelcomeForm : Form
     private readonly TextBox _repos = new();
     private readonly CheckBox _startup = new() { AutoSize = true };
     private readonly CancellationTokenSource _cts = new();
+    private readonly TableLayoutPanel _watch;
+    private readonly Button _done;
+    private TokenKind _kind = TokenKind.None;
+    private bool _cliChosen;
+    private bool _enterpriseAdded;
 
     public WelcomeForm(WelcomeOptions options)
     {
@@ -75,12 +84,14 @@ internal sealed class WelcomeForm : Form
         _useCli.Click += async (_, _) =>
         {
             _useCli.Visible = false;
+            _cliChosen = true;
+            SyncSteps();
             await LoadOwnersAsync();
         };
         var signInButtons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
         signInButtons.Controls.AddRange(new Control[] { _signIn, _useCli });
 
-        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
+        var grid = _watch = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(300)));
         void Row(string label, Control field)
@@ -97,8 +108,16 @@ internal sealed class WelcomeForm : Form
         _repos.AccessibleDescription = reposHint;
         grid.Controls.Add(new Label());
         grid.Controls.Add(new Label { Text = reposHint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(300), 0), Margin = new Padding(3, 0, 0, 4) });
+        // The settings now are shown until the user changes them, also before (or without) the organizations
+        // loading: a reinstall that kept its settings, or a preset from IT, must not lose its owner or repositories.
         _owner.Items.Add(new OwnerItem("", OwnAccount));
-        _owner.SelectedIndex = 0;
+        if (options.CurrentOwner.Length > 0)
+        {
+            _owner.Items.Add(new OwnerItem(options.CurrentOwner, options.CurrentOwner));
+        }
+
+        _owner.SelectedIndex = _owner.Items.Count - 1;
+        _repos.Text = string.Join(", ", options.CurrentRepos);
 
         // The state in words too, so on and off never look alike.
         _startup.Checked = options.StartWithWindows;
@@ -117,16 +136,17 @@ internal sealed class WelcomeForm : Form
             if (_options.AddEnterpriseAccount?.Invoke(this) == true)
             {
                 enterprise.Text = Strings.EnterpriseAdded;
+                _enterpriseAdded = true;
+                SyncSteps();
             }
         };
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
-        var done = new Button { Text = Strings.Done, AutoSize = true, DialogResult = DialogResult.OK };
+        var done = _done = new Button { Text = Strings.Done, AutoSize = true, DialogResult = DialogResult.OK };
         var skip = new Button { Text = Strings.Skip, AutoSize = true, DialogResult = DialogResult.Cancel };
         skip.AccessibleDescription = Strings.SkipDescription;
         done.AccessibleDescription = Strings.DoneDescription;
         buttons.Controls.AddRange(new Control[] { done, skip });
-        AcceptButton = done;
         CancelButton = skip;
 
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
@@ -140,6 +160,19 @@ internal sealed class WelcomeForm : Form
         });
         Controls.Add(layout);
         ActiveControl = _signIn;
+        SyncSteps();
+    }
+
+    /// <summary>
+    /// Step 2 and Done follow the sign-in: off until RunnerTray can read GitHub, with Sign in as the default
+    /// button; then Done is the default. Skip always works.
+    /// </summary>
+    private void SyncSteps()
+    {
+        var finish = WelcomeSteps.CanFinish(_kind, _cliChosen, _enterpriseAdded);
+        _watch.Enabled = WelcomeSteps.CanChooseWatch(_kind, _cliChosen);
+        _done.Enabled = finish;
+        AcceptButton = finish ? _done : _signIn;
     }
 
     /// <summary>The chosen owner. Empty: the signed-in user's own account.</summary>
@@ -176,6 +209,8 @@ internal sealed class WelcomeForm : Form
             return; // window closed
         }
 
+        _kind = kind;
+        SyncSteps();
         switch (kind)
         {
             case TokenKind.SignedIn:
@@ -206,6 +241,8 @@ internal sealed class WelcomeForm : Form
 
         _useCli.Visible = false;
         _signIn.Text = Strings.SignInAgain;
+        _kind = TokenKind.SignedIn;
+        SyncSteps();
         await LoadOwnersAsync();
     }
 
@@ -225,6 +262,11 @@ internal sealed class WelcomeForm : Form
             }
 
             var match = _owner.Items.Cast<OwnerItem>().ToList().FindIndex(i => string.Equals(i.Owner, current, StringComparison.OrdinalIgnoreCase));
+            if (match < 0 && current.Length > 0)
+            {
+                match = _owner.Items.Add(new OwnerItem(current, current)); // not one of the user's organizations: kept as set
+            }
+
             _owner.SelectedIndex = Math.Max(0, match);
             var orgs = list.Owners.Count - 1;
             SetStatus(orgs == 0
@@ -239,6 +281,13 @@ internal sealed class WelcomeForm : Form
         catch (GitHubException ex)
         {
             Log.Warn($"Welcome: reading organizations failed ({ex.Kind}): {ex.Message}");
+            if (ex.Kind == FailureKind.SignInRequired && !IsDisposed)
+            {
+                _kind = TokenKind.None; // the token does not work: sign in first
+                _cliChosen = false;
+                SyncSteps();
+            }
+
             SetStatus(ex.Kind == FailureKind.SignInRequired
                 ? Strings.WelcomeNotSignedIn
                 : Strings.CouldNotReadOrgs);

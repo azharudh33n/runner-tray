@@ -33,6 +33,12 @@
   <data name="SettingsMoveDown" xml:space="preserve">
     <value>Move do&amp;wn</value>
   </data>
+  <data name="SettingsSignIn" xml:space="preserve">
+    <value>Si&amp;gn in…</value>
+  </data>
+  <data name="SettingsSignInDescription" xml:space="preserve">
+    <value>Signs in to the selected account.</value>
+  </data>
   <data name="SettingsHidePassing" xml:space="preserve">
     <value>&amp;Hide passing runs</value>
   </data>
@@ -40,7 +46,7 @@
     <value>Show my pull re&amp;quests</value>
   </data>
   <data name="SettingsNotifyPrs" xml:space="preserve">
-    <value>Noti&amp;fy about them</value>
+    <value>Noti&amp;fy me about my pull requests</value>
   </data>
   <data name="SettingsShowRunners" xml:space="preserve">
     <value>Show the organi&amp;zation's self-hosted runners</value>
@@ -109,7 +115,7 @@
     <value>Settings - RunnerTray</value>
   </data>
   <data name="TabWatch" xml:space="preserve">
-    <value>Watch</value>
+    <value>Accounts</value>
   </data>
   <data name="TabRunners" xml:space="preserve">
     <value>Runners</value>
@@ -141,11 +147,8 @@
   <data name="ShowPrsDescription" xml:space="preserve">
     <value>Your open pull requests with their checks, and the ones that wait for your review, below Recent runs of each account.</value>
   </data>
-  <data name="NotifyPrsName" xml:space="preserve">
-    <value>Notify about my pull requests</value>
-  </data>
   <data name="NotifyPrsDescription" xml:space="preserve">
-    <value>When checks fail or turn green, and when someone asks for your review. Needs: show my pull requests.</value>
+    <value>When checks fail or turn green, and when someone asks for your review. Turn on Show my pull requests first.</value>
   </data>
   <data name="LabelRefresh" xml:space="preserve">
     <value>Refresh when &amp;idle (seconds):</value>
@@ -187,7 +190,7 @@
     <value>Needs the Docker label. Only when the job did not finish on GitHub; ephemeral runners that exit after each job stay quiet.</value>
   </data>
   <data name="NotifyStillDescription" xml:space="preserve">
-    <value>Needs: notify when a run fails.</value>
+    <value>Turn on Notify when a run fails first.</value>
   </data>
   <data name="EventDescription" xml:space="preserve">
     <value>Notify for runs started by this event.</value>
@@ -406,7 +409,7 @@
     <value>&amp;Resume</value>
   </data>
   <data name="MenuOpenInGitHub" xml:space="preserve">
-    <value>Open in &amp;GitHub</value>
+    <value>Open on &amp;GitHub</value>
   </data>
   <data name="TrayDemo" xml:space="preserve">
     <value>RunnerTray (demo)</value>
@@ -473,7 +476,7 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
     <value>&amp;Sign in with GitHub…</value>
   </data>
   <data name="MenuAccounts" xml:space="preserve">
-    <value>Acco&amp;unts</value>
+    <value>A&amp;ccounts</value>
   </data>
   <data name="MenuAccountSignOut" xml:space="preserve">
     <value>{0}: sign out</value>
@@ -519,6 +522,9 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
   </data>
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>The settings could not be saved: {0}</value>
+  </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>Your settings file had an error. It was saved as {0} and replaced by these settings.</value>
   </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray does not understand the shortcut "{0}". Choose another one in Settings.</value>
@@ -662,10 +668,10 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
     <value>Runs and runners</value>
   </data>
   <data name="SectionThisMachine" xml:space="preserve">
-    <value>THIS MACHINE   {0} of {1} busy</value>
+    <value>THIS PC   {0} of {1} busy</value>
   </data>
   <data name="RunningOnThisMachine" xml:space="preserve">
-    <value>Running on this machine</value>
+    <value>Running on this PC</value>
   </data>
   <data name="CheckingOut" xml:space="preserve">
     <value>(checking out)</value>
@@ -692,7 +698,7 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
     <value>{0} failing</value>
   </data>
   <data name="SummaryFailingBy" xml:space="preserve">
-    <value>{0} failing, {1}</value>
+    <value>{0} failing {1}</value>
   </data>
   <data name="SummaryNoFailures" xml:space="preserve">
     <value>no failures</value>
@@ -720,6 +726,9 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
   </data>
   <data name="NoRunsYet" xml:space="preserve">
     <value>No runs yet</value>
+  </data>
+  <data name="NoRunsSignIn" xml:space="preserve">
+    <value>Runs show here after you sign in.</value>
   </data>
   <data name="InWatchedRepos" xml:space="preserve">
     <value>in the watched repositories</value>
@@ -875,10 +884,10 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
     <value>now</value>
   </data>
   <data name="AgeMinutes" xml:space="preserve">
-    <value>{0}m ago</value>
+    <value>{0} min ago</value>
   </data>
   <data name="AgeHours" xml:space="preserve">
-    <value>{0}h ago</value>
+    <value>{0} h ago</value>
   </data>
   <data name="AgeDays" xml:space="preserve">
     <value>{0}d ago</value>
@@ -1073,7 +1082,7 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
     <value>Signed in as {0}. RunnerTray watches your account.</value>
   </data>
   <data name="SignedInChooseOne" xml:space="preserve">
-    <value>Signed in as {1}. Choose your account or one of your {0} organization.</value>
+    <value>Signed in as {1}. Choose your account or your organization.</value>
   </data>
   <data name="SignedInChooseOther" xml:space="preserve">
     <value>Signed in as {1}. Choose your account or one of your {0} organizations.</value>

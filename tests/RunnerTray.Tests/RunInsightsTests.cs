@@ -123,7 +123,7 @@ public class RunInsightsTests
         Assert.Equal(3, broke.FirstFailure.Id);
         Assert.True(broke.AfterSuccess);
         Assert.Same(broke, insights.BrokenBy(runs[4]));
-        Assert.Equal("Broken by jlee: Bump Gradle to 8.11", broke.Describe());
+        Assert.Equal("Failing since a run by jlee: Bump Gradle to 8.11", broke.Describe());
     }
 
     [Fact]
@@ -182,9 +182,9 @@ public class RunInsightsTests
 
         Assert.Null(RunInsights.Culprits(Array.Empty<RunBreak>()));
         Assert.Null(RunInsights.Culprits(new[] { B("a", afterSuccess: false) }));
-        Assert.Equal("broken by a", RunInsights.Culprits(new[] { B("a"), B("A") }));
-        Assert.Equal("broken by a and b", RunInsights.Culprits(new[] { B("a"), B("b") }));
-        Assert.Equal("broken by a and 2 others", RunInsights.Culprits(new[] { B("a"), B("b"), B("c") }));
+        Assert.Equal("since a run by a", RunInsights.Culprits(new[] { B("a"), B("A") }));
+        Assert.Equal("since runs by a and b", RunInsights.Culprits(new[] { B("a"), B("b") }));
+        Assert.Equal("since runs by a and 2 others", RunInsights.Culprits(new[] { B("a"), B("b"), B("c") }));
     }
 
     [Fact]
@@ -219,7 +219,7 @@ public class RunInsightsTests
         Assert.Equal("about 4 min left", s.Insights.Estimate(running, running.Created.AddMinutes(3).AddSeconds(20))!.Text);
 
         var failed = Assert.Single(RunLogic.Failing(s.Runs));
-        Assert.Equal("Broken by m-santos: Bump Android Gradle plugin to 8.8", s.Insights.BrokenBy(failed)!.Describe());
+        Assert.Equal("Failing since a run by m-santos: Bump Android Gradle plugin to 8.8", s.Insights.BrokenBy(failed)!.Describe());
 
         var jobs = await demo.FetchJobsAsync(failed, default);
         Assert.Null(jobs.Error);

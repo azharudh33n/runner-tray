@@ -20,10 +20,9 @@ internal static class Program
     private static int Main(string[] args)
     {
         // Velopack handles install, update and uninstall hooks first, then returns.
-        // A first install turns Start with Windows on; updates keep the user's choice.
-        var firstRun = false;
+        // A first install for a new user turns Start with Windows on; updates and Setup.exe over an existing copy keep
+        // the user's choice. The welcome window depends only on the settings file (FirstStart.ShowWelcome).
         VelopackApp.Build()
-            .OnFirstRun(_ => firstRun = true)
             .OnAfterInstallFastCallback(_ => Uninstall.EnableStartupAfterInstall())
             .OnBeforeUninstallFastCallback(_ => Uninstall.CleanUp(keepSettings: true))
             .Run();
@@ -58,7 +57,6 @@ internal static class Program
             Demo: args.Contains("--demo") || testUi >= 0,
             TestUi: testUi >= 0 ? (testUi + 1 < args.Length && !args[testUi + 1].StartsWith("--", StringComparison.Ordinal) ? args[testUi + 1] : "panel") : null)
         {
-            FirstRun = firstRun,
             TeamScreen = args.Contains("--team-screen"),
         };
 
@@ -100,9 +98,6 @@ internal static class Program
 
 internal sealed record StartOptions(bool Demo, string? TestUi)
 {
-    /// <summary>True on the first start right after Setup.exe installed RunnerTray.</summary>
-    public bool FirstRun { get; init; }
-
     /// <summary>True with --team-screen: open the team screen at start, for a PC that drives a team monitor.</summary>
     public bool TeamScreen { get; init; }
 }

@@ -4,43 +4,45 @@ namespace RunnerTray;
 
 /// <summary>
 /// One line in the popup: status badge, title, subtitle, and a right-aligned value.
-/// Accessible: focusable with Tab, opens (or expands) with Enter or Space, visible focus ring, and a
-/// screen-reader name that includes the status in words (WCAG 2.1.1, 2.4.7, 4.1.2, 1.4.1).
+/// Accessible: every row is focusable with Tab and the arrow keys, also notes and empty states, so the keyboard
+/// reaches all text; a row with a page or details opens (or expands) with Enter or Space. Visible focus ring, and
+/// a screen-reader name that includes the status in words (WCAG 2.1.1, 2.4.7, 4.1.2, 1.4.1).
 /// </summary>
 internal sealed class RowControl : Control
 {
     private bool _hover;
     private bool _expanded;
 
-    public Color Dot { get; init; } = Theme.Gray;
-    public Glyph Glyph { get; init; } = Glyph.None;
-    public bool Live { get; init; }
-    public string StateWords { get; init; } = "";
-    public string Title { get; init; } = "";
-    public string Subtitle { get; init; } = "";
+    // The values can change after the row is made: a focused row takes the content of the next refresh (CopyFrom).
+    public Color Dot { get; set; } = Theme.Gray;
+    public Glyph Glyph { get; set; } = Glyph.None;
+    public bool Live { get; set; }
+    public string StateWords { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Subtitle { get; set; } = "";
 
     /// <summary>Extra text for the tooltip and screen readers, for example the commit message. Empty: none.</summary>
-    public string Description { get; init; } = "";
-    public Func<string> RightText { get; init; } = () => "";
-    public Func<string>? RightWords { get; init; }
+    public string Description { get; set; } = "";
+    public Func<string> RightText { get; set; } = () => "";
+    public Func<string>? RightWords { get; set; }
 
     /// <summary>Second right-aligned line under <see cref="RightText"/>, for example "about 4 min left". Empty: none.</summary>
-    public Func<string> RightDetail { get; init; } = () => "";
-    public string? Url { get; init; }
+    public Func<string> RightDetail { get; set; } = () => "";
+    public string? Url { get; set; }
 
     /// <summary>A second page that Ctrl+Enter opens, for example a pull request's failing check. Null: none.</summary>
-    public string? AltUrl { get; init; }
+    public string? AltUrl { get; set; }
 
     /// <summary>Keyboard help for screen readers when the row has its own keys. Null: the default help.</summary>
-    public string? KeyHelp { get; init; }
+    public string? KeyHelp { get; set; }
 
     /// <summary>What an expandable row shows and hides, for screen readers: "jobs" (default) or, for example, "pull requests".</summary>
-    public string ToggleWords { get; init; } = Strings.ToggleJobs;
+    public string ToggleWords { get; set; } = Strings.ToggleJobs;
 
-    public bool Compact { get; init; }
+    public bool Compact { get; set; }
 
     /// <summary>Click, Enter or Space show or hide details under the row instead of opening <see cref="Url"/>.</summary>
-    public bool Expandable { get; init; }
+    public bool Expandable { get; set; }
 
     /// <summary>The details under the row are shown. Drawn as a chevron and told to screen readers.</summary>
     public bool Expanded
@@ -85,12 +87,49 @@ internal sealed class RowControl : Control
     protected override void OnCreateControl()
     {
         base.OnCreateControl();
-        TabStop = Interactive;
+        ApplyState();
+    }
+
+    private void ApplyState()
+    {
+        TabStop = true; // also rows without an action: notes, idle runners and empty states are read with the keyboard
         Cursor = Interactive ? Cursors.Hand : Cursors.Default;
         AccessibleName = SpokenText;
         AccessibleDescription = string.IsNullOrEmpty(Description) ? null : Description;
         AccessibleRole = RowRole;
         AccessibleDefaultActionDescription = ActionWords;
+    }
+
+    /// <summary>
+    /// Takes the content and actions of <paramref name="source"/>, the same row made by the latest refresh. The
+    /// panel keeps a focused row this way, so the focus does not move. True when what the row says changed
+    /// (status, title or subtitle), not only its time.
+    /// </summary>
+    public bool CopyFrom(RowControl source)
+    {
+        var changed = StateWords != source.StateWords || Title != source.Title || Subtitle != source.Subtitle;
+        Dot = source.Dot;
+        Glyph = source.Glyph;
+        Live = source.Live;
+        StateWords = source.StateWords;
+        Title = source.Title;
+        Subtitle = source.Subtitle;
+        Description = source.Description;
+        RightText = source.RightText;
+        RightWords = source.RightWords;
+        RightDetail = source.RightDetail;
+        Url = source.Url;
+        AltUrl = source.AltUrl;
+        KeyHelp = source.KeyHelp;
+        ToggleWords = source.ToggleWords;
+        Compact = source.Compact;
+        Expandable = source.Expandable;
+        Expanded = source.Expanded;
+        Tag = source.Tag;
+        ToggleRequested = source.ToggleRequested;
+        ApplyState();
+        Invalidate();
+        return changed;
     }
 
     protected override AccessibleObject CreateAccessibilityInstance() => new RowAccessible(this);

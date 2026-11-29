@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RunnerTray: see failed GitHub Actions runs from the Windows tray</title>
-<meta name="description" content="Free, open-source Windows tray app for GitHub Actions. See failed workflow runs and offline self-hosted runners without keeping a browser tab open.">
-<meta name="keywords" content="GitHub Actions, Windows tray app, system tray, CI status, workflow runs, self-hosted runners, build notifications, GitHub Actions monitor, desktop notifier, DevOps">
+<meta name="description" content="Free, open-source Windows tray app for GitHub Actions. See failed workflow runs, runner health and your pull requests without keeping a browser tab open. Works with GitHub Enterprise Server.">
+<meta name="keywords" content="GitHub Actions, Windows tray app, system tray, CI status, workflow runs, self-hosted runners, runner health, build notifications, GitHub Actions monitor, GitHub Enterprise Server, pull request checks, team build screen, CCTray, desktop notifier, DevOps">
 <meta name="author" content="RunnerTray contributors">
 <meta name="theme-color" content="#0E1525">
 <link rel="canonical" href="https://runnertray.wx8.org/">
@@ -17,7 +17,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RunnerTray">
 <meta property="og:title" content="RunnerTray: see failed GitHub Actions runs from the Windows tray">
-<meta property="og:description" content="See failed workflow runs and offline self-hosted runners without keeping a browser tab open. Free and open source for Windows 10 and 11.">
+<meta property="og:description" content="See failed workflow runs, runner health and your pull requests without keeping a browser tab open. Free and open source for Windows 10 and 11, x64 and ARM64.">
 <meta property="og:url" content="https://runnertray.wx8.org/">
 <meta property="og:image" content="https://runnertray.wx8.org/og.png">
 <meta property="og:image:type" content="image/png">
@@ -27,7 +27,7 @@
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RunnerTray: see failed GitHub Actions runs from the Windows tray">
-<meta name="twitter:description" content="See failed workflow runs and offline self-hosted runners without keeping a browser tab open.">
+<meta name="twitter:description" content="See failed workflow runs, runner health and your pull requests without keeping a browser tab open.">
 <meta name="twitter:image" content="https://runnertray.wx8.org/og.png">
 <meta name="twitter:image:alt" content="RunnerTray: stop checking a browser tab for GitHub Actions. The RunnerTray panel shows a failed run, runs in progress and self-hosted runners.">
 
@@ -249,10 +249,13 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "RunnerTray",
-  "description": "Windows system tray app that shows GitHub Actions workflow runs, self-hosted runner status, and failure notifications.",
+  "description": "Windows system tray app that shows GitHub Actions workflow runs, self-hosted runner health, pull request checks and failure notifications, for github.com and GitHub Enterprise Server.",
   "applicationCategory": "DeveloperApplication",
-  "operatingSystem": "Windows 10, Windows 11",
-  "softwareVersion": "0.9.9",
+  "operatingSystem": "Windows 10 (version 1809 or later), Windows 11",
+  "processorRequirements": "x64 or ARM64",
+  "softwareVersion": "1.3.0",
+  "availableLanguage": ["en", "de", "es", "fr", "ja"],
+  "featureList": ["Workflow runs in the Windows tray", "Notifications with Open run, Open logs and Mute workflow buttons", "Runner health alerts", "Several accounts and GitHub Enterprise Server", "My pull requests with check status", "Team screen for a shared monitor", "Local CCTray feed", "Light and dark themes", "English, German, Spanish, French and Japanese", "Silent install, preset settings and Group Policy for IT"],
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://runnertray.wx8.org/",
   "downloadUrl": "https://runnertray.wx8.org/download",
@@ -273,13 +276,15 @@
     { "@type": "Question", "name": "Is RunnerTray free?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes. RunnerTray is free and open source under the MIT licence." } },
     { "@type": "Question", "name": "What can it see in my GitHub account?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Actions, metadata and self-hosted runners, all read-only. It cannot change code, settings or runs." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Actions, metadata and self-hosted runners, all read-only. For My pull requests, also pull requests and checks. It cannot change code, settings or runs." } },
     { "@type": "Question", "name": "Will it use up my API rate limit?",
       "acceptedAnswer": { "@type": "Answer", "text": "No. It sends one request at a time, and unchanged data comes back as HTTP 304 at no cost." } },
+    { "@type": "Question", "name": "Does it work with GitHub Enterprise Server?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Add an account with your server's address. Sign in with the GitHub CLI, a read-only token or an app from your administrator. RunnerTray watches up to 5 accounts." } },
     { "@type": "Question", "name": "Windows says “Windows protected your PC”. Is it safe?",
       "acceptedAnswer": { "@type": "Answer", "text": "It is not code-signed yet. Select More info, then Run anyway." } },
     { "@type": "Question", "name": "Does RunnerTray send telemetry?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. It talks only to GitHub, and to Docker on your PC when you turn that on." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "No. It talks only to GitHub, to your GitHub Enterprise Servers, and to Docker on your PC when you turn that on." } },
     { "@type": "Question", "name": "How do I uninstall RunnerTray?",
       "acceptedAnswer": { "@type": "Answer", "text": "Uninstall it from the tray menu or Settings > Apps. Its sign-in, startup entry and cache go too." } }
   ]
@@ -304,8 +309,15 @@
             </div>
             <div class="menu-col span-3">
               <p class="t-label">Runners</p>
-              <a href="#docker-runners">This machine<span>Docker runners on this PC</span></a>
+              <a href="#docker-runners">This PC<span>Docker runners on this PC</span></a>
               <a href="#org-runners">Organization<span>Online, busy or offline</span></a>
+              <a href="#more">Runner health<span>An alert when a runner is offline</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">New in 1.3</p>
+              <a href="#more">Accounts<span>github.com and Enterprise Server</span></a>
+              <a href="#more">Pull requests<span>Your checks and reviews</span></a>
+              <a href="#more">Team screen<span>Builds on a shared monitor</span></a>
             </div>
             <a class="menu-card span-3 start-10" href="/download/portable">
               <div class="panel">
@@ -340,7 +352,7 @@
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <h1 id="hero-h">See failed GitHub Actions runs without opening a browser</h1>
-        <p class="hero__lead">RunnerTray puts your workflow runs, self-hosted runners and Docker runners in the Windows tray, and tells you when a run fails. Free and open source, for Windows 10 and 11.</p>
+        <p class="hero__lead">RunnerTray puts your workflow runs, self-hosted runners and Docker runners in the Windows tray. It tells you when a run fails or a runner goes offline. Free and open source, for Windows 10 and 11, x64 and ARM64.</p>
         <div class="btn-row">
           <a class="btn btn--primary" href="/download">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
           <a class="btn btn--secondary" href="https://github.com/azharudh33n/runner-tray">See the source on GitHub</a>
@@ -351,7 +363,7 @@
       <div class="hero__media span-6 start-7 app-frame" data-ui-pause-host data-enter-media>
         <div class="stage stage--fade-b">
           <div class="at-rise fit" style="--fit-max:460px;--ax:32px;--ay:48px;--ay-sm:16px">
-            <div class="ui rt-panel" role="img" aria-label="RunnerTray panel for northwind-labs: 2 running, 1 queued, 1 failing, 5 of 6 runners online. This machine: storefront-web and payments-api running, 2 idle. Recent runs: storefront-web CI on main running, payments-api Integration tests running, search-service Build image queued, atlas-mobile Android release on release/3.2 failed 8 minutes ago.">
+            <div class="ui rt-panel" role="img" aria-label="RunnerTray panel for northwind-labs: 2 running, 1 queued, 1 failing, 5 of 6 runners online. This PC: storefront-web and payments-api running, 2 idle. Recent runs: storefront-web CI on main running, payments-api Integration tests running, search-service Build image queued, atlas-mobile Android release on release/3.2 failed 8 minutes ago.">
               <div class="rt-head"><img src="logo.svg" alt="" width="22" height="22"><span class="rt-title">RunnerTray<i>·</i>northwind-labs</span><span class="rt-btn">Refresh</span></div>
               <p class="rt-status">Updated 11:13:08 · 10 recent runs · F5 refresh, Esc close</p>
               <ul class="rt-summary">
@@ -360,7 +372,7 @@
                 <li><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg>1 failing</li>
                 <li><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#D29922"/><path d="M8 4.2v4.9M8 11.6v.1" stroke="#0E1525" stroke-width="1.9" stroke-linecap="round"/></svg>5/6 runners online</li>
               </ul>
-              <p class="rt-sec">This machine<span>2 of 4 busy</span></p>
+              <p class="rt-sec">This PC<span>2 of 4 busy</span></p>
               <ul>
                 <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#58A6FF"/><path d="M6.4 4.9 11.2 8l-4.8 3.1z" fill="#0E1525"/></svg><span><b>storefront-web</b><span class="rt-row__sub">Build and test (Node 22)</span></span><span class="rt-row__end"><b>Running</b><time class="rt-live" data-rt-start="192">3:12</time></span></li>
                 <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#58A6FF"/><path d="M6.4 4.9 11.2 8l-4.8 3.1z" fill="#0E1525"/></svg><span><b>payments-api</b><span class="rt-row__sub">Integration tests (Postgres 17)</span></span><span class="rt-row__end"><b>Running</b><time class="rt-live" data-rt-start="100">1:40</time></span></li>
@@ -371,7 +383,7 @@
                 <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#58A6FF"/><path d="M6.4 4.9 11.2 8l-4.8 3.1z" fill="#0E1525"/></svg><span><b>storefront-web · CI</b><span class="rt-row__sub">main · push · priya-k</span></span><span class="rt-row__end"><b>Running</b><time class="rt-live" data-rt-start="200">3:20</time></span></li>
                 <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#58A6FF"/><path d="M6.4 4.9 11.2 8l-4.8 3.1z" fill="#0E1525"/></svg><span><b>payments-api · Integration tests</b><span class="rt-row__sub">feat/refund-webhooks · pull request · m-santos</span></span><span class="rt-row__end"><b>Running</b><time class="rt-live" data-rt-start="80">1:20</time></span></li>
                 <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#D29922"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="#0E1525" stroke-width="1.7" stroke-linecap="round"/></svg><span><b>search-service · Build image</b><span class="rt-row__sub">main · push · jlee</span></span><span class="rt-row__end"><b>Queued</b><time>now</time></span></li>
-                <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>atlas-mobile · Android release</b><span class="rt-row__sub">release/3.2 · push · jlee</span></span><span class="rt-row__end"><b>Failed</b><time>8m ago</time></span></li>
+                <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>atlas-mobile · Android release</b><span class="rt-row__sub">release/3.2 · push · jlee</span></span><span class="rt-row__end"><b>Failed</b><time>8 min ago</time></span></li>
               </ul>
               <p class="rt-sec">Self-hosted runners<span>2 busy · 5 online</span></p>
               <ul>
@@ -412,7 +424,7 @@
             <p>A check when runs pass, a play sign while jobs run, a cross when one fails.</p>
             <div class="panel panel--flush">
               <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:360px;--ax:32px;--ay:40px;--ay-sm:16px">
-                <div class="ui rt-tray" role="img" aria-label="The four tray icon states: a check for all passing, a play sign for jobs running, a cross for a failed run, an exclamation mark when GitHub cannot be reached; below, the Windows taskbar with the failed state in the tray">
+                <div class="ui rt-tray" role="img" aria-label="The four tray icon states: a check for all passing, a play sign for jobs running, a cross for a failed run, an exclamation mark when RunnerTray needs attention; below, the Windows taskbar with the failed state in the tray">
                   <ul>
                     <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13.71 10H10a9.5 9.5 0 0 0 0 19h6a9.5 9.5 0 0 0 9.17-7.03 8.6 8.6 0 0 1-5.46.89A5 5 0 0 1 16 24.5h-6a5 5 0 0 1 0-10h2.52a8.6 8.6 0 0 1 1.19-4.5z" fill="#0E1525"/><circle cx="21.13" cy="14.37" r="7" fill="#3FB950"/><path d="M17.91 14.51l2.38 2.38 4.2-4.76" fill="none" stroke="#0E1525" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span>All passing</span><small>check</small></li>
                     <li><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13.71 10H10a9.5 9.5 0 0 0 0 19h6a9.5 9.5 0 0 0 9.17-7.03 8.6 8.6 0 0 1-5.46.89A5 5 0 0 1 16 24.5h-6a5 5 0 0 1 0-10h2.52a8.6 8.6 0 0 1 1.19-4.5z" fill="#0E1525"/><circle cx="21.13" cy="14.37" r="7" fill="#58A6FF"/><path d="M19.03 10.87l5.95 3.5-5.95 3.5z" fill="#0E1525"/></svg><span>Jobs running</span><small>play</small></li>
@@ -426,12 +438,12 @@
           </article>
           <article class="card card--row span-6 m-nolift" id="notifications">
             <h3>Notifies you when a run fails</h3>
-            <p>A Windows notification names the repository, workflow and branch. Click it to open the run.</p>
+            <p>A Windows notification names the repository, workflow and branch. Its buttons open the run or the logs, or mute the workflow.</p>
             <div class="panel panel--flush">
               <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:380px;--ax:32px;--ay:calc(100% - 180px);--ay-sm:16px" data-ui-loop>
                 <div class="ui ui-notify" data-ui="notify">
                   <ul class="ui-notify__list" data-notify-list>
-                    <li class="ui-note"><span class="ui-note__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="ui-note__text"><span class="ui-note__title">atlas-mobile failed<time>now</time></span><span class="ui-note__body">Android release on release/3.2 (jlee)</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Open</span></li>
+                    <li class="ui-note"><span class="ui-note__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="ui-note__text"><span class="ui-note__title">atlas-mobile failed<time>now</time></span><span class="ui-note__body">Android release on release/3.2, by jlee</span></span><span class="ui-btn ui-btn--sm ui-note__btn">Open logs</span></li>
                     <li class="ui-note"><span class="ui-note__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="ui-note__text"><span class="ui-note__title">payments-api failed<time>14m</time></span><span class="ui-note__body">Integration tests on feat/refund-webhooks</span></span></li>
                     <li class="ui-note"><span class="ui-note__ico"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3FB950"/><path d="M4.7 8.3l2.2 2.2 4.4-4.7" fill="none" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="ui-note__text"><span class="ui-note__title">storefront-web passed<time>31m</time></span><span class="ui-note__body">CI on main (priya-k)</span></span></li>
                   </ul>
@@ -447,8 +459,8 @@
           <p>Each runner container shows the repository and job it runs, with a live timer.</p>
           <div class="panel panel--flush">
             <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:440px;--ax:32px;--ay:40px;--ay-sm:16px">
-              <div class="ui rt-panel rt-panel--list" role="img" aria-label="This machine: four runner containers in Docker on this PC; build-box-1 runs storefront-web, Build and test, for 3 minutes 12; build-box-2 runs payments-api, Integration tests, for 1 minute 40; two idle">
-                <p class="rt-sec rt-sec--ic"><img loading="lazy" decoding="async" data-icon="docker" src="assets/icons/docker.svg" alt="" width="20" height="20">This machine<span>2 of 4 busy</span></p>
+              <div class="ui rt-panel rt-panel--list" role="img" aria-label="This PC: four runner containers in Docker on this PC; build-box-1 runs storefront-web, Build and test, for 3 minutes 12; build-box-2 runs payments-api, Integration tests, for 1 minute 40; two idle">
+                <p class="rt-sec rt-sec--ic"><img loading="lazy" decoding="async" data-icon="docker" src="assets/icons/docker.svg" alt="" width="20" height="20">This PC<span>2 of 4 busy</span></p>
                 <ul>
                   <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#58A6FF"/><path d="M6.4 4.9 11.2 8l-4.8 3.1z" fill="#0E1525"/></svg><span><b>storefront-web</b><span class="rt-row__sub">build-box-1 · Build and test (Node 22)</span></span><span class="rt-row__end"><b>Running</b><time class="rt-live">3:12</time></span></li>
                   <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#58A6FF"/><path d="M6.4 4.9 11.2 8l-4.8 3.1z" fill="#0E1525"/></svg><span><b>payments-api</b><span class="rt-row__sub">build-box-2 · Integration tests (Postgres 17)</span></span><span class="rt-row__end"><b>Running</b><time class="rt-live">1:40</time></span></li>
@@ -460,7 +472,7 @@
         </article>
         <article class="card card--row span-6 m-nolift" id="org-runners">
           <h3>Lists your organization's runners</h3>
-          <p>Every self-hosted runner shows online, busy or offline, with its labels.</p>
+          <p>Every self-hosted runner shows online, busy or offline, with its labels. A runner offline for 5 minutes gives an alert.</p>
           <div class="panel panel--flush">
             <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:440px;--ax:32px;--ay:40px;--ay-sm:16px">
               <div class="ui rt-panel rt-panel--list" role="img" aria-label="Self-hosted runners of northwind-labs: build-box-1 and build-box-2 busy, build-box-3, build-box-4 and win-build-01 idle, mac-mini-02 offline">
@@ -476,6 +488,28 @@
             </div></div>
           </div>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="more" aria-labelledby="more-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <h2 id="more-h">New in RunnerTray 1.3</h2>
+          <p>Version 1.3 adds runner health, several accounts, pull requests, a team screen, a light theme and four languages.</p>
+          <p><a class="link" href="https://github.com/azharudh33n/runner-tray/blob/main/docs/USER-GUIDE.md">Read the user guide</a></p>
+        </div>
+        <ul class="pairs span-6 start-7">
+          <li><span class="rows__name">Runner health</span><p>An alert when a runner is offline, when a job waits too long for a runner, or when a runner container on this PC stops.</p></li>
+          <li><span class="rows__name">Notifications</span><p>Buttons on each notification: Open run, Open logs, Mute workflow. Rules per workflow, and mute people and bots.</p></li>
+          <li><span class="rows__name">Accounts</span><p>Up to 5 accounts, on github.com and on GitHub Enterprise Server 3.x.</p></li>
+          <li><span class="rows__name">Pull requests</span><p>The checks of your open pull requests, and reviews that wait for you. Turn it on in Settings.</p></li>
+          <li><span class="rows__name">Team screen</span><p>Large tiles for a shared monitor, failing builds first. A local CCTray feed for other build monitors.</p></li>
+          <li><span class="rows__name">Light theme</span><p>Light and dark panels that follow Windows. High contrast uses your system colors.</p></li>
+          <li><span class="rows__name">Languages</span><p>English, German, Spanish, French and Japanese. RunnerTray follows the Windows display language.</p></li>
+          <li><span class="rows__name">IT admins</span><p>Silent install, Intune, default settings for new users and Group Policy templates. <a class="link" href="https://github.com/azharudh33n/runner-tray/blob/main/docs/ADMIN.md">Admin guide</a></p></li>
+        </ul>
       </div>
     </div>
   </section>
@@ -500,8 +534,8 @@
       <div class="grid">
         <h2 class="span-5" id="a11y-h">Panel built to WCAG 2.2 AA</h2>
         <div class="span-6 start-7 stack-4">
-          <p>Tab, the arrow keys, Enter, F5 and Esc reach every control. Text keeps 4.5:1 contrast and follows Windows text size and high contrast. Axe.Windows reports 0 errors.</p>
-          <p><a class="link" href="https://github.com/azharudh33n/runner-tray#accessibility">Read the accessibility table</a></p>
+          <p>Tab, the arrow keys, Enter, F5 and Esc reach every control. Text keeps 4.5:1 contrast in the light and the dark theme, and follows Windows text size and high contrast. Axe.Windows reports 0 errors.</p>
+          <p><a class="link" href="https://github.com/azharudh33n/runner-tray/blob/main/docs/USER-GUIDE.md#accessibility">Read the accessibility table</a></p>
         </div>
       </div>
       <div class="frame frame--lit fill" style="margin-top: var(--s-7)">
@@ -512,13 +546,13 @@
               <p class="rt-sec">Recent runs</p>
               <ul>
                 <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#D29922"/><path d="M8 4.6V8l2.4 1.5" fill="none" stroke="#0E1525" stroke-width="1.7" stroke-linecap="round"/></svg><span><b>search-service · Build image</b><span class="rt-row__sub">main · push · jlee</span></span><span class="rt-row__end"><b>Queued</b><time>now</time></span></li>
-                <li class="rt-row rt-row--focus"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>atlas-mobile · Android release</b><span class="rt-row__sub">release/3.2 · push · jlee</span></span><span class="rt-row__end"><b>Failed</b><time>8m ago</time></span></li>
-                <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3FB950"/><path d="M4.7 8.3l2.2 2.2 4.4-4.7" fill="none" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>storefront-web · CI</b><span class="rt-row__sub">main · push · priya-k</span></span><span class="rt-row__end"><b>Passed</b><time>31m ago</time></span></li>
+                <li class="rt-row rt-row--focus"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#F85149"/><path d="M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>atlas-mobile · Android release</b><span class="rt-row__sub">release/3.2 · push · jlee</span></span><span class="rt-row__end"><b>Failed</b><time>8 min ago</time></span></li>
+                <li class="rt-row"><svg class="rt-b" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#3FB950"/><path d="M4.7 8.3l2.2 2.2 4.4-4.7" fill="none" stroke="#0E1525" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>storefront-web · CI</b><span class="rt-row__sub">main · push · priya-k</span></span><span class="rt-row__end"><b>Passed</b><time>31 min ago</time></span></li>
               </ul>
             </div>
-            <div class="ui rt-say" role="img" aria-label="What Narrator reads for the focused row: Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8m ago">
+            <div class="ui rt-say" role="img" aria-label="What Narrator reads for the focused row: Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8 min ago">
               <b>Narrator</b>
-              Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8m ago
+              Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8 min ago
               <div class="rt-keys" aria-hidden="true"><kbd>Tab</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>Enter</kbd><kbd>F5</kbd><kbd>Esc</kbd></div>
             </div>
             </div>
@@ -539,7 +573,7 @@
           <li><a class="rows__name link" href="https://github.com/azharudh33n/runner-tray/discussions/new?category=ideas">Suggest a feature</a><p>Post it in Discussions. Ideas with support go on the roadmap.</p></li>
           <li><a class="rows__name link" href="https://github.com/azharudh33n/runner-tray/issues/new?template=bug_report.yml">Report a bug</a><p>The form asks for your Windows version and the log file.</p></li>
           <li><a class="rows__name link" href="https://github.com/azharudh33n/runner-tray/contribute">Contribute code</a><p>Start with an issue labelled good first issue. CONTRIBUTING.md explains the build and tests.</p></li>
-          <li><a class="rows__name link" href="https://github.com/azharudh33n/runner-tray/blob/main/docs/ROADMAP.md">Read the roadmap</a><p>What comes in 1.1 and 1.2, and why.</p></li>
+          <li><a class="rows__name link" href="https://github.com/azharudh33n/runner-tray/blob/main/docs/ROADMAP.md">Read the roadmap</a><p>What comes next, and why.</p></li>
         </ul>
       </div>
     </div>
@@ -555,14 +589,15 @@
         </div>
         <div class="faq">
           <div class="faq__item"><h3>Is RunnerTray free?</h3><p>Yes. RunnerTray is free and open source under the MIT licence.</p></div>
-          <div class="faq__item"><h3>What can it see in my GitHub account?</h3><p>Actions, metadata and self-hosted runners, all read-only. It cannot change code, settings or runs.</p></div>
+          <div class="faq__item"><h3>What can it see in my GitHub account?</h3><p>Actions, metadata and self-hosted runners, all read-only. For My pull requests, also pull requests and checks. It cannot change code, settings or runs.</p></div>
           <div class="faq__item"><h3>Will it use up my API rate limit?</h3><p>No. It sends one request at a time, and unchanged data comes back as HTTP 304 at no cost.</p></div>
+          <div class="faq__item"><h3>Does it work with GitHub Enterprise Server?</h3><p>Yes. Add an account with your server's address. Sign in with the GitHub CLI, a read-only token or an app from your administrator.</p></div>
         </div>
       </div>
       <div class="faq-bottom">
       <div class="faq">
         <div class="faq__item"><h3>Windows says “Windows protected your PC”. Is it safe?</h3><p>It is not code-signed yet. Select More info, then Run anyway.</p></div>
-        <div class="faq__item"><h3>Does RunnerTray send telemetry?</h3><p>No. It talks only to GitHub, and to Docker on your PC when you turn that on.</p></div>
+        <div class="faq__item"><h3>Does RunnerTray send telemetry?</h3><p>No. It talks only to GitHub, to your GitHub Enterprise Servers, and to Docker on your PC when you turn that on.</p></div>
         <div class="faq__item"><h3>How do I uninstall RunnerTray?</h3><p>Uninstall it from the tray menu or Settings > Apps. Its sign-in, startup entry and cache go too.</p></div>
       </div>
       <ul class="grid faq-tools ic-dark" aria-label="What RunnerTray talks to">
@@ -585,8 +620,9 @@
             <li><span class="rows__name">Actions</span><span class="rows__value">Read: workflow runs</span></li>
             <li><span class="rows__name">Metadata</span><span class="rows__value">Read: repository names</span></li>
             <li><span class="rows__name">Self-hosted runners</span><span class="rows__value">Read: runner status</span></li>
+            <li><span class="rows__name">Pull requests, Checks</span><span class="rows__value">Read: My pull requests</span></li>
           </ul>
-          <p>The token stays in Windows Credential Manager and renews by itself.</p>
+          <p>The token stays in Windows Credential Manager and renews by itself. On GitHub Enterprise Server, sign in with the GitHub CLI, a read-only token or an app from your administrator.</p>
         </div>
         <div class="frame frame--split span-6 start-7" data-visual data-fx="silk-folds" data-fx-seed="47">
           <div class="stage stage--fade-br">
@@ -604,10 +640,10 @@
               </div>
             </div>
             <div class="at-over" style="--bx:24px;--by:24px;width:300px">
-              <div class="ui rt-gh" role="img" aria-label="The GitHub page that authorizes RunnerTray with read access to actions, metadata and self-hosted runners">
+              <div class="ui rt-gh" role="img" aria-label="The GitHub page that authorizes RunnerTray with read access to actions, checks, metadata, pull requests and self-hosted runners">
                 <img loading="lazy" decoding="async" data-icon="github" src="assets/icons/github.svg" alt="" width="28" height="28">
                 <b>Authorize RunnerTray</b>
-                <ul><li>Read access to actions</li><li>Read access to metadata</li><li>Read access to self-hosted runners</li></ul>
+                <ul><li>Read access to actions and checks</li><li>Read access to metadata and pull requests</li><li>Read access to self-hosted runners</li></ul>
                 
               </div>
             </div>
@@ -624,8 +660,8 @@
       <div class="section-head--split">
         <div>
           <h2 id="close-h">RunnerTray for Windows 10 and 11</h2>
-          <p class="t-lead">Free under the MIT licence. Installs without admin rights and updates itself from GitHub Releases.</p>
-          <p><a class="link" href="/download/portable">Get the portable zip</a></p>
+          <p class="t-lead">Windows 10 version 1809 or later, or Windows 11, on x64 or ARM64. Free under the MIT licence. Installs without admin rights and updates itself from GitHub Releases.</p>
+          <p><a class="link" href="/download/portable">Get the portable zip</a> · <a class="link" href="https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-arm64-Setup.exe">ARM64 installer</a></p>
         </div>
         <a class="btn btn--primary" href="/download">Download for Windows<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
       </div>
@@ -638,9 +674,9 @@
           <p class="footer__lede">GitHub Actions status in the Windows tray.</p>
         </div>
         <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="#features">Features</a></li><li><a href="#sign-in">Sign-in</a></li><li><a href="#accessibility">Accessibility</a></li><li><a href="#faq">Questions</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Download</h3><ul><li><a href="/download">Installer</a></li><li><a href="/download/portable">Portable zip</a></li><li><a href="https://github.com/azharudh33n/runner-tray/releases">All releases</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Download</h3><ul><li><a href="/download">Installer</a></li><li><a href="/download/portable">Portable zip</a></li><li><a href="https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-arm64-Setup.exe">ARM64 installer</a></li><li><a href="https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-arm64-Portable.zip">ARM64 portable zip</a></li><li><a href="https://github.com/azharudh33n/runner-tray/releases">All releases</a></li></ul></div>
         <div class="span-2 footer__col"><h3>Project</h3><ul><li><a href="https://github.com/azharudh33n/runner-tray">Source code</a></li><li><a href="https://github.com/azharudh33n/runner-tray/discussions">Discussions</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/docs/ROADMAP.md">Roadmap</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/LICENSE">MIT licence</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/TRADEMARKS.md">Trademarks</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/docs/brand/README.md">Brand guidelines</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="https://github.com/azharudh33n/runner-tray/issues">Report an issue</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/SECURITY.md">Security</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/PRIVACY.md">Privacy</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/docs/USER-GUIDE.md">User guide</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/docs/ADMIN.md">Admin guide</a></li><li><a href="https://github.com/azharudh33n/runner-tray/issues">Report an issue</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/SECURITY.md">Security</a></li><li><a href="https://github.com/azharudh33n/runner-tray/blob/main/PRIVACY.md">Privacy</a></li></ul></div>
       </div>
       <div class="footer__legal">
         

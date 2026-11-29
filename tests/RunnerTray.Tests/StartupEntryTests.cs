@@ -118,6 +118,48 @@ public sealed class StartupEntryTests : IDisposable
     }
 
     [Fact]
+    public void Repair_leaves_an_entry_for_another_copy_that_still_exists()
+    {
+        // A portable or development copy starts: the installed copy keeps Start with Windows.
+        _entry.Set(true, AppPath);
+        Assert.False(_entry.Repair(@"D:\portable\RunnerTray.exe", installRoot: null, fileExists: _ => true));
+        Assert.Equal($"\"{AppPath}\"", _entry.Command);
+    }
+
+    [Fact]
+    public void Repair_points_an_old_version_inside_this_install_at_the_launcher()
+    {
+        const string root = @"C:\Users\me\AppData\Local\RunnerTray";
+        _entry.Set(true, root + @"\app-1.2.0\RunnerTray.exe");
+        Assert.True(_entry.Repair(AppPath, root, fileExists: _ => true));
+        Assert.Equal($"\"{AppPath}\"", _entry.Command);
+    }
+
+    [Fact]
+    public void Repair_points_a_copy_that_is_gone_at_this_copy()
+    {
+        _entry.Set(true, @"D:\deleted\RunnerTray.exe");
+        Assert.True(_entry.Repair(AppPath, installRoot: null, fileExists: _ => false));
+        Assert.Equal($"\"{AppPath}\"", _entry.Command);
+    }
+
+    [Fact]
+    public void Repair_does_not_treat_a_folder_with_the_same_start_as_this_install()
+    {
+        const string root = @"C:\Users\me\AppData\Local\RunnerTray";
+        _entry.Set(true, @"C:\Users\me\AppData\Local\RunnerTray-dev\RunnerTray.exe");
+        Assert.False(_entry.Repair(AppPath, root, fileExists: _ => true));
+    }
+
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData(@"""C:\a b\RunnerTray.exe"" --team-screen", @"C:\a b\RunnerTray.exe")]
+    [InlineData(@"C:\RunnerTray.exe --team-screen", @"C:\RunnerTray.exe")]
+    [InlineData(@"""C:\a b\RunnerTray.exe", @"C:\a b\RunnerTray.exe")]
+    public void Program_of_a_run_command(string? command, string expected) =>
+        Assert.Equal(expected, StartupEntry.Program(command));
+
+    [Fact]
     public void Repair_and_turning_on_keep_arguments_the_user_added()
     {
         using (var key = Registry.CurrentUser.CreateSubKey(RunPath))

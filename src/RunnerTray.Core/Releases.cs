@@ -9,6 +9,13 @@ public static class Releases
 
     /// <summary>Release page of a version, for example .../releases/tag/v1.1.0.</summary>
     public static string PageUrl(string version) => $"{RepoUrl}/releases/tag/v{version}";
+
+    /// <summary>
+    /// The files of the newest stable release. github.com redirects .../releases/latest/download/FILE to that file of the
+    /// newest release that is not a pre-release, without the GitHub API and its limit of 60 requests an hour for each IP
+    /// address without a token. The stable update channel reads releases.CHANNEL.json and the packages from here.
+    /// </summary>
+    public const string LatestDownloadUrl = RepoUrl + "/releases/latest/download/";
 }
 
 /// <summary>Update channels in Settings. Beta also installs GitHub pre-releases.</summary>
@@ -58,6 +65,23 @@ public sealed class UpdateState
     public void Found(string? version) => PendingVersion = version;
 
     public void Downloaded(string? version) => DownloadedVersion = version;
+
+    private string? _announced;
+
+    /// <summary>
+    /// True once per pending version: "Update ready" is said when a version is first found, not again at every
+    /// check (every 6 hours) while it waits.
+    /// </summary>
+    public bool Announce()
+    {
+        if (PendingVersion is null || string.Equals(PendingVersion, _announced, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        _announced = PendingVersion;
+        return true;
+    }
 
     /// <summary>
     /// True when a downloaded package must be deleted after a switch to <paramref name="channel"/>: a pre-release

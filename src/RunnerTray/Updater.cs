@@ -31,6 +31,9 @@ internal sealed class Updater
 
     public bool ReadyToRestart => _state.ReadyToRestart;
 
+    /// <summary>True once per pending version, so "Update ready" is not repeated at every check.</summary>
+    public bool Announce() => _state.Announce();
+
     /// <summary>
     /// Uses <paramref name="channel"/> from now on. When it changed, forgets the update found on the old
     /// channel and deletes a downloaded pre-release that the new channel does not accept. True when it changed.
@@ -102,8 +105,12 @@ internal sealed class Updater
         }
     }
 
-    /// <summary>Downloads if needed, then restarts into the new version.</summary>
-    public async Task ApplyAndRestartAsync()
+    /// <summary>
+    /// Downloads if needed, then restarts into the new version. Velopack ends the process at once, so
+    /// <paramref name="beforeRestart"/> hides the tray icon first (no ghost icon is left in the tray), and
+    /// <paramref name="restartFailed"/> shows it again when the restart could not start.
+    /// </summary>
+    public async Task ApplyAndRestartAsync(Action? beforeRestart = null, Action? restartFailed = null)
     {
         if (_manager is null || _pending is null)
         {
@@ -118,10 +125,12 @@ internal sealed class Updater
                 _state.Downloaded(PendingVersion);
             }
 
+            beforeRestart?.Invoke();
             _manager.ApplyUpdatesAndRestart(_pending);
         }
         catch (Exception ex)
         {
+            restartFailed?.Invoke();
             Problems.Report(Strings.UpdateFailed, ex);
         }
     }
@@ -152,14 +161,31 @@ internal sealed class Updater
         }
     }
 
-    /// <summary>An update manager for the installed app, or null for a portable or development copy.</summary>
+    /// <summary>Velopack's downloader, which also signs in to a proxy that asks for it, as the Windows user.</summary>
+    private sealed class ProxySignInDownloader : HttpClientFileDownloader
+    {
+        protected override HttpClientHandler CreateHttpClientHandler()
+        {
+            var handler = base.CreateHttpClientHandler();
+            handler.DefaultProxyCredentials = System.Net.CredentialCache.DefaultCredentials;
+            return handler;
+        }
+    }
+
+    /// <summary>
+    /// An update manager for the installed app, or null for a portable or development copy. Stable reads the newest
+    /// release's files from github.com's latest/download address, which does not count against the GitHub API limit
+    /// (60 requests an hour for each IP address without a token, shared by everyone behind one company address). Each
+    /// release lists only its own packages, so a copy that is more than one version behind downloads the full package.
+    /// Beta needs the list of all releases to find pre-releases, so it uses the GitHub API.
+    /// </summary>
     private UpdateManager? Create(bool prerelease)
     {
         try
         {
-            IUpdateSource source = string.IsNullOrEmpty(_localDir)
-                ? new GithubSource(Releases.RepoUrl, null, prerelease)
-                : new SimpleFileSource(new DirectoryInfo(_localDir));
+            IUpdateSource source = !string.IsNullOrEmpty(_localDir) ? new SimpleFileSource(new DirectoryInfo(_localDir))
+                : prerelease ? new GithubSource(Releases.RepoUrl, null, true, new ProxySignInDownloader())
+                : new SimpleWebSource(Releases.LatestDownloadUrl, new ProxySignInDownloader());
             var manager = new UpdateManager(source);
             return manager.IsInstalled ? manager : null;
         }

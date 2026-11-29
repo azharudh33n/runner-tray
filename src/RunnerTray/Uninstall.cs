@@ -44,17 +44,23 @@ internal static class Uninstall
             ? Path.Combine(root, "RunnerTray.exe")
             : Environment.ProcessPath ?? Application.ExecutablePath;
 
-    /// <summary>Turns Start with Windows on for this copy after Setup.exe installs it for the first time.</summary>
+    /// <summary>
+    /// Turns Start with Windows on after Setup.exe installs RunnerTray for a new user. Setup.exe over an existing copy,
+    /// or a reinstall that kept the settings, keeps the user's choice and the Task Manager mark.
+    /// </summary>
     public static void EnableStartupAfterInstall()
     {
-        if (StartupEntry.CurrentUser.Set(true, LaunchPath))
+        if (StartupEntry.CurrentUser.TurnOnAfterInstall(LaunchPath, File.Exists(AppConfig.FilePath)))
         {
             Log.Info($"Installed: Start with Windows turned on ({LaunchPath}).");
         }
     }
 
-    /// <summary>If Start with Windows runs another copy (old version, moved folder), point it at this copy.</summary>
-    public static void RepairStartup() => StartupEntry.CurrentUser.Repair(LaunchPath);
+    /// <summary>
+    /// If Start with Windows runs a copy that is gone (moved folder) or an old version of this install, point it at
+    /// this copy. Another copy that still exists keeps it: a portable or development copy never takes it over.
+    /// </summary>
+    public static void RepairStartup() => StartupEntry.CurrentUser.Repair(LaunchPath, InstallRoot);
 
     /// <summary>
     /// Removes everything RunnerTray created outside its install folder. Never throws.
