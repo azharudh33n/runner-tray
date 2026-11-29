@@ -440,7 +440,7 @@ public class PullRequestTests
         };
 
     private static (PullRequestMemory, IReadOnlyList<PullRequestEvent>) Step(PullRequestMemory memory, AppConfig? config = null, params PullRequestInfo[] prs) =>
-        PullRequestNotifications.Evaluate(memory, prs, config ?? new AppConfig(), Now, false);
+        PullRequestNotifications.Evaluate(memory, prs, config ?? new AppConfig { NotifyPullRequests = true }, Now, false);
 
     [Fact]
     public void First_load_tells_nothing()
@@ -510,9 +510,9 @@ public class PullRequestTests
         var (_, later) = Step(off, null, Pr(1, ChecksState.Failing));
         Assert.Empty(later); // the change was remembered while off: not told afterwards
 
-        var (_, paused) = Step(memory, new AppConfig { NotificationsPausedUntil = Now.AddHours(1) }, Pr(1, ChecksState.Failing));
+        var (_, paused) = Step(memory, new AppConfig { NotifyPullRequests = true, NotificationsPausedUntil = Now.AddHours(1) }, Pr(1, ChecksState.Failing));
         Assert.Empty(paused);
-        var (_, quiet) = PullRequestNotifications.Evaluate(memory, new[] { Pr(1, ChecksState.Failing) }, new AppConfig(), Now, windowsQuiet: true);
+        var (_, quiet) = PullRequestNotifications.Evaluate(memory, new[] { Pr(1, ChecksState.Failing) }, new AppConfig { NotifyPullRequests = true }, Now, windowsQuiet: true);
         Assert.Empty(quiet);
     }
 
@@ -568,15 +568,15 @@ public class PullRequestTests
     // ---------- settings and demo ----------
 
     [Fact]
-    public void Pull_request_settings_default_on_and_old_files_load()
+    public void Pull_request_settings_default_off_and_old_files_load()
     {
         var path = Path.Combine(Path.GetTempPath(), $"runnertray-pr-{Guid.NewGuid():N}.json");
         try
         {
             File.WriteAllText(path, """{"owner":"acme"}""");
             var config = AppConfig.Load(path);
-            Assert.True(config.ShowPullRequests);
-            Assert.True(config.NotifyPullRequests);
+            Assert.False(config.ShowPullRequests); // off until the GitHub App has the permissions it needs
+            Assert.False(config.NotifyPullRequests);
             Assert.False(config.PullRequestsCollapsed);
         }
         finally
@@ -588,13 +588,13 @@ public class PullRequestTests
     [Fact]
     public void Pull_request_switches_are_shared_but_the_open_section_stays_on_this_pc()
     {
-        var json = SettingsTransfer.Export(new AppConfig { ShowPullRequests = false, PullRequestsCollapsed = true }, false, Now);
+        var json = SettingsTransfer.Export(new AppConfig { ShowPullRequests = true, PullRequestsCollapsed = true }, false, Now);
 
-        Assert.Contains("\"showPullRequests\": false", json, StringComparison.Ordinal);
+        Assert.Contains("\"showPullRequests\": true", json, StringComparison.Ordinal);
         Assert.Contains("\"notifyPullRequests\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("pullRequestsCollapsed", json, StringComparison.Ordinal);
         var import = SettingsTransfer.Read(json, new AppConfig());
-        Assert.Contains("Show my pull requests: on → off", import.Changes);
+        Assert.Contains("Show my pull requests: off → on", import.Changes);
     }
 
     [Fact]

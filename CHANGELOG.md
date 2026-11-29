@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0
+
+First stable release of 1.3, with everything in 1.3.0-beta.2 below. RunnerTray 0.9.9 updates to it automatically. Changes since 1.3.0-beta.2:
+
+- **Updating from 0.9.9 keeps your choices.** If you turned off both failure and success notifications in 0.9.9, the new notifications (workflow fixed, still failing, runner alerts and pull requests) stay off too.
+- **Setup.exe over an existing copy** keeps Start with Windows as you set it, also "turned off in Task Manager", and does not show the welcome window again. Only a new install for a new user turns Start with Windows on.
+- After the update from 0.9.9, the "updated" notification also shows when you never signed in.
+- If the shortcut key Ctrl+Alt+Shift+R is already taken, RunnerTray no longer warns people who updated from 0.9.9 and never chose a shortcut key. It writes the problem to the log only.
+- Settings from 0.9.9 with more than 100 repositories: RunnerTray watches the first 100, writes a warning to the log, and **Diagnostics** says how many it left out.
+- **My pull requests is off by default**, because it needs the "Pull requests: read" and "Checks: read" permissions. Turn it on in **Settings > Watch**. Copies that already have the setting keep it.
+- Update checks on the stable channel read the newest release directly from github.com, so they no longer count against the GitHub API limit of 60 requests an hour for each IP address (many PCs behind one company address shared it). The beta channel still uses the GitHub API.
+
 ## 1.3.0-beta.2 (beta)
 
 First beta of 1.3. It includes everything planned for 1.1, 1.2 and 1.3 (see docs/REVAMP.md). Only copies on the beta update channel install it; 0.9.9 users are not updated automatically.

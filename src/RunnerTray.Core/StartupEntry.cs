@@ -154,6 +154,31 @@ public sealed class StartupEntry
         }
     }
 
+    /// <summary>
+    /// For the install hook of Setup.exe: adds the entry for a new user only (no entry and no settings file, see
+    /// <see cref="FirstStart.TurnOnStartupAfterInstall"/>). Never touches the "turned off in Task Manager" mark: it is the
+    /// user's choice. Returns true when it added the entry.
+    /// </summary>
+    public bool TurnOnAfterInstall(string launchPath, bool settingsFileExists)
+    {
+        if (!FirstStart.TurnOnStartupAfterInstall(Command is not null, settingsFileExists))
+        {
+            return false;
+        }
+
+        try
+        {
+            using var key = _root.CreateSubKey(_runKeyPath, writable: true);
+            key.SetValue(_valueName, CommandFor(launchPath));
+            return true;
+        }
+        catch (Exception ex) when (IsRegistryError(ex))
+        {
+            Log.Warn($"Could not turn on Start with Windows after the install: {ex.Message}");
+            return false;
+        }
+    }
+
     /// <summary>Removes both values. Used when uninstalling.</summary>
     public void Remove() => Set(false, "");
 

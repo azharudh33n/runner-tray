@@ -28,9 +28,10 @@ On an ARM64 PC, use `RunnerTray-win-arm64-Setup.exe --silent`.
 
 - RunnerTray installs to `%LOCALAPPDATA%\RunnerTray` of the user who runs Setup.exe. There is no
   install for all users of a PC: run Setup.exe once for each user, in that user's context.
-- Setup.exe starts RunnerTray when it is done. On the first start, RunnerTray turns on
-  **Start with Windows** (unless a [policy](#policies-group-policy-and-intune) says otherwise) and shows the
-  welcome window.
+- Setup.exe starts RunnerTray when it is done. For a new user (no Start with Windows entry and no settings),
+  Setup.exe turns on **Start with Windows** (unless a [policy](#policies-group-policy-and-intune) says otherwise)
+  and RunnerTray shows the welcome window. Setup.exe over an existing copy keeps the users Start with Windows
+  choice, the Task Manager setting and the settings, and shows no welcome window.
 - RunnerTray updates itself from GitHub Releases. To control updates, use the `AutoUpdate` and
   `UpdateChannel` [policies](#policies-group-policy-and-intune).
 - Download both Setup.exe files and `SHA256SUMS.txt` from the
@@ -249,8 +250,8 @@ supported; allow the hosts below without authentication.
 
 | Host | Used for |
 |---|---|
-| `api.github.com` | Runs, runners and the signed-in user (read-only) |
-| `github.com` | Sign-in (device flow) and update downloads (GitHub Releases) |
+| `api.github.com` | Runs, runners and the signed-in user (read-only), and update checks on the beta channel |
+| `github.com` | Sign-in (device flow), update checks on the stable channel and update downloads (GitHub Releases) |
 | `objects.githubusercontent.com`, `release-assets.githubusercontent.com` | Update downloads (GitHub stores release files there) |
 | Your GitHub Enterprise Server host | Only when a user adds a GitHub Enterprise Server account |
 

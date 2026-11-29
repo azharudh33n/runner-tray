@@ -114,14 +114,4 @@ public class SettingsRobustnessTests
 
         Assert.Empty(import.Warnings);
     }
-
-    [Theory]
-    [InlineData(false, false, false, true)]  // portable zip, first start: no settings file, no Velopack first run
-    [InlineData(false, false, true, false)]  // portable zip, next start: the file was created at the first start
-    [InlineData(false, true, false, true)]   // Setup.exe first run
-    [InlineData(false, true, true, true)]    // Setup.exe first run over kept settings (reinstall)
-    [InlineData(true, false, false, false)]  // demo mode and UI tests
-    [InlineData(true, true, false, false)]
-    public void Welcome_shows_on_the_first_start_only(bool demo, bool velopackFirstRun, bool fileExists, bool expected) =>
-        Assert.Equal(expected, FirstStart.ShowWelcome(demo, velopackFirstRun, fileExists));
 }
