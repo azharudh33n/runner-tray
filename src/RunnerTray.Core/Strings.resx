@@ -153,12 +153,6 @@
   <data name="Someone" xml:space="preserve">
     <value>someone</value>
   </data>
-  <data name="BrokenBy" xml:space="preserve">
-    <value>Broken by {0}</value>
-  </data>
-  <data name="BrokenByWithMessage" xml:space="preserve">
-    <value>Broken by {0}: {1}</value>
-  </data>
   <data name="FailingSince" xml:space="preserve">
     <value>Failing since a run by {0}</value>
   </data>
@@ -181,16 +175,16 @@
     <value>{0} h</value>
   </data>
   <data name="BrokenBySingle" xml:space="preserve">
-    <value>broken by {0}</value>
+    <value>since a run by {0}</value>
   </data>
   <data name="BrokenByTwo" xml:space="preserve">
-    <value>broken by {0} and {1}</value>
+    <value>since runs by {0} and {1}</value>
   </data>
   <data name="BrokenByManyOne" xml:space="preserve">
-    <value>broken by {1} and {0} other</value>
+    <value>since runs by {1} and {0} other</value>
   </data>
   <data name="BrokenByManyOther" xml:space="preserve">
-    <value>broken by {1} and {0} others</value>
+    <value>since runs by {1} and {0} others</value>
   </data>
   <data name="NoJobsYet" xml:space="preserve">
     <value>No jobs yet.</value>
@@ -328,7 +322,7 @@
     <value>{0} on {1}</value>
   </data>
   <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
-    <value>{0} on {1} ({2})</value>
+    <value>{0} on {1}, by {2}</value>
   </data>
   <data name="NotifyRunsFailed" xml:space="preserve">
     <value>{0} runs failed</value>
@@ -613,10 +607,10 @@
     <value>waiting for your review</value>
   </data>
   <data name="PrChecksNotRead" xml:space="preserve">
-    <value>Checks not read yet</value>
+    <value>Checks not loaded yet</value>
   </data>
   <data name="PrChecksNotReadLower" xml:space="preserve">
-    <value>checks not read yet</value>
+    <value>checks not loaded yet</value>
   </data>
   <data name="PrChecksFailing" xml:space="preserve">
     <value>Checks failing</value>

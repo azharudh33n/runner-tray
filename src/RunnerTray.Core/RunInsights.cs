@@ -13,17 +13,14 @@ public sealed record RunSample(long Id, int Seconds);
 /// </param>
 public sealed record RunBreak(RunInfo FirstFailure, bool AfterSuccess)
 {
-    /// <summary>For example "Broken by jlee: Bump Gradle to 8.11".</summary>
+    /// <summary>
+    /// For example "Failing since a run by jlee: Bump Gradle to 8.11". It names the run, not a culprit: the
+    /// failure can also come from a flaky test or a change outside the repository.
+    /// </summary>
     public string Describe()
     {
         var who = FirstFailure.Actor.Length > 0 ? FirstFailure.Actor : Strings.Someone;
-        var format = (AfterSuccess, FirstFailure.Message.Length > 0) switch
-        {
-            (true, true) => Strings.BrokenByWithMessage,
-            (true, false) => Strings.BrokenBy,
-            (false, true) => Strings.FailingSinceWithMessage,
-            _ => Strings.FailingSince,
-        };
+        var format = FirstFailure.Message.Length > 0 ? Strings.FailingSinceWithMessage : Strings.FailingSince;
         return Lang.Format(format, who, FirstFailure.Message);
     }
 }
@@ -115,7 +112,7 @@ public sealed record RunInsights
     public RunBreak? BrokenBy(RunInfo run) => Breaks.FirstOrDefault(b => SameWorkflow(b.FirstFailure, run));
 
     /// <summary>
-    /// Short text for the summary line, for example "broken by jlee" or "broken by jlee and 2 others".
+    /// Short text for the summary line, for example "since a run by jlee" or "since runs by jlee and 2 others".
     /// Only breaks that follow a known success count. Null: none.
     /// </summary>
     public static string? Culprits(IEnumerable<RunBreak> breaks)

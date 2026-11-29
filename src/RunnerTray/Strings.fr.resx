@@ -29,19 +29,25 @@
     <value>&amp;Supprimer</value>
   </data>
   <data name="SettingsMoveUp" xml:space="preserve">
-    <value>Monter (&amp;U)</value>
+    <value>Mon&amp;ter</value>
   </data>
   <data name="SettingsMoveDown" xml:space="preserve">
     <value>Descen&amp;dre</value>
   </data>
+  <data name="SettingsSignIn" xml:space="preserve">
+    <value>Se &amp;connecter…</value>
+  </data>
+  <data name="SettingsSignInDescription" xml:space="preserve">
+    <value>Connecte le compte sélectionné.</value>
+  </data>
   <data name="SettingsHidePassing" xml:space="preserve">
-    <value>&amp;Masquer les exécutions réussies</value>
+    <value>Masquer &amp;les exécutions réussies</value>
   </data>
   <data name="SettingsShowPrs" xml:space="preserve">
     <value>Afficher mes pull re&amp;quests</value>
   </data>
   <data name="SettingsNotifyPrs" xml:space="preserve">
-    <value>Noti&amp;fier</value>
+    <value>Me noti&amp;fier pour mes pull requests</value>
   </data>
   <data name="SettingsShowRunners" xml:space="preserve">
     <value>Afficher les runners auto-hébergés de l’organi&amp;sation</value>
@@ -65,7 +71,7 @@
     <value>Notifier quand une exécution &amp;démarre</value>
   </data>
   <data name="SettingsNotifyFixed" xml:space="preserve">
-    <value>Notifier quand un workflow en échec est réparé (&amp;X)</value>
+    <value>Notifier quand un workflow en échec est &amp;corrigé</value>
   </data>
   <data name="SettingsNotifyStill" xml:space="preserve">
     <value>Notifier quand un workflow échoue à &amp;nouveau</value>
@@ -86,10 +92,10 @@
     <value>&amp;Planification</value>
   </data>
   <data name="EventManual" xml:space="preserve">
-    <value>Ma&amp;nuel</value>
+    <value>&amp;Manuel</value>
   </data>
   <data name="EventOther" xml:space="preserve">
-    <value>Aut&amp;re</value>
+    <value>&amp;Autre</value>
   </data>
   <data name="SettingsCompactRows" xml:space="preserve">
     <value>Lignes &amp;compactes (une ligne par exécution)</value>
@@ -110,7 +116,7 @@
     <value>Paramètres - RunnerTray</value>
   </data>
   <data name="TabWatch" xml:space="preserve">
-    <value>Suivi</value>
+    <value>Comptes</value>
   </data>
   <data name="TabRunners" xml:space="preserve">
     <value>Runners</value>
@@ -142,11 +148,8 @@
   <data name="ShowPrsDescription" xml:space="preserve">
     <value>Vos pull requests ouvertes avec leurs vérifications, et celles qui attendent votre revue, sous Exécutions récentes de chaque compte.</value>
   </data>
-  <data name="NotifyPrsName" xml:space="preserve">
-    <value>Notifier pour mes pull requests</value>
-  </data>
   <data name="NotifyPrsDescription" xml:space="preserve">
-    <value>Quand les vérifications échouent ou passent au vert, et quand quelqu’un demande votre revue. Nécessite : afficher mes pull requests.</value>
+    <value>Quand les vérifications échouent ou passent au vert, et quand quelqu’un demande votre revue. Activez d’abord Afficher mes pull requests.</value>
   </data>
   <data name="LabelRefresh" xml:space="preserve">
     <value>Actualiser au &amp;repos (secondes) :</value>
@@ -167,7 +170,7 @@
     <value>Par exemple ci-job=build-box. Vide : désactivé.</value>
   </data>
   <data name="LabelDockerDir" xml:space="preserve">
-    <value>&amp;Dossier de travail du runner :</value>
+    <value>Dossier de &amp;travail du runner :</value>
   </data>
   <data name="HintDockerDir" xml:space="preserve">
     <value>Dossier de travail dans ces conteneurs. Utilisé avec l’étiquette Docker.</value>
@@ -188,7 +191,7 @@
     <value>Nécessite l’étiquette Docker. Seulement si le job ne s’est pas terminé sur GitHub ; les runners éphémères qui s’arrêtent après chaque job restent silencieux.</value>
   </data>
   <data name="NotifyStillDescription" xml:space="preserve">
-    <value>Nécessite : notifier quand une exécution échoue.</value>
+    <value>Activez d’abord Notifier quand une exécution échoue.</value>
   </data>
   <data name="EventDescription" xml:space="preserve">
     <value>Notifier pour les exécutions démarrées par cet événement.</value>
@@ -218,7 +221,7 @@
     <value>Séparés par des virgules : repo, owner/repo ou repo/nom du workflow. Mettez un nom contenant une virgule entre guillemets : "web/Build, test".</value>
   </data>
   <data name="LabelMutePeople" xml:space="preserve">
-    <value>&amp;Personnes en sourdine :</value>
+    <value>Pers&amp;onnes en sourdine :</value>
   </data>
   <data name="HintMutePeople" xml:space="preserve">
     <value>Identifiants GitHub séparés par des virgules. Leurs exécutions restent affichées dans le panneau.</value>
@@ -260,7 +263,7 @@
     <value>(version publiée uniquement)</value>
   </data>
   <data name="LabelChannel" xml:space="preserve">
-    <value>Ob&amp;tenir les mises à jour de :</value>
+    <value>O&amp;btenir les mises à jour de :</value>
   </data>
   <data name="HintChannel" xml:space="preserve">
     <value>Canal de mise à jour. Bêta installe aussi les préversions. S’applique à la prochaine vérification.</value>
@@ -284,7 +287,7 @@
     <value>La liste de suivi, les filtres et les règles de notification. Votre connexion n’est jamais dans le fichier.</value>
   </data>
   <data name="LabelTeamMonitor" xml:space="preserve">
-    <value>É&amp;cran de l’affichage d’équipe :</value>
+    <value>&amp;Écran de l’affichage d’équipe :</value>
   </data>
   <data name="TeamMonitorDescription" xml:space="preserve">
     <value>L’écran que remplit l’affichage d’équipe. Ouvrez-le depuis le menu de la zone de notification ou avec --team-screen.</value>
@@ -407,7 +410,7 @@
     <value>&amp;Reprendre</value>
   </data>
   <data name="MenuOpenInGitHub" xml:space="preserve">
-    <value>Ouvrir dans &amp;GitHub</value>
+    <value>Ouvrir sur &amp;GitHub</value>
   </data>
   <data name="TrayDemo" xml:space="preserve">
     <value>RunnerTray (démo)</value>
@@ -666,10 +669,10 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
     <value>Exécutions et runners</value>
   </data>
   <data name="SectionThisMachine" xml:space="preserve">
-    <value>CET ORDINATEUR   {0} sur {1} occupés</value>
+    <value>CE PC   {0} sur {1} occupés</value>
   </data>
   <data name="RunningOnThisMachine" xml:space="preserve">
-    <value>En cours sur cet ordinateur</value>
+    <value>En cours sur ce PC</value>
   </data>
   <data name="CheckingOut" xml:space="preserve">
     <value>(récupération du code)</value>
@@ -696,7 +699,7 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
     <value>{0} en échec</value>
   </data>
   <data name="SummaryFailingBy" xml:space="preserve">
-    <value>{0} en échec, {1}</value>
+    <value>{0} en échec {1}</value>
   </data>
   <data name="SummaryNoFailures" xml:space="preserve">
     <value>aucun échec</value>
@@ -724,6 +727,9 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
   </data>
   <data name="NoRunsYet" xml:space="preserve">
     <value>Pas encore d’exécutions</value>
+  </data>
+  <data name="NoRunsSignIn" xml:space="preserve">
+    <value>Les exécutions s’affichent ici une fois connecté.</value>
   </data>
   <data name="InWatchedRepos" xml:space="preserve">
     <value>dans les dépôts suivis</value>
@@ -894,7 +900,7 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
     <value>en cours depuis {0} minutes {1} secondes</value>
   </data>
   <data name="TrayAllPassing" xml:space="preserve">
-    <value>Tout réussit</value>
+    <value>Tout est réussi</value>
   </data>
   <data name="TrayJobsRunning" xml:space="preserve">
     <value>Jobs en cours</value>
@@ -1014,7 +1020,7 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
     <value>Se &amp;connecter avec GitHub…</value>
   </data>
   <data name="WelcomeUseCli" xml:space="preserve">
-    <value>Utiliser la connexion de GitHub &amp;CLI</value>
+    <value>&amp;Utiliser la connexion de GitHub CLI</value>
   </data>
   <data name="WelcomeWatch" xml:space="preserve">
     <value>&amp;Suivre :</value>
@@ -1077,7 +1083,7 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
     <value>Connecté en tant que {0}. RunnerTray suit votre compte.</value>
   </data>
   <data name="SignedInChooseOne" xml:space="preserve">
-    <value>Connecté en tant que {1}. Choisissez votre compte ou votre {0} organisation.</value>
+    <value>Connecté en tant que {1}. Choisissez votre compte ou votre organisation.</value>
   </data>
   <data name="SignedInChooseOther" xml:space="preserve">
     <value>Connecté en tant que {1}. Choisissez votre compte ou l’une de vos {0} organisations.</value>
@@ -1303,7 +1309,7 @@ Chaque résultat : démarrée, en échec, à nouveau en échec, réparée, réus
     <value>Ajoute une règle et passe à son modèle.</value>
   </data>
   <data name="AddMutes" xml:space="preserve">
-    <value>Ajouter les workflows en &amp;sourdine comme règles ({0})</value>
+    <value>Ajouter les workflows en sourdine comme &amp;règles ({0})</value>
   </data>
   <data name="AddMutesDescription" xml:space="preserve">
     <value>Chaque workflow en sourdine devient une règle Désactivé et la liste Workflows en sourdine est vidée. Les notifications restent les mêmes.</value>

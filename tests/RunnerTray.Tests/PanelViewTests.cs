@@ -413,3 +413,71 @@ public class StatusLineTests
         Assert.True(RunView.Status(At, At, 50).Text.Length <= 62);
     }
 }
+
+public class NoRunsLineTests
+{
+    private static Snapshot Empty => Snapshot.Empty("octo");
+
+    [Fact]
+    public void No_runs_yet_only_after_a_refresh_that_worked() =>
+        Assert.Equal(NoRunsLine.NoRunsYet, RunView.NoRuns(Empty));
+
+    [Fact]
+    public void An_account_without_data_yet_is_loading()
+    {
+        var placeholder = Snapshot.Placeholder("contoso", "ghes.example.com");
+
+        Assert.True(placeholder.Loading);
+        Assert.Equal("contoso", placeholder.Owner);
+        Assert.Equal("ghes.example.com", placeholder.Host);
+        Assert.Empty(placeholder.Runs);
+        Assert.False(Empty.Loading);
+        Assert.Equal(NoRunsLine.Loading, RunView.NoRuns(placeholder));
+    }
+
+    [Fact]
+    public void Not_signed_in_says_runs_show_after_sign_in() =>
+        Assert.Equal(NoRunsLine.SignIn, RunView.NoRuns(Empty with { Failure = FailureKind.SignInRequired }));
+
+    [Theory]
+    [InlineData(FailureKind.Offline)]
+    [InlineData(FailureKind.RateLimited)]
+    [InlineData(FailureKind.ServerError)]
+    [InlineData(FailureKind.Forbidden)]
+    [InlineData(FailureKind.NotFound)]
+    public void A_failed_refresh_says_nothing_about_runs(FailureKind failure) =>
+        Assert.Equal(NoRunsLine.None, RunView.NoRuns(Empty with { Failure = failure }));
+
+    [Fact]
+    public void Missing_access_says_nothing_about_runs()
+    {
+        Assert.Equal(NoRunsLine.None, RunView.NoRuns(Empty with { InstallUrl = "https://github.com/apps/runnertray/installations/new" }));
+        Assert.Equal(NoRunsLine.None, RunView.NoRuns(Empty with { Access = new AccessProblem(AccessProblemKind.SingleSignOn, "SSO", "https://github.com") }));
+        Assert.Equal(NoRunsLine.None, RunView.NoRuns(Empty with { Blocked = true }));
+        // Some repositories are visible: their runs were read, so "No runs yet" is true.
+        Assert.Equal(NoRunsLine.NoRunsYet, RunView.NoRuns(Empty with { Access = new AccessProblem(AccessProblemKind.SomeRepositories, "Some", "https://github.com") }));
+    }
+}
+
+public class WelcomeStepsTests
+{
+    [Theory]
+    [InlineData(TokenKind.None, false, false)]
+    [InlineData(TokenKind.GitHubCli, false, false)] // found, but the user did not choose it yet
+    [InlineData(TokenKind.GitHubCli, true, true)]
+    [InlineData(TokenKind.SignedIn, false, true)]
+    [InlineData(TokenKind.Environment, false, true)]
+    [InlineData(TokenKind.Pasted, false, true)]
+    public void Done_and_step_2_wait_for_a_sign_in(TokenKind kind, bool cliChosen, bool expected)
+    {
+        Assert.Equal(expected, WelcomeSteps.CanFinish(kind, cliChosen));
+        Assert.Equal(expected, WelcomeSteps.CanChooseWatch(kind, cliChosen));
+    }
+
+    [Fact]
+    public void An_added_enterprise_account_allows_done_without_a_github_com_sign_in()
+    {
+        Assert.True(WelcomeSteps.CanFinish(TokenKind.None, cliChosen: false, enterpriseAdded: true));
+        Assert.False(WelcomeSteps.CanChooseWatch(TokenKind.None, cliChosen: false));
+    }
+}

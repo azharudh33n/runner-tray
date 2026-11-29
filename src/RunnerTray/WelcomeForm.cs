@@ -22,7 +22,8 @@ internal sealed record WelcomeOptions(
 
 /// <summary>
 /// First start: sign in, choose what to watch, Start with Windows, on one small window.
-/// Done saves the choices and opens the panel; Skip keeps the defaults. Standard controls with system
+/// Done saves the choices and opens the panel; Skip keeps the defaults. Until the user is signed in, step 2 and
+/// Done are off and Sign in is the default button (see <see cref="WelcomeSteps"/>). Standard controls with system
 /// colours, so the keyboard, Narrator and high contrast work as in any Windows dialog.
 /// </summary>
 internal sealed class WelcomeForm : Form
@@ -37,6 +38,11 @@ internal sealed class WelcomeForm : Form
     private readonly TextBox _repos = new();
     private readonly CheckBox _startup = new() { AutoSize = true };
     private readonly CancellationTokenSource _cts = new();
+    private readonly TableLayoutPanel _watch;
+    private readonly Button _done;
+    private TokenKind _kind = TokenKind.None;
+    private bool _cliChosen;
+    private bool _enterpriseAdded;
 
     public WelcomeForm(WelcomeOptions options)
     {
@@ -78,12 +84,14 @@ internal sealed class WelcomeForm : Form
         _useCli.Click += async (_, _) =>
         {
             _useCli.Visible = false;
+            _cliChosen = true;
+            SyncSteps();
             await LoadOwnersAsync();
         };
         var signInButtons = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
         signInButtons.Controls.AddRange(new Control[] { _signIn, _useCli });
 
-        var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
+        var grid = _watch = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         grid.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Theme.Scaled(300)));
         void Row(string label, Control field)
@@ -128,16 +136,17 @@ internal sealed class WelcomeForm : Form
             if (_options.AddEnterpriseAccount?.Invoke(this) == true)
             {
                 enterprise.Text = Strings.EnterpriseAdded;
+                _enterpriseAdded = true;
+                SyncSteps();
             }
         };
 
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 16, 0, 0) };
-        var done = new Button { Text = Strings.Done, AutoSize = true, DialogResult = DialogResult.OK };
+        var done = _done = new Button { Text = Strings.Done, AutoSize = true, DialogResult = DialogResult.OK };
         var skip = new Button { Text = Strings.Skip, AutoSize = true, DialogResult = DialogResult.Cancel };
         skip.AccessibleDescription = Strings.SkipDescription;
         done.AccessibleDescription = Strings.DoneDescription;
         buttons.Controls.AddRange(new Control[] { done, skip });
-        AcceptButton = done;
         CancelButton = skip;
 
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
@@ -151,6 +160,19 @@ internal sealed class WelcomeForm : Form
         });
         Controls.Add(layout);
         ActiveControl = _signIn;
+        SyncSteps();
+    }
+
+    /// <summary>
+    /// Step 2 and Done follow the sign-in: off until RunnerTray can read GitHub, with Sign in as the default
+    /// button; then Done is the default. Skip always works.
+    /// </summary>
+    private void SyncSteps()
+    {
+        var finish = WelcomeSteps.CanFinish(_kind, _cliChosen, _enterpriseAdded);
+        _watch.Enabled = WelcomeSteps.CanChooseWatch(_kind, _cliChosen);
+        _done.Enabled = finish;
+        AcceptButton = finish ? _done : _signIn;
     }
 
     /// <summary>The chosen owner. Empty: the signed-in user's own account.</summary>
@@ -187,6 +209,8 @@ internal sealed class WelcomeForm : Form
             return; // window closed
         }
 
+        _kind = kind;
+        SyncSteps();
         switch (kind)
         {
             case TokenKind.SignedIn:
@@ -217,6 +241,8 @@ internal sealed class WelcomeForm : Form
 
         _useCli.Visible = false;
         _signIn.Text = Strings.SignInAgain;
+        _kind = TokenKind.SignedIn;
+        SyncSteps();
         await LoadOwnersAsync();
     }
 
@@ -255,6 +281,13 @@ internal sealed class WelcomeForm : Form
         catch (GitHubException ex)
         {
             Log.Warn($"Welcome: reading organizations failed ({ex.Kind}): {ex.Message}");
+            if (ex.Kind == FailureKind.SignInRequired && !IsDisposed)
+            {
+                _kind = TokenKind.None; // the token does not work: sign in first
+                _cliChosen = false;
+                SyncSteps();
+            }
+
             SetStatus(ex.Kind == FailureKind.SignInRequired
                 ? Strings.WelcomeNotSignedIn
                 : Strings.CouldNotReadOrgs);

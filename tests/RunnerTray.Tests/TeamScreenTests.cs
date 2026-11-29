@@ -123,10 +123,10 @@ public class TeamScreenTests
 
         Assert.Equal(TileCategory.Failing, tile.Category);
         Assert.Equal("Failed", tile.Status);
-        Assert.Equal("Broken by jlee", tile.Detail);
+        Assert.Equal("Failing since a run by jlee", tile.Detail);
         Assert.Equal("CI · main", tile.Subtitle);
         Assert.Equal("17 min ago", tile.Time);
-        Assert.StartsWith("Failed. web, CI, branch main. Broken by jlee.", tile.Spoken, StringComparison.Ordinal);
+        Assert.StartsWith("Failed. web, CI, branch main. Failing since a run by jlee.", tile.Spoken, StringComparison.Ordinal);
     }
 
     [Fact]

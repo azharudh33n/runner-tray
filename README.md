@@ -44,7 +44,7 @@ When a build fails, it shows a notification. You do not need to keep the Actions
 - A tray icon that shows the state with a shape and a color: check, play, cross, exclamation mark
   or dash.
   ([The tray icon](docs/USER-GUIDE.md#the-tray-icon))
-- Recent runs with live timers, the estimated time left, and who broke a failing workflow. Open a
+- Recent runs with live timers, the estimated time left, and since which run a workflow fails. Open a
   run to see its jobs, the failed step and the logs. ([The panel](docs/USER-GUIDE.md#the-panel))
 - Search, grouping by repository or status, compact rows, and filters for branches and your own
   runs. ([Settings reference](docs/USER-GUIDE.md#settings-reference))
@@ -122,7 +122,7 @@ For organization repositories, single sign-on and GitHub Enterprise Server, see
 
 | Dark theme | Light theme |
 |---|---|
-| <img src="docs/popup.png" alt="The RunnerTray panel in the dark theme: summary, jobs on this machine, and recent runs" width="400"> | <img src="docs/popup-light.png" alt="The RunnerTray panel in the light theme, with runs grouped by repository" width="400"> |
+| <img src="docs/popup.png" alt="The RunnerTray panel in the dark theme: summary, jobs on this PC, and recent runs" width="400"> | <img src="docs/popup-light.png" alt="The RunnerTray panel in the light theme, with runs grouped by repository" width="400"> |
 | **Several accounts** | **German** |
 | <img src="docs/popup-accounts.png" alt="The RunnerTray panel with two accounts, each in its own section" width="400"> | <img src="docs/popup-de.png" alt="The RunnerTray panel in German" width="400"> |
 | **Notification** | **Settings** |

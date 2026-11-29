@@ -28,7 +28,10 @@ the demo data, and names from GitHub (permissions such as `Actions: read`, event
 
 - Keep every placeholder: `{0}`, `{1:HH:mm}`. You can change their order in the sentence.
 - Keep exactly one access key (`&`) where the English text has one, on a letter that is easy to reach.
-  Japanese puts it in brackets after the text: `設定(&E)…`.
+  Japanese puts it in brackets after the text: `設定(&E)…`. The other languages underline a letter of a
+  word, never `(&X)`.
+- Two texts in the same window, tab or menu must not use the same letter. The groups are listed in
+  `tests/RunnerTray.Tests/AccessKeyTests.cs`; add a new text to its group there.
 - Plural texts come in pairs: `KeyOne` and `KeyOther`. `{0}` is the count. Japanese uses the same text in both.
 - Write short, plain sentences, as in the English text. Settings must fit in 700 pixels: a much longer text
   can push the window over. The UI test `Settings_fit_in_a_longer_language_with_no_clipped_text` checks this.

@@ -154,17 +154,11 @@
   <data name="Someone" xml:space="preserve">
     <value>jemand</value>
   </data>
-  <data name="BrokenBy" xml:space="preserve">
-    <value>Kaputt durch {0}</value>
-  </data>
-  <data name="BrokenByWithMessage" xml:space="preserve">
-    <value>Kaputt durch {0}: {1}</value>
-  </data>
   <data name="FailingSince" xml:space="preserve">
-    <value>Fehlerhaft seit einer Ausführung von {0}</value>
+    <value>Fehlgeschlagen seit einer Ausführung von {0}</value>
   </data>
   <data name="FailingSinceWithMessage" xml:space="preserve">
-    <value>Fehlerhaft seit einer Ausführung von {0}: {1}</value>
+    <value>Fehlgeschlagen seit einer Ausführung von {0}: {1}</value>
   </data>
   <data name="TakingLonger" xml:space="preserve">
     <value>dauert länger als üblich</value>
@@ -182,16 +176,16 @@
     <value>{0} Std.</value>
   </data>
   <data name="BrokenBySingle" xml:space="preserve">
-    <value>kaputt durch {0}</value>
+    <value>seit einer Ausführung von {0}</value>
   </data>
   <data name="BrokenByTwo" xml:space="preserve">
-    <value>kaputt durch {0} und {1}</value>
+    <value>seit Ausführungen von {0} und {1}</value>
   </data>
   <data name="BrokenByManyOne" xml:space="preserve">
-    <value>kaputt durch {1} und {0} weitere Person</value>
+    <value>seit Ausführungen von {1} und {0} weiteren Person</value>
   </data>
   <data name="BrokenByManyOther" xml:space="preserve">
-    <value>kaputt durch {1} und {0} weitere</value>
+    <value>seit Ausführungen von {1} und {0} weiteren</value>
   </data>
   <data name="NoJobsYet" xml:space="preserve">
     <value>Noch keine Jobs.</value>
@@ -314,10 +308,10 @@
     <value>{0} fehlgeschlagen</value>
   </data>
   <data name="NotifyTitleStillFailing" xml:space="preserve">
-    <value>{0} weiterhin fehlerhaft</value>
+    <value>{0} weiterhin fehlgeschlagen</value>
   </data>
   <data name="NotifyTitleFixed" xml:space="preserve">
-    <value>{0} repariert</value>
+    <value>{0} behoben</value>
   </data>
   <data name="NotifyTitlePassed" xml:space="preserve">
     <value>{0} erfolgreich</value>
@@ -329,16 +323,16 @@
     <value>{0} auf {1}</value>
   </data>
   <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
-    <value>{0} auf {1} ({2})</value>
+    <value>{0} auf {1}, von {2}</value>
   </data>
   <data name="NotifyRunsFailed" xml:space="preserve">
     <value>{0} Ausführungen fehlgeschlagen</value>
   </data>
   <data name="NotifyRunsStillFailing" xml:space="preserve">
-    <value>{0} Ausführungen weiterhin fehlerhaft</value>
+    <value>{0} Ausführungen weiterhin fehlgeschlagen</value>
   </data>
   <data name="NotifyRunsFixed" xml:space="preserve">
-    <value>{0} Ausführungen repariert</value>
+    <value>{0} Ausführungen behoben</value>
   </data>
   <data name="NotifyRunsPassed" xml:space="preserve">
     <value>{0} Ausführungen erfolgreich</value>
@@ -350,10 +344,10 @@
     <value>{0} fehlgeschlagen</value>
   </data>
   <data name="NotifyCountStillFailing" xml:space="preserve">
-    <value>{0} weiterhin fehlerhaft</value>
+    <value>{0} weiterhin fehlgeschlagen</value>
   </data>
   <data name="NotifyCountFixed" xml:space="preserve">
-    <value>{0} repariert</value>
+    <value>{0} behoben</value>
   </data>
   <data name="NotifyCountPassed" xml:space="preserve">
     <value>{0} erfolgreich</value>
@@ -368,10 +362,10 @@
     <value>{0}: {1} fehlgeschlagen</value>
   </data>
   <data name="NotifyLineStillFailing" xml:space="preserve">
-    <value>{0}: {1} weiterhin fehlerhaft</value>
+    <value>{0}: {1} weiterhin fehlgeschlagen</value>
   </data>
   <data name="NotifyLineFixed" xml:space="preserve">
-    <value>{0}: {1} repariert</value>
+    <value>{0}: {1} behoben</value>
   </data>
   <data name="NotifyLinePassed" xml:space="preserve">
     <value>{0}: {1} erfolgreich</value>
@@ -518,7 +512,7 @@
     <value>Wartet</value>
   </data>
   <data name="TeamCounts" xml:space="preserve">
-    <value>{0} fehlerhaft · {1} laufen · {2} erfolgreich</value>
+    <value>{0} fehlgeschlagen · {1} laufen · {2} erfolgreich</value>
   </data>
   <data name="TeamCountsOther" xml:space="preserve">
     <value>{0} andere</value>
@@ -614,16 +608,16 @@
     <value>wartet auf Ihr Review</value>
   </data>
   <data name="PrChecksNotRead" xml:space="preserve">
-    <value>Checks noch nicht gelesen</value>
+    <value>Checks noch nicht geladen</value>
   </data>
   <data name="PrChecksNotReadLower" xml:space="preserve">
-    <value>Checks noch nicht gelesen</value>
+    <value>Checks noch nicht geladen</value>
   </data>
   <data name="PrChecksFailing" xml:space="preserve">
-    <value>Checks fehlerhaft</value>
+    <value>Checks fehlgeschlagen</value>
   </data>
   <data name="PrChecksFailingLower" xml:space="preserve">
-    <value>Checks fehlerhaft</value>
+    <value>Checks fehlgeschlagen</value>
   </data>
   <data name="PrChecksRunning" xml:space="preserve">
     <value>Checks laufen</value>
@@ -638,7 +632,7 @@
     <value>keine Checks</value>
   </data>
   <data name="PrSummaryFailing" xml:space="preserve">
-    <value>{0} fehlerhaft</value>
+    <value>{0} fehlgeschlagen</value>
   </data>
   <data name="PrSummaryRunning" xml:space="preserve">
     <value>{0} laufen</value>
@@ -740,7 +734,7 @@
     <value>Benachrichtigen, wenn eine Ausführung startet</value>
   </data>
   <data name="SettingNotifyFixed" xml:space="preserve">
-    <value>Benachrichtigen, wenn ein fehlerhafter Workflow repariert ist</value>
+    <value>Benachrichtigen, wenn ein fehlgeschlagener Workflow behoben ist</value>
   </data>
   <data name="SettingNotifyStillFailing" xml:space="preserve">
     <value>Benachrichtigen, wenn ein Workflow erneut fehlschlägt</value>
@@ -806,7 +800,7 @@
     <value>GitHub-Problem</value>
   </data>
   <data name="TipFailing" xml:space="preserve">
-    <value>{0} fehlerhaft</value>
+    <value>{0} fehlgeschlagen</value>
   </data>
   <data name="TipRunning" xml:space="preserve">
     <value>{0} laufen</value>

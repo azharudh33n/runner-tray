@@ -154,12 +154,6 @@
   <data name="Someone" xml:space="preserve">
     <value>誰か</value>
   </data>
-  <data name="BrokenBy" xml:space="preserve">
-    <value>{0} が壊しました</value>
-  </data>
-  <data name="BrokenByWithMessage" xml:space="preserve">
-    <value>{0} が壊しました: {1}</value>
-  </data>
   <data name="FailingSince" xml:space="preserve">
     <value>{0} の実行以降失敗中</value>
   </data>
@@ -182,16 +176,16 @@
     <value>{0} 時間</value>
   </data>
   <data name="BrokenBySingle" xml:space="preserve">
-    <value>{0} が壊しました</value>
+    <value>{0} の実行以降</value>
   </data>
   <data name="BrokenByTwo" xml:space="preserve">
-    <value>{0} と {1} が壊しました</value>
+    <value>{0} と {1} の実行以降</value>
   </data>
   <data name="BrokenByManyOne" xml:space="preserve">
-    <value>{1} ほか {0} 人が壊しました</value>
+    <value>{1} ほか {0} 人の実行以降</value>
   </data>
   <data name="BrokenByManyOther" xml:space="preserve">
-    <value>{1} ほか {0} 人が壊しました</value>
+    <value>{1} ほか {0} 人の実行以降</value>
   </data>
   <data name="NoJobsYet" xml:space="preserve">
     <value>ジョブはまだありません。</value>
@@ -329,7 +323,7 @@
     <value>{1} の {0}</value>
   </data>
   <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
-    <value>{1} の {0} ({2})</value>
+    <value>{1} の {0}、実行者 {2}</value>
   </data>
   <data name="NotifyRunsFailed" xml:space="preserve">
     <value>{0} 件の実行が失敗しました</value>
@@ -614,10 +608,10 @@
     <value>レビュー待ち</value>
   </data>
   <data name="PrChecksNotRead" xml:space="preserve">
-    <value>チェックは未読み取り</value>
+    <value>チェックはまだ読み込まれていません</value>
   </data>
   <data name="PrChecksNotReadLower" xml:space="preserve">
-    <value>チェックは未読み取り</value>
+    <value>チェックはまだ読み込まれていません</value>
   </data>
   <data name="PrChecksFailing" xml:space="preserve">
     <value>チェック失敗中</value>
