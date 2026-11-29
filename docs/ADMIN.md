@@ -243,8 +243,10 @@ RunnerTray does not send data anywhere other than GitHub. It keeps no tokens in 
 
 **Proxy.** RunnerTray uses the Windows proxy settings (**Settings > Network & internet > Proxy**),
 including an automatic configuration script (PAC). You do not configure a proxy in RunnerTray. This
-covers the GitHub API, the sign-in and updates. A proxy that asks for a user name and password is not
-supported; allow the hosts below without authentication.
+covers the GitHub API, the sign-in and updates. When the proxy asks for sign-in, RunnerTray signs in as
+the Windows user (integrated Windows authentication: Kerberos or NTLM). A proxy that asks for a
+different user name and password is not supported; allow the hosts below for the Windows user, or
+without authentication.
 
 **Firewall.** RunnerTray makes only outbound HTTPS connections (TCP port 443):
 
@@ -257,4 +259,5 @@ supported; allow the hosts below without authentication.
 
 RunnerTray does not accept connections from other computers. The optional CCTray feed listens on the
 loopback address (`127.0.0.1`) only, so other PCs cannot reach it; the `FeedAllowed` policy can turn it
-off. The Docker runner check talks to the local Docker engine only.
+off. On a PC that several users share at the same time (Remote Desktop Session Host, Azure Virtual
+Desktop), every user of that PC can read each other's feed: set `FeedAllowed` to `0` there. The Docker runner check talks to the local Docker engine only.

@@ -57,16 +57,25 @@ public sealed class EnvironmentTokenSource : ITokenSource
 /// </summary>
 public sealed class GitHubCliTokenSource : ITokenSource
 {
+    /// <summary>A token from `gh` is asked again after this time.</summary>
+    public static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>"No token" from `gh` (not installed or not signed in) is asked again after this time.</summary>
+    public static readonly TimeSpan NoTokenLifetime = TimeSpan.FromSeconds(60);
+
     private readonly Func<CancellationToken, Task<string?>> _readToken;
+    private readonly Func<DateTime> _now;
     private string? _token;
-    private DateTime _readAt;
+    private DateTime? _readAt;
 
     /// <param name="readToken">For tests: reads the token instead of running `gh`.</param>
     /// <param name="host">Null or "github.com", or the GitHub Enterprise Server to ask `gh` for.</param>
-    public GitHubCliTokenSource(Func<CancellationToken, Task<string?>>? readToken = null, string? host = null)
+    /// <param name="now">For tests: the clock (UTC).</param>
+    public GitHubCliTokenSource(Func<CancellationToken, Task<string?>>? readToken = null, string? host = null, Func<DateTime>? now = null)
     {
         var arguments = Arguments(host);
         _readToken = readToken ?? (ct => ReadFromCliAsync(arguments, ct));
+        _now = now ?? (() => DateTime.UtcNow);
     }
 
     /// <summary>The `gh` arguments: "auth token", and "--hostname HOST" for a GitHub Enterprise Server.</summary>
@@ -81,11 +90,13 @@ public sealed class GitHubCliTokenSource : ITokenSource
 
     public async Task<string?> GetTokenAsync(CancellationToken ct)
     {
-        // Ask `gh` at most every 10 minutes; it is a separate process.
-        if (_token is null || DateTime.UtcNow - _readAt > TimeSpan.FromMinutes(10))
+        // `gh` is a separate process: ask it at most every 10 minutes, and when it had no token (another sign-in is
+        // used, or gh is not installed) at most every 60 seconds, not at every request.
+        var lifetime = _token is null ? NoTokenLifetime : TokenLifetime;
+        if (_readAt is not { } readAt || _now() - readAt > lifetime)
         {
             _token = await _readToken(ct);
-            _readAt = DateTime.UtcNow;
+            _readAt = _now();
         }
 
         return _token;
@@ -95,7 +106,7 @@ public sealed class GitHubCliTokenSource : ITokenSource
     {
         var old = _token;
         _token = await _readToken(ct);
-        _readAt = DateTime.UtcNow;
+        _readAt = _now();
         return _token is not null && _token != old;
     }
 

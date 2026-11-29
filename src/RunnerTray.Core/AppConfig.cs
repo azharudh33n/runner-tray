@@ -235,7 +235,10 @@ public sealed class AppConfig
         }
     }
 
-    /// <summary>The problem found when the file was last loaded, or null.</summary>
+    /// <summary>
+    /// The problem found when the file was last loaded, or null. While it is set, the file on disk is not these
+    /// settings: <see cref="TrySave"/> writes nothing, and <see cref="Save"/> first keeps a copy of the file.
+    /// </summary>
     [JsonIgnore]
     public string? LoadError { get; private set; }
 
@@ -260,6 +263,9 @@ public sealed class AppConfig
     /// </summary>
     [JsonIgnore]
     public int DroppedRepos { get; private set; }
+
+    /// <summary>The settings come from a file that failed to load, like <paramref name="loaded"/> (an import keeps this).</summary>
+    internal void KeepLoadError(AppConfig loaded) => LoadError ??= loaded.LoadError;
 
     /// <summary>The organization's policies applied to these settings (<see cref="ApplyPolicy"/>).</summary>
     [JsonIgnore]
@@ -325,7 +331,16 @@ public sealed class AppConfig
 
         var created = new AppConfig();
         created.Normalize();
-        created.Save(path);
+        try
+        {
+            created.Save(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // For example %APPDATA% is read-only: RunnerTray runs with the defaults and says so.
+            return Broken(Strings.ConfigNotCreated);
+        }
+
         return created;
     }
 
@@ -466,23 +481,52 @@ public sealed class AppConfig
         return node.ToJsonString(Options);
     }
 
-    /// <summary>Writes the file atomically (temporary file, then rename).</summary>
-    public void Save(string? path = null)
+    /// <summary>
+    /// Writes the file atomically (temporary file, then rename). When the file failed to load (<see cref="LoadError"/>),
+    /// it is first copied to "config.json.broken-TIME", so nothing the user wrote is lost, and LoadError is cleared.
+    /// Returns the path of that copy, or null when no copy was made. Throws when the copy or the file cannot be written.
+    /// </summary>
+    public string? Save(string? path = null)
     {
         path ??= FilePath;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            var backup = LoadError is null ? null : KeepBrokenFile(path, DateTime.Now);
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, ToFileJson());
             File.Move(tmp, path, overwrite: true);
             _generatedIds.Clear();
+            LoadError = null; // the file now holds these settings
+            return backup;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Log.Error("Could not save config.json", ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Copies the file that failed to load to "NAME.broken-yyyyMMdd-HHmmss" next to it. Null when there is no file.
+    /// A copy that fails throws, so the file is never replaced without its copy.
+    /// </summary>
+    private static string? KeepBrokenFile(string path, DateTime now)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        var backup = $"{path}.broken-{now:yyyyMMdd-HHmmss}";
+        for (var i = 2; File.Exists(backup); i++)
+        {
+            backup = $"{path}.broken-{now:yyyyMMdd-HHmmss}-{i}";
+        }
+
+        File.Copy(path, backup);
+        Log.Warn($"config.json had an error and is replaced; the old file is kept as {Path.GetFileName(backup)}.");
+        return backup;
     }
 
     /// <summary>Keeps every value in a safe range.</summary>
@@ -606,10 +650,11 @@ public sealed class AppConfig
     internal static List<string> CleanList(List<string>? items, int max) => (items ?? new List<string>())
         .Select(i => (i ?? "").Trim()).Where(i => i.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Take(max).ToList();
 
-    /// <summary>A copy, with the same policies and the user's own values of the settings they override.</summary>
+    /// <summary>A copy, with the same policies, the user's own values of the settings they override, and the same <see cref="LoadError"/>.</summary>
     public AppConfig Clone()
     {
         var copy = JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Options), Options)!;
+        copy.LoadError = LoadError; // a copy of settings from a broken file must not overwrite it without a backup
         copy.Policy = Policy;
         copy._ownValues = _ownValues.ToDictionary(p => p.Key, p => p.Value?.DeepClone(), StringComparer.Ordinal);
         copy._own = _own is null ? null : _own with { Repos = _own.Repos?.ToList() };
