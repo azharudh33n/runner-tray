@@ -394,6 +394,9 @@
   <data name="ConfigBadValue" xml:space="preserve">
     <value>Le fichier de paramètres contient une valeur que RunnerTray ne peut pas utiliser. Les paramètres par défaut s’appliquent jusqu’à sa correction.</value>
   </data>
+  <data name="ConfigNotCreated" xml:space="preserve">
+    <value>Impossible de créer le fichier de paramètres. Les paramètres par défaut s’appliquent jusqu’à ce qu’il puisse être enregistré.</value>
+  </data>
   <data name="PolicyNote" xml:space="preserve">
     <value>Défini par votre organisation.</value>
   </data>

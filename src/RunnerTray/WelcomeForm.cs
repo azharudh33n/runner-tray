@@ -15,6 +15,9 @@ internal sealed record WelcomeOptions(
 {
     /// <summary>Opens the account dialog for a GitHub Enterprise Server account over the given window. True when added. Null: no link.</summary>
     public Func<IWin32Window, bool>? AddEnterpriseAccount { get; init; }
+
+    /// <summary>The repositories in the settings now, shown in the Repositories box. Empty: none.</summary>
+    public IReadOnlyList<string> CurrentRepos { get; init; } = Array.Empty<string>();
 }
 
 /// <summary>
@@ -97,8 +100,16 @@ internal sealed class WelcomeForm : Form
         _repos.AccessibleDescription = reposHint;
         grid.Controls.Add(new Label());
         grid.Controls.Add(new Label { Text = reposHint, AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(Theme.Scaled(300), 0), Margin = new Padding(3, 0, 0, 4) });
+        // The settings now are shown until the user changes them, also before (or without) the organizations
+        // loading: a reinstall that kept its settings, or a preset from IT, must not lose its owner or repositories.
         _owner.Items.Add(new OwnerItem("", OwnAccount));
-        _owner.SelectedIndex = 0;
+        if (options.CurrentOwner.Length > 0)
+        {
+            _owner.Items.Add(new OwnerItem(options.CurrentOwner, options.CurrentOwner));
+        }
+
+        _owner.SelectedIndex = _owner.Items.Count - 1;
+        _repos.Text = string.Join(", ", options.CurrentRepos);
 
         // The state in words too, so on and off never look alike.
         _startup.Checked = options.StartWithWindows;
@@ -225,6 +236,11 @@ internal sealed class WelcomeForm : Form
             }
 
             var match = _owner.Items.Cast<OwnerItem>().ToList().FindIndex(i => string.Equals(i.Owner, current, StringComparison.OrdinalIgnoreCase));
+            if (match < 0 && current.Length > 0)
+            {
+                match = _owner.Items.Add(new OwnerItem(current, current)); // not one of the user's organizations: kept as set
+            }
+
             _owner.SelectedIndex = Math.Max(0, match);
             var orgs = list.Owners.Count - 1;
             SetStatus(orgs == 0

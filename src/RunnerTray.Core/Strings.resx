@@ -393,6 +393,9 @@
   <data name="ConfigBadValue" xml:space="preserve">
     <value>The settings file has a value RunnerTray cannot use. Default settings are used until it is fixed.</value>
   </data>
+  <data name="ConfigNotCreated" xml:space="preserve">
+    <value>The settings file could not be created. Default settings are used until it can be saved.</value>
+  </data>
   <data name="PolicyNote" xml:space="preserve">
     <value>Set by your organization.</value>
   </data>

@@ -520,6 +520,9 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>The settings could not be saved: {0}</value>
   </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>Your settings file had an error. It was saved as {0} and replaced by these settings.</value>
+  </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray does not understand the shortcut "{0}". Choose another one in Settings.</value>
   </data>

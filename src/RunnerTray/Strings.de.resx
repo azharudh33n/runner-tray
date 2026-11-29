@@ -521,6 +521,9 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>Die Einstellungen konnten nicht gespeichert werden: {0}</value>
   </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>Ihre Einstellungsdatei hatte einen Fehler. Sie wurde als {0} gespeichert und durch diese Einstellungen ersetzt.</value>
+  </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray versteht die Tastenkombination „{0}“ nicht. Wählen Sie in den Einstellungen eine andere.</value>
   </data>
