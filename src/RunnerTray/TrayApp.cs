@@ -1789,6 +1789,8 @@ internal sealed class TrayApp : ApplicationContext
         {
             Accounts = DemoSource.Accounts(),
             Language = Lang.Setting,
+            ShowPullRequests = true, // off by default for real users; the demo shows the section
+            NotifyPullRequests = true,
             WorkflowRules = new List<WorkflowRule>
             {
                 new("atlas-mobile/Android release", WorkflowNotify.All),
