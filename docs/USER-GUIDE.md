@@ -69,6 +69,7 @@ The first time RunnerTray starts for your Windows user (after a new install, or 
    recent pushes.
 3. **Start with Windows.** The check box says "on" or "off".
 
+Step 2 and **Done** are available after you sign in; until then, Enter selects **Sign in with GitHub…**.
 Select **Done** to save and open the panel. Select **Skip** to keep the default settings. You can
 change everything later in **Settings**.
 
@@ -117,7 +118,7 @@ its own filters (branches, only my runs, pinned repositories).
 To add an account:
 
 1. Right-click the icon, then select **Settings**.
-2. On the **Watch** tab, select **Add…**.
+2. On the **Accounts** tab, select **Add…**.
 3. Type a **Name** (for example "Work"), the **Server** (`github.com` or the address of your server)
    and the **Owner**.
 4. Select **OK**, then select **Save**.
@@ -132,7 +133,7 @@ Each account has its own sign-in in Windows Credential Manager. The first accoun
 of RunnerTray 1.2 and older, so you stay signed in after an update.
 
 - To sign out of one account, right-click the icon, then select **Accounts** and the account.
-- To remove an account, select it in **Settings > Watch**, then select **Remove**. This also removes
+- To remove an account, select it in **Settings > Accounts**, then select **Remove**. This also removes
   its sign-in when you save.
 
 The first github.com account also uses the GitHub CLI sign-in and `GITHUB_TOKEN`. Other github.com
@@ -143,7 +144,7 @@ has its own rate limit.
 ## GitHub Enterprise Server
 
 RunnerTray works with GitHub Enterprise Server 3.x. Add an account with the address of your server:
-**Settings > Watch > Add…**, or **Add a GitHub Enterprise Server account** in the welcome window.
+**Settings > Accounts > Add…**, or **Add a GitHub Enterprise Server account** in the welcome window.
 RunnerTray uses the REST API at `https://SERVER/api/v3/`.
 
 The RunnerTray GitHub App is on github.com only. To sign in to your server, choose one of these ways
@@ -153,7 +154,7 @@ in the **Sign in** window:
 |---|---|
 | GitHub CLI | Run `gh auth login --hostname SERVER`. RunnerTray uses `gh auth token --hostname SERVER`. |
 | Personal access token | Create a token on your server and paste it. RunnerTray saves it in Windows Credential Manager, never in the settings file. |
-| An app from your administrator | An administrator registers a GitHub App or OAuth app on the server, with device flow turned on, and gives you its client ID. Type it in **Client ID** (**Settings > Watch > Edit…**). Then **Sign in with GitHub** works as on github.com. |
+| An app from your administrator | An administrator registers a GitHub App or OAuth app on the server, with device flow turned on, and gives you its client ID. Type it in **Client ID** (**Settings > Accounts > Edit…**). Then **Sign in with GitHub** works as on github.com. |
 
 A token needs read-only access:
 
@@ -211,14 +212,14 @@ it to turn it on again.
 
 ## The panel
 
-<img src="popup.png" alt="The RunnerTray panel in the dark theme: summary, jobs on this machine, and recent runs" width="400">
+<img src="popup.png" alt="The RunnerTray panel in the dark theme: summary, jobs on this PC, and recent runs" width="400">
 
 The panel opens above the tray. From top to bottom it shows:
 
 - **Summary:** how many runs are running, queued and failing, and how many runners are online.
 - **Runner summary per label**, for example "linux-x64: 3 busy, 1 idle, 1 offline". See
   [Runner health](#runner-health).
-- **This machine:** the runner containers on this PC. See
+- **This PC:** the runner containers on this PC. See
   [Runner containers on this PC](#runner-containers-on-this-pc).
 - **Recent runs** across all your repositories, or the repositories you choose. Each run shows the
   repository, workflow, branch, trigger, author and age.
@@ -229,8 +230,9 @@ Running jobs show a live timer and the estimated time left. The estimate comes f
 duration of recent successful runs. A run that takes longer than usual says so.
 
 Hover a run to see its commit message or pull request title. For a failing workflow, the tooltip and
-the summary line name who broke it: the author and commit of the first failing run after the last
-success.
+the summary line say since which run it fails, for example "Failing since a run by jlee": the author
+and commit of the first failing run after the last success. That run is where to look first; the cause
+can also be a flaky test or a change outside the repository.
 
 **Run details.** Click a run, or press Enter or Space, to see its jobs and the failed step, with
 links to the logs and to the run on GitHub. RunnerTray reads the jobs when you open a run, and again
@@ -248,7 +250,7 @@ how many runs match.
 | Click a run | Show or hide its jobs |
 | Click a pull request in My pull requests | Open the pull request |
 | Click the My pull requests header | Show or hide the section. RunnerTray remembers it. |
-| Click a busy runner on this machine | Open the Actions page of the repository |
+| Click a busy runner on this PC | Open the Actions page of the repository |
 | **Refresh** (circle arrow) | Refresh now |
 | **⚙** | Open Settings |
 | **Search** (magnifier) | Search the recent runs |
@@ -345,14 +347,14 @@ If you run GitHub Actions runners in Docker on the same PC (for example with
 2. In **Settings > Runners**, type the label in **Docker label on this PC**.
 3. If the runner work folder is not `/actions-runner/_work`, type it in **Runner work folder**.
 
-The panel then shows **This machine**: which repository and job each container runs, with a live
+The panel then shows **This PC**: which repository and job each container runs, with a live
 timer. RunnerTray reads the runner log (`Running job: …`) and the checked-out folder every 5
 seconds. Docker must be on your `PATH`.
 
 ## My pull requests
 
 **My pull requests** is a section below Recent runs. It is off by default in RunnerTray 1.3.0. To
-turn it on, select **Show my pull requests** in **Settings > Watch**.
+turn it on, select **Show my pull requests** in **Settings > Accounts**.
 
 The section shows:
 
@@ -363,7 +365,7 @@ The section shows:
 Click a pull request, or press Enter, to open it. Ctrl+Enter opens its failing check. Click the
 section header to show or hide the section.
 
-With **Notify about them** on, RunnerTray notifies you once per change: when the checks of your pull
+With **Notify me about my pull requests** on, RunnerTray notifies you once per change: when the checks of your pull
 request fail or turn green ("Ready to merge"), and when someone asks for your review.
 
 **Permissions.** My pull requests needs the permissions "Pull requests: read" and "Checks: read". If
@@ -389,7 +391,7 @@ it, right-click the icon, then select **Team screen**. It fills the display that
   `master` or `trunk`) comes first, then other branches if there is room.
 - Each tile shows the status in words and as a shape, never color alone, with the repository,
   workflow and branch.
-- A failed run says who broke it ("Broken by jlee"). A running run shows the elapsed time and the
+- A failed run says since which run it fails ("Failing since a run by jlee"). A running run shows the elapsed time and the
   estimated time left. A finished run shows its age.
 - Failing tiles come first, then running, then passing. The header shows the counts and the runner
   health (busy, idle and offline).
@@ -463,7 +465,7 @@ port. Demo mode never opens the feed.
 
 <img src="settings.png" alt="Settings window" width="420">
 
-Right-click the icon, then select **Settings**. The settings are on four tabs: **Watch**,
+Right-click the icon, then select **Settings**. The settings are on four tabs: **Accounts**,
 **Runners**, **Notifications** and **General**. Ctrl+Tab moves between the tabs. Changes apply when
 you select **Save**.
 
@@ -474,19 +476,19 @@ If your organization sets a setting with a policy, Settings shows it turned off 
 organization". **Diagnostics** lists the policies. See the
 [admin guide](ADMIN.md#policies-group-policy-and-intune).
 
-### Watch tab
+### Accounts tab
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Accounts | One github.com account | Up to 5 accounts. Use **Add…**, **Edit…**, **Remove**, **Move up** and **Move down**. See [Several accounts](#several-accounts). |
+| Accounts | One github.com account | Up to 5 accounts. Use **Add…**, **Edit…**, **Remove**, **Move up** and **Move down**. **Sign in…** signs in to the selected account when it is not signed in. See [Several accounts](#several-accounts). |
 | Look back (days) | 2 | How far back to look for active repositories. |
 | Runs shown | 15 | Number of runs in the panel, for each account. |
 | Hide passing runs | Off | Leave passing runs out of the list. Runs that wait for an approval stay. The summary line still counts every run. |
 | Show my pull requests | Off | Show [My pull requests](#my-pull-requests) below Recent runs. Needs the "Pull requests: read" and "Checks: read" permissions. |
-| Notify about them | Off | Notify when the checks of your pull request fail or turn green, and when someone asks for your review. Works only when Show my pull requests is on. |
+| Notify me about my pull requests | Off | Notify when the checks of your pull request fail or turn green, and when someone asks for your review. Works only when Show my pull requests is on. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
 
-### Account settings (Add or Edit on the Watch tab)
+### Account settings (Add or Edit on the Accounts tab)
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -509,7 +511,7 @@ panel says when runs are filtered.
 |---|---|---|
 | Show the organization's self-hosted runners | On | Show the runners of the organization. Organization owners only. |
 | Runner name contains | All | Show only the runners whose name contains this text. |
-| Docker label on this PC | None | The label of runner containers on this PC, for example `ci-job=build-box`. Turns on **This machine**. |
+| Docker label on this PC | None | The label of runner containers on this PC, for example `ci-job=build-box`. Turns on **This PC**. |
 | Runner work folder | `/actions-runner/_work` | The work folder inside those containers. |
 | Alert when a runner is offline for more than | On, 5 minutes | A self-hosted runner that was online is offline for longer than this. |
 | Alert when a job waits for a runner more than | On, 10 minutes | A queued run waits for a runner for longer than this. |
@@ -597,7 +599,7 @@ app.
 | Windows high contrast | In high contrast mode (contrast themes), RunnerTray uses your system colors, whatever the Theme setting. |
 | 2.1.1 Keyboard | Everything works with the keyboard. See [Keyboard](#keyboard). |
 | 2.4.3, 2.4.7 Focus order and focus visible | Focus moves from top to bottom and has a clear ring. |
-| 4.1.2 Name, role, value | Each row tells screen readers its status, repository, workflow, branch and time, for example "Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8m ago". |
+| 4.1.2 Name, role, value | Each row tells screen readers its status, repository, workflow, branch and time, for example "Failed. atlas-mobile, Android release. release/3.2, push, jlee. 8 min ago". |
 | 2.2.2 Pause, stop, hide | Nothing flashes or animates. Only the timers count up. |
 | 4.1.3 Status messages | Problems and sign-in progress are announced to screen readers. |
 

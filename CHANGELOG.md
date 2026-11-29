@@ -9,7 +9,7 @@ First stable release of 1.3, with everything in 1.3.0-beta.2 below. RunnerTray 0
 - After the update from 0.9.9, the "updated" notification also shows when you never signed in.
 - If the shortcut key Ctrl+Alt+Shift+R is already taken, RunnerTray no longer warns people who updated from 0.9.9 and never chose a shortcut key. It writes the problem to the log only.
 - Settings from 0.9.9 with more than 100 repositories: RunnerTray watches the first 100, writes a warning to the log, and **Diagnostics** says how many it left out.
-- **My pull requests is off by default**, because it needs the "Pull requests: read" and "Checks: read" permissions. Turn it on in **Settings > Watch**. Copies that already have the setting keep it.
+- **My pull requests is off by default**, because it needs the "Pull requests: read" and "Checks: read" permissions. Turn it on in **Settings > Accounts**. Copies that already have the setting keep it.
 - Update checks on the stable channel read the newest release directly from github.com, so they no longer count against the GitHub API limit of 60 requests an hour for each IP address (many PCs behind one company address shared it). The beta channel still uses the GitHub API.
 - Saving Settings when the settings file has an error no longer loses what was in it: RunnerTray first keeps the file as `config.json.broken-DATE-TIME` next to it, and says so.
 - The welcome window shows the owner and repositories that are already set (for example after a reinstall that kept the settings, or from your IT department's preset) and changes only what you change.
@@ -26,6 +26,16 @@ First stable release of 1.3, with everything in 1.3.0-beta.2 below. RunnerTray 0
 - When the GitHub CLI has no token, RunnerTray asks it again after 60 seconds, not before every request.
 - A failed run that leaves the newest runs and comes back no longer notifies "still failing" again.
 - The user guide and the admin guide say that other users of a shared PC (for example a remote desktop server) can read the CCTray feed.
+- The panel no longer blames a person: a failing workflow says "Failing since a run by jlee" (the first failing run after the last success), in every language.
+- The panel says "No runs yet" only when RunnerTray read the runs. Before the first refresh each account says "Loading…" (with its own badge shape), not signed in says "Runs show here after you sign in.", and after a failed refresh only the banner explains.
+- Screen readers no longer read the focused row again on every refresh: the row keeps the focus, and Narrator speaks only when its status or text changed.
+- Every row in the panel takes the keyboard focus, also notes, idle runners, empty states and runners of a personal account; the summary does too, and the panel's description has the summary for screen readers.
+- With several accounts, the runners on this PC come after the account sections, so each account's summary stays at the top of its section. With one account nothing changes.
+- A thin bar at the right edge of the panel shows that the list scrolls.
+- Access keys (Alt+letter) are unique in every window and tab in English, German, Spanish, French and Japanese, for example the tray menu's **Accounts** and **Uninstall**. German, Spanish and French underline a letter of a word instead of "(&X)".
+- Settings shows the help of each field as a tooltip too, not only to screen readers. **Notify me about my pull requests** is on its own line under **Show my pull requests**. The **Watch** tab is now **Accounts**, with a **Sign in…** button for an account that is not signed in. Number fields are narrower.
+- The welcome window turns on step 2 and **Done** after you sign in; until then Enter selects **Sign in with GitHub…**, and **Skip** still works.
+- Clearer words: "THIS PC", **Open on GitHub**, "5 min ago" and "2 h ago", "Choose your account or your organization", "Turn on … first" notes, "Checks not loaded yet", and notifications such as "CI on main, by jlee". German says "fehlgeschlagen" and "behoben" everywhere; French says "Tout est réussi" and "réussis : 2".
 
 ## 1.3.0-beta.2 (beta)
 
