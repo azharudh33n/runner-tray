@@ -127,17 +127,44 @@ public sealed class StartupEntry
     }
 
     /// <summary>
-    /// If the entry exists but runs another copy (old version, moved folder), points it at
-    /// <paramref name="launchPath"/>. Keeps a "turned off in Task Manager" mark and arguments the user added,
-    /// for example --team-screen. Returns true when it changed.
+    /// The program of a Run key command: the text in quotes, or up to ".exe" when it is not in quotes.
+    /// Empty for no command.
     /// </summary>
-    public bool Repair(string launchPath)
+    public static string Program(string? command)
+    {
+        command = (command ?? "").Trim();
+        if (command.StartsWith('"'))
+        {
+            var end = command.IndexOf('"', 1);
+            return end < 0 ? command[1..] : command[1..end];
+        }
+
+        var exe = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        return exe < 0 ? command : command[..(exe + 4)];
+    }
+
+    /// <summary>
+    /// If the entry runs a copy that is gone (moved or deleted folder) or another version of this install (a folder
+    /// inside <paramref name="installRoot"/>), points it at <paramref name="launchPath"/>. An entry for another copy
+    /// that still exists is left alone, so a portable or development copy never takes over Start with Windows.
+    /// Keeps a "turned off in Task Manager" mark and arguments the user added, for example --team-screen.
+    /// Returns true when it changed.
+    /// </summary>
+    /// <param name="installRoot">The install folder of this copy (with Update.exe). Null: portable or development copy.</param>
+    /// <param name="fileExists">Tests pass their own; default File.Exists.</param>
+    public bool Repair(string launchPath, string? installRoot = null, Func<string, bool>? fileExists = null)
     {
         var command = Command;
         var expected = CommandFor(launchPath, Arguments(command));
         if (command is null || string.Equals(command, expected, StringComparison.OrdinalIgnoreCase))
         {
             return false;
+        }
+
+        var program = Program(command);
+        if ((fileExists ?? File.Exists)(program) && !IsInside(program, installRoot))
+        {
+            return false; // another copy that still exists owns Start with Windows
         }
 
         Log.Info($"Start with Windows pointed at {command}; updating it to {expected}.");
@@ -151,6 +178,25 @@ public sealed class StartupEntry
         {
             Log.Warn($"Could not update Start with Windows: {ex.Message}");
             return false;
+        }
+    }
+
+    /// <summary>True when <paramref name="path"/> is in <paramref name="folder"/> or a folder below it.</summary>
+    private static bool IsInside(string path, string? folder)
+    {
+        if (string.IsNullOrEmpty(folder))
+        {
+            return false;
+        }
+
+        try
+        {
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+            return Path.GetFullPath(path).StartsWith(root, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false; // a command that is not a path
         }
     }
 

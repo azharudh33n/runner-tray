@@ -204,6 +204,7 @@ public static class SettingsTransfer
         }
 
         result.Normalize();
+        result.KeepLoadError(current); // imported over a broken file: saving keeps a copy of it
         var after = ToObject(result);
         var changes = new List<string>();
         foreach (var (key, value) in after)

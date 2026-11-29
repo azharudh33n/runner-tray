@@ -451,6 +451,11 @@ administrator rights. It answers only `GET` requests for these two addresses, an
 names `127.0.0.1` and `localhost`, so a web page cannot read it. Other addresses get "404 Not Found".
 The feed uses the data RunnerTray already has and makes no GitHub requests.
 
+**Shared PCs:** on a PC where several people are signed in at the same time, such as a remote desktop
+(terminal) server, the other users of that PC can also read the feed. It has no sign-in. It shows the
+names of your repositories and workflows, the run results and links to the runs. Do not turn the feed
+on for a private account on such a PC.
+
 If another app uses port 8452, choose another **Port**. RunnerTray tells you when it cannot use the
 port. Demo mode never opens the feed.
 

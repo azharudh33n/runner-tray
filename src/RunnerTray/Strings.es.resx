@@ -524,6 +524,9 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>No se pudo guardar la configuración: {0}</value>
   </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>Tu archivo de configuración tenía un error. Se guardó como {0} y se reemplazó por esta configuración.</value>
+  </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray no entiende el método abreviado "{0}". Elige otro en Configuración.</value>
   </data>

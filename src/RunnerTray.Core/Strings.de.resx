@@ -388,6 +388,9 @@
   <data name="ConfigBadValue" xml:space="preserve">
     <value>Die Einstellungsdatei hat einen Wert, den RunnerTray nicht verwenden kann. Bis er behoben ist, gelten die Standardeinstellungen.</value>
   </data>
+  <data name="ConfigNotCreated" xml:space="preserve">
+    <value>Die Einstellungsdatei konnte nicht erstellt werden. Es gelten die Standardeinstellungen, bis sie gespeichert werden kann.</value>
+  </data>
   <data name="PolicyNote" xml:space="preserve">
     <value>Von Ihrer Organisation festgelegt.</value>
   </data>

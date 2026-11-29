@@ -524,6 +524,9 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>設定を保存できませんでした: {0}</value>
   </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>設定ファイルにエラーがありました。{0} として保存し、この設定に置き換えました。</value>
+  </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray はショートカット “{0}” を認識できません。設定で別のショートカットを選んでください。</value>
   </data>

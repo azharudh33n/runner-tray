@@ -524,6 +524,9 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
   <data name="SettingsNotSaved" xml:space="preserve">
     <value>Impossible d’enregistrer les paramètres : {0}</value>
   </data>
+  <data name="BrokenConfigReplaced" xml:space="preserve">
+    <value>Votre fichier de paramètres contenait une erreur. Il a été enregistré sous {0} et remplacé par ces paramètres.</value>
+  </data>
   <data name="HotkeyNotUnderstood" xml:space="preserve">
     <value>RunnerTray ne comprend pas le raccourci « {0} ». Choisissez-en un autre dans Paramètres.</value>
   </data>

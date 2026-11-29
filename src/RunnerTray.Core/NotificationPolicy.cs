@@ -29,6 +29,13 @@ public sealed record NotificationMemory(
         new Dictionary<long, RunState>(),
         new Dictionary<(string, string, string), WorkflowResult>(),
         false);
+
+    /// <summary>
+    /// Runs that left the newest runs, with their last state and when they left. Kept for
+    /// <see cref="NotificationPolicy.GoneRunMemory"/>, so a run that comes back into the list is not told again.
+    /// </summary>
+    public IReadOnlyDictionary<long, (RunState State, DateTimeOffset Left)> Gone { get; init; } =
+        new Dictionary<long, (RunState, DateTimeOffset)>();
 }
 
 /// <summary>The new memory and the run events the user must see now.</summary>
@@ -53,6 +60,9 @@ public static class NotificationPolicy
     /// <summary>Hour of the day that "Pause until tomorrow" ends.</summary>
     public const int MorningHour = 8;
 
+    /// <summary>How long a run that left the newest runs is remembered (<see cref="NotificationMemory.Gone"/>).</summary>
+    public static readonly TimeSpan GoneRunMemory = TimeSpan.FromHours(24);
+
     /// <summary>Compares the new snapshot with the memory and returns the events to show.</summary>
     /// <param name="previous">Memory from the last refresh, or <see cref="NotificationMemory.Empty"/>.</param>
     /// <param name="snapshot">A successful refresh.</param>
@@ -70,7 +80,9 @@ public static class NotificationPolicy
         foreach (var run in snapshot.Runs.OrderBy(r => r.Created).ThenBy(r => r.Id))
         {
             runs[run.Id] = run.State;
-            var known = previous.Runs.TryGetValue(run.Id, out var before);
+            // A run that left the newest runs and comes back (for example when a newer run is deleted, or a
+            // filter changes) is known: it is told again only when its state changed.
+            var known = previous.Runs.TryGetValue(run.Id, out var before) || IsRecentlyGone(previous, run.Id, now, out before);
             var changed = !known || before != run.State;
             var key = (run.Repo, run.Workflow, run.Branch);
             var choice = WorkflowRules.Choice(run, snapshot.Owner, config);
@@ -106,7 +118,7 @@ public static class NotificationPolicy
             }
         }
 
-        var memory = new NotificationMemory(runs, results, true);
+        var memory = new NotificationMemory(runs, results, true) { Gone = RememberGone(previous, runs, now) };
         if (!CanNotifyNow(config, now, windowsQuiet))
         {
             return new NotificationResult(memory, Array.Empty<RunNotification>());
@@ -114,6 +126,35 @@ public static class NotificationPolicy
 
         var shown = events.Where(e => Allows(e.Run, snapshot.Owner, config)).ToList();
         return new NotificationResult(memory, shown);
+    }
+
+    private static bool IsRecentlyGone(NotificationMemory previous, long id, DateTimeOffset now, out RunState state)
+    {
+        if (previous.Gone.TryGetValue(id, out var gone) && now - gone.Left < GoneRunMemory)
+        {
+            state = gone.State;
+            return true;
+        }
+
+        state = default;
+        return false;
+    }
+
+    /// <summary>The runs that left the list in the last <see cref="GoneRunMemory"/>, at most <see cref="MaxResults"/>.</summary>
+    private static Dictionary<long, (RunState State, DateTimeOffset Left)> RememberGone(
+        NotificationMemory previous, Dictionary<long, RunState> listed, DateTimeOffset now)
+    {
+        var gone = previous.Gone
+            .Where(g => !listed.ContainsKey(g.Key) && now - g.Value.Left < GoneRunMemory)
+            .ToDictionary(g => g.Key, g => g.Value);
+        foreach (var (id, state) in previous.Runs.Where(r => !listed.ContainsKey(r.Key)))
+        {
+            gone[id] = (state, now);
+        }
+
+        return gone.Count <= MaxResults
+            ? gone
+            : gone.OrderByDescending(g => g.Value.Left).Take(MaxResults).ToDictionary(g => g.Key, g => g.Value);
     }
 
     /// <summary>
