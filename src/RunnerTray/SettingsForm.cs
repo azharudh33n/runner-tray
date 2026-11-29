@@ -26,6 +26,12 @@ internal sealed class SettingsForm : Form
     private readonly Button _removeAccount = new() { Text = Strings.SettingsRemoveAccount, AutoSize = true };
     private readonly Button _moveUp = new() { Text = Strings.SettingsMoveUp, AutoSize = true };
     private readonly Button _moveDown = new() { Text = Strings.SettingsMoveDown, AutoSize = true };
+    private readonly Button _signIn = new() { Text = Strings.SettingsSignIn, AutoSize = true, Margin = new Padding(12, 3, 3, 3) };
+    private readonly Func<IWin32Window, AccountConfig, bool>? _signInAccount;
+    private readonly Func<AccountConfig, bool> _canSignIn;
+
+    // The help text of a field, also as a tooltip: the descriptions are not only for screen readers.
+    private readonly ToolTip _help = new() { AutoPopDelay = 20000 };
     private readonly NumericUpDown _lookback = new() { Minimum = 1, Maximum = 90 };
     private readonly NumericUpDown _runCount = new() { Minimum = 5, Maximum = 50 };
     private readonly CheckBox _hidePassing = new() { Text = Strings.SettingsHidePassing, AutoSize = true };
@@ -86,9 +92,14 @@ internal sealed class SettingsForm : Form
     /// <param name="startup">Start with Windows now.</param>
     /// <param name="updatesAvailable">True for an installed copy, which can update itself.</param>
     /// <param name="viewerLogin">The signed-in user of an account, for Only my runs. Null: not known.</param>
+    /// <param name="signIn">Signs in to a saved account over this window; true when signed in. Null: no Sign in button.</param>
+    /// <param name="canSignIn">True when an account is saved and not signed in, so Sign in applies to it.</param>
     public SettingsForm(
-        AppConfig config, Func<AccountConfig, string> accountState, StartupState startup, bool updatesAvailable, Func<AccountConfig, string?>? viewerLogin = null)
+        AppConfig config, Func<AccountConfig, string> accountState, StartupState startup, bool updatesAvailable, Func<AccountConfig, string?>? viewerLogin = null,
+        Func<IWin32Window, AccountConfig, bool>? signIn = null, Func<AccountConfig, bool>? canSignIn = null)
     {
+        _signInAccount = signIn;
+        _canSignIn = canSignIn ?? (_ => false);
         _config = config.Clone();
         _config.Normalize();
         _accountState = accountState;
@@ -135,7 +146,16 @@ internal sealed class SettingsForm : Form
         {
             var l = new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(0, 6, 12, 6) };
             field.AccessibleName = Lang.PlainLabel(label);
-            field.Dock = DockStyle.Fill;
+            if (field is NumericUpDown)
+            {
+                field.Anchor = AnchorStyles.Left; // a number needs little room
+                field.Width = Theme.Scaled(80);
+            }
+            else
+            {
+                field.Dock = DockStyle.Fill;
+            }
+
             if (hint is not null) field.AccessibleDescription = hint;
             grid.Controls.Add(l);
             grid.Controls.Add(field);
@@ -189,8 +209,17 @@ internal sealed class SettingsForm : Form
         _accounts.Margin = new Padding(0, 0, 0, 4);
         watch.Controls.Add(_accounts);
         watch.SetColumnSpan(_accounts, 2);
-        var accountButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        // The buttons wrap to a second line in longer languages instead of making the window wider.
+        var accountButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Margin = Padding.Empty, MaximumSize = new Size(NoteWidth, 0) };
         accountButtons.Controls.AddRange(new Control[] { _addAccount, _editAccount, _removeAccount, _moveUp, _moveDown });
+        if (_signInAccount is not null)
+        {
+            // "Not signed in" under the list comes with the way to fix it.
+            _signIn.AccessibleDescription = Strings.SettingsSignInDescription;
+            _signIn.Click += (_, _) => BeginInvoke(SignInSelected);
+            accountButtons.Controls.Add(_signIn);
+        }
+
         watch.Controls.Add(accountButtons);
         watch.SetColumnSpan(accountButtons, 2);
         _accountNote.MaximumSize = new Size(NoteWidth, 0);
@@ -222,17 +251,13 @@ internal sealed class SettingsForm : Form
         Row(watch, Strings.LabelRunsShown, _runCount);
         Check(watch, _hidePassing);
 
-        // My pull requests: both switches on one line, so the Watch tab stays short (the window fits 700 pixels).
-        var mine = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        _showPullRequests.Margin = new Padding(0, 4, 8, 4);
-        _notifyPullRequests.Margin = new Padding(0, 4, 0, 4);
+        // My pull requests: Notify on its own line, under the switch it needs. A tab taller than 700 pixels scrolls.
         _showPullRequests.AccessibleDescription = Strings.ShowPrsDescription;
-        _notifyPullRequests.AccessibleName = Strings.NotifyPrsName;
         _notifyPullRequests.AccessibleDescription = Strings.NotifyPrsDescription;
         _showPullRequests.CheckedChanged += (_, _) => _notifyPullRequests.Enabled = _showPullRequests.Checked;
-        mine.Controls.AddRange(new Control[] { _showPullRequests, _notifyPullRequests });
-        watch.Controls.Add(mine);
-        watch.SetColumnSpan(mine, 2);
+        Check(watch, _showPullRequests);
+        Check(watch, _notifyPullRequests);
+        _notifyPullRequests.Margin = new Padding(20, 0, 0, 4);
         Row(watch, Strings.LabelRefresh, _refresh, Strings.HintRefresh);
 
         var runners = Page(Strings.TabRunners);
@@ -444,6 +469,11 @@ internal sealed class SettingsForm : Form
         }
 
         ShowAccounts(0);
+        foreach (var control in Descendants(this))
+        {
+            if (!string.IsNullOrEmpty(control.AccessibleDescription)) _help.SetToolTip(control, control.AccessibleDescription);
+        }
+
         _lookback.Value = _config.LookbackDays;
         _runCount.Value = _config.RunCount;
         _hidePassing.Checked = _config.HidePassingRuns;
@@ -563,6 +593,21 @@ internal sealed class SettingsForm : Form
     }
 
     public bool StartWithWindows => _startup.Checked;
+
+    private static IEnumerable<Control> Descendants(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            yield return child;
+            foreach (var grandchild in Descendants(child)) yield return grandchild;
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _help.Dispose();
+        base.Dispose(disposing);
+    }
 
     /// <summary>The edited settings, already checked and kept in safe ranges.</summary>
     public AppConfig Result
@@ -732,6 +777,21 @@ internal sealed class SettingsForm : Form
         _moveUp.Enabled = i > 0;
         _moveDown.Enabled = i >= 0 && i < _accountList.Count - 1;
         _accountNote.Text = i < 0 ? "" : _accountState(_accountList[i]);
+        _signIn.Enabled = i >= 0 && _canSignIn(_accountList[i]);
+    }
+
+    /// <summary>Settings, Accounts: signs in to the selected account, then shows its new state.</summary>
+    private void SignInSelected()
+    {
+        var i = _accounts.SelectedIndex;
+        if (i < 0 || _signInAccount is null || !_canSignIn(_accountList[i]))
+        {
+            return;
+        }
+
+        _signInAccount(this, _accountList[i]);
+        SyncAccountButtons();
+        _accounts.Focus();
     }
 
     private void AddAccount()
@@ -748,7 +808,7 @@ internal sealed class SettingsForm : Form
         }
     }
 
-    /// <summary>Settings, Watch: the edit dialog of the selected account. Also opened by Enter and a double-click.</summary>
+    /// <summary>Settings, Accounts: the edit dialog of the selected account. Also opened by Enter and a double-click.</summary>
     private void EditAccount()
     {
         var i = _accounts.SelectedIndex;

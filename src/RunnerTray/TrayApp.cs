@@ -254,12 +254,12 @@ internal sealed class TrayApp : ApplicationContext
         ShowPanel();
     }
 
-    /// <summary>Every account that has data, in its own section of the panel.</summary>
+    /// <summary>Every account in its own section of the panel. An account without data yet says "Loading…".</summary>
     private void ShowPanel()
     {
         var sections = _watches
-            .Where(w => w.Last is not null)
-            .Select(w => new PanelSection(w.Account, w.Last!, RunFilter.Note(_config.ForAccount(w.Account), w.Login)))
+            .Select(w => new PanelSection(w.Account, w.Last ?? Snapshot.Placeholder(w.Account.Owner, w.Account.Host),
+                RunFilter.Note(_config.ForAccount(w.Account), w.Login)))
             .ToList();
         if (sections.Count > 0) _popup.ShowAccounts(sections);
     }
@@ -1037,6 +1037,10 @@ internal sealed class TrayApp : ApplicationContext
         }
     }
 
+    /// <summary>The services of an account as it is saved now (same server). Null: a new or changed account, or demo mode.</summary>
+    private AccountServices? SavedAccount(AccountConfig config) =>
+        _services?.Find(config.Id) is { } account && account.Account.Host.Equals(config.Host, StringComparison.OrdinalIgnoreCase) ? account : null;
+
     /// <summary>The sign-in of an account in words, for Settings.</summary>
     private string AccountState(AccountConfig config)
     {
@@ -1076,7 +1080,9 @@ internal sealed class TrayApp : ApplicationContext
         var startup = CurrentStartup;
         var mutedAtOpen = _config.MutedWorkflows.ToList(); // "Mute workflow" on a toast can add to it while Settings is open
         using var form = new SettingsForm(_config, AccountState, startup, _updater.Installed,
-            account => _watches.FirstOrDefault(w => w.Account.Id == account.Id)?.Login);
+            account => _watches.FirstOrDefault(w => w.Account.Id == account.Id)?.Login,
+            (owner, account) => SavedAccount(account) is { } saved && ShowSignInDialog(owner, false, saved),
+            account => SavedAccount(account)?.Tokens.Kind is TokenKind.None);
         if (_dialogs.Show(SettingsDialog, form) != DialogResult.OK)
         {
             return;

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace RunnerTray;
 
-public enum Glyph { None, Check, Cross, Play, Clock, Dash, Bang, Dots }
+public enum Glyph { None, Check, Cross, Play, Clock, Dash, Bang, Dots, Loading }
 
 /// <summary>
 /// Status badges: a filled circle with a shape inside (check, cross, play, clock, ...).
@@ -65,6 +65,10 @@ internal static class Badge
                 foreach (var f in new[] { .3f, .5f, .7f })
                     g.FillEllipse(brush, X(f) - w * .6f, Y(.5f) - w * .6f, w * 1.2f, w * 1.2f);
                 break;
+            case Glyph.Loading:
+                // An open ring, like a progress spinner: "not known yet", unlike the dash of a cancelled run.
+                g.DrawArc(pen, X(.3f), Y(.3f), r.Width * .4f, r.Height * .4f, -60, 270);
+                break;
         }
 
         g.SmoothingMode = old;
@@ -96,7 +100,7 @@ internal static class Icons
         TrayState.Busy => Glyph.Play,
         TrayState.Failing => Glyph.Cross,
         TrayState.Error => Glyph.Bang,
-        _ => Glyph.Dash,
+        _ => Glyph.Loading,
     };
 
     public static string Words(TrayState s) => s switch

@@ -458,3 +458,26 @@ public class NoRunsLineTests
         Assert.Equal(NoRunsLine.NoRunsYet, RunView.NoRuns(Empty with { Access = new AccessProblem(AccessProblemKind.SomeRepositories, "Some", "https://github.com") }));
     }
 }
+
+public class WelcomeStepsTests
+{
+    [Theory]
+    [InlineData(TokenKind.None, false, false)]
+    [InlineData(TokenKind.GitHubCli, false, false)] // found, but the user did not choose it yet
+    [InlineData(TokenKind.GitHubCli, true, true)]
+    [InlineData(TokenKind.SignedIn, false, true)]
+    [InlineData(TokenKind.Environment, false, true)]
+    [InlineData(TokenKind.Pasted, false, true)]
+    public void Done_and_step_2_wait_for_a_sign_in(TokenKind kind, bool cliChosen, bool expected)
+    {
+        Assert.Equal(expected, WelcomeSteps.CanFinish(kind, cliChosen));
+        Assert.Equal(expected, WelcomeSteps.CanChooseWatch(kind, cliChosen));
+    }
+
+    [Fact]
+    public void An_added_enterprise_account_allows_done_without_a_github_com_sign_in()
+    {
+        Assert.True(WelcomeSteps.CanFinish(TokenKind.None, cliChosen: false, enterpriseAdded: true));
+        Assert.False(WelcomeSteps.CanChooseWatch(TokenKind.None, cliChosen: false));
+    }
+}

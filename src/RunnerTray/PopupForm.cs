@@ -22,6 +22,13 @@ internal sealed class PopupForm : Form
     private readonly ToolTip _headerTips = new() { ShowAlways = true, AutoPopDelay = 15000 };
 
     private readonly List<RowControl> _noticeRows = new();
+    private readonly ScrollHint _scrollHint;
+
+    // The focused row during a rebuild: it stays in the list when the refresh has the same row, so screen readers
+    // do not read it again and the focus does not move. -1: not placed yet.
+    private RowControl? _keep;
+    private int _keepAt = -1;
+    private bool _keepChanged;
     private IReadOnlyList<PanelSection> _sections = Array.Empty<PanelSection>();
     private IReadOnlyList<LocalJob> _local = Array.Empty<LocalJob>();
     private bool _hidePassing;
@@ -257,6 +264,11 @@ internal sealed class PopupForm : Form
         _viewport.Controls.Add(_list);
         _viewport.Resize += (_, _) => FitRows();
 
+        // A thin bar at the right edge shows that the list scrolls and where it is, because the scrollbar is clipped away.
+        _scrollHint = new ScrollHint(_list) { Dock = DockStyle.Right, Width = LogicalToDeviceUnits(Theme.Scaled(3)) };
+        _viewport.Controls.Add(_scrollHint);
+        _scrollHint.BringToFront();
+
         // Docking runs in reverse order of adding: header first, then the banner, then search, then the list fills the rest.
         Controls.Add(_viewport);
         Controls.Add(_searchBar);
@@ -337,7 +349,7 @@ internal sealed class PopupForm : Form
         Location = new Point(x, Math.Max(wa.Top + margin, y));
     }
 
-    /// <summary>Give keyboard focus to the first item, so Tab and arrow keys work at once.</summary>
+    /// <summary>Give keyboard focus to the first row, so Tab and arrow keys work at once. Every row takes the focus, also notes.</summary>
     public void FocusFirst()
     {
         if (_banner.Visible && _banner.ActionButton.Visible)
@@ -371,6 +383,7 @@ internal sealed class PopupForm : Form
     {
         base.OnVisibleChanged(e);
         _tick.Enabled = Visible;
+        _scrollHint.Watching = Visible;
         if (!Visible && _searchBar.Visible) CloseSearch(); // the panel opens again with the full list
         if (Visible && _banner.Visible && _pullRequestHint is not null && _banner.AccessibleName == _pullRequestHint.Message) _pullRequestHintSeen = true;
         if (!Visible && _pullRequestHintSeen) PullRequestHint = null; // a hint, shown once
@@ -427,18 +440,21 @@ internal sealed class PopupForm : Form
         RunInfo? reload = null;
 
         // Keep keyboard focus on the same run (or its details) after a refresh.
-        var focusRun = _details?.ContainsFocus == true
-            ? _expandedRun
-            : _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.Focused)?.Tag; // a run ID, or a pull request key
+        var focusedRow = _list.Controls.OfType<RowControl>().FirstOrDefault(r => r.Focused);
+        var focusRun = _details?.ContainsFocus == true ? _expandedRun : focusedRow?.Tag; // a run ID, a pull request key or a row key
+        _keep = focusedRow is { Tag: not null } && Visible ? focusedRow : null;
+        _keepAt = -1;
+        _keepChanged = false;
         _list.SuspendLayout();
         // Hide a tooltip that is showing: its row goes away, and a tooltip without a row has no text for screen readers.
         _tips.Active = false;
         _tips.RemoveAll();
         _details = null;
-        while (_list.Controls.Count > 0)
+        for (var i = _list.Controls.Count - 1; i >= 0; i--)
         {
-            var c = _list.Controls[0];
-            _list.Controls.RemoveAt(0);
+            var c = _list.Controls[i];
+            if (ReferenceEquals(c, _keep)) continue;
+            _list.Controls.RemoveAt(i);
             c.Dispose();
         }
 
@@ -447,15 +463,31 @@ internal sealed class PopupForm : Form
         {
             // One account: its owner in the title and its summary in the header, as before accounts existed.
             // Several: each account has its own section with its name, owner and summary.
-            var at = sections.Max(x => x.Snapshot.At);
-            var stale = sections.Where(x => x.Snapshot.Stale).Select(x => x.Snapshot.DataAt).Min();
-            SetTitle(multi ? "RunnerTray" : $"RunnerTray  ·  {sections[0].Snapshot.Owner}");
-            var status = RunView.Status(at.ToLocalTime(), stale?.ToLocalTime(), sections.Sum(x => x.Snapshot.Runs.Count));
-            _status.Text = status.Text;
-            _status.AccessibleName = status.Spoken;
+            var known = sections.Where(x => !x.Snapshot.Loading).ToList();
+            var owner = sections[0].Snapshot.Owner;
+            SetTitle(multi || owner.Length == 0 ? "RunnerTray" : $"RunnerTray  ·  {owner}");
+            if (known.Count > 0)
+            {
+                var at = known.Max(x => x.Snapshot.At);
+                var stale = known.Where(x => x.Snapshot.Stale).Select(x => x.Snapshot.DataAt).Min();
+                var status = RunView.Status(at.ToLocalTime(), stale?.ToLocalTime(), known.Sum(x => x.Snapshot.Runs.Count));
+                _status.Text = status.Text;
+                _status.AccessibleName = status.Spoken;
+            }
+            else
+            {
+                _status.Text = Strings.LoadingEllipsis; // the first refresh has not finished
+                _status.AccessibleName = Strings.LoadingEllipsis;
+            }
+
             _headerTips.SetToolTip(_status, RunView.KeyHelp);
-            _summary.Visible = !multi;
-            if (!multi) _summary.Parts = SummaryParts(sections[0].Snapshot);
+            _summary.Visible = !multi && known.Count > 0;
+            if (_summary.Visible) _summary.Parts = SummaryParts(sections[0].Snapshot);
+
+            // The summary in words for screen readers when they read the panel, also with several accounts.
+            AccessibleDescription = multi
+                ? string.Join(". ", known.Select(x => $"{x.Account.DisplayName}: {SummaryWords(x.Snapshot)}"))
+                : known.Count > 0 ? SummaryWords(sections[0].Snapshot) : null;
 
             UpdateBanner(sections);
             if (!multi) AddNotices(sections[0].Snapshot);
@@ -464,35 +496,9 @@ internal sealed class PopupForm : Form
         foreach (var row in _noticeRows) AddRow(row);
         _noticeRows.Clear();
 
-        // 1. Runner containers on this machine. They belong to the first account.
-        if (_local.Count > 0)
-        {
-            var first = sections.Count > 0 ? sections[0].Snapshot : null;
-            var busy = _local.Where(j => j.Busy).ToList();
-            AddSection(Lang.Format(Strings.SectionThisMachine, busy.Count, _local.Count));
-            foreach (var j in busy)
-            {
-                var started = j.Started;
-                AddRow(new RowControl
-                {
-                    Dot = Theme.Blue, Glyph = Glyph.Play, Live = true, Compact = _compactRows, StateWords = Strings.RunningOnThisMachine,
-                    Title = j.Repo ?? Strings.CheckingOut, Subtitle = j.Job ?? "",
-                    RightText = () => started is null ? "" : Theme.Elapsed(started.Value),
-                    RightWords = () => started is null ? "" : Theme.ElapsedWords(started.Value),
-                    Url = j.Repo is null || first is null ? null : $"{GitHubHosts.Web(first.Host)}{first.Owner}/{j.Repo}/actions",
-                });
-            }
-
-            var idle = _local.Count - busy.Count;
-            if (idle > 0)
-            {
-                AddRow(new RowControl
-                {
-                    Dot = Theme.Green, Glyph = Glyph.Check, Compact = true, StateWords = Strings.StateIdle,
-                    Title = Lang.Format(Strings.IdleCount, idle), Subtitle = Strings.WaitingForJob,
-                });
-            }
-        }
+        // 1. Runner containers on this PC, above the runs with one account. With several accounts they come after
+        // the account sections, so each account's summary stays at the top of its section.
+        if (!multi) AddLocal(sections);
 
         var shownIds = new HashSet<long>();
         foreach (var section in sections)
@@ -501,9 +507,12 @@ internal sealed class PopupForm : Form
             if (multi)
             {
                 AddAccountHeader(section);
-                var summary = new SummaryControl { Margin = new Padding(LogicalToDeviceUnits(6), 0, 0, 0) };
-                summary.Parts = SummaryParts(s);
-                _list.Controls.Add(summary);
+                if (!s.Loading) // before the first refresh nothing is known: no "No failures"
+                {
+                    var summary = new SummaryControl { Margin = new Padding(LogicalToDeviceUnits(6), 0, 0, 0) };
+                    summary.Parts = SummaryParts(s);
+                    _list.Controls.Add(summary);
+                }
                 AddNotices(s);
                 foreach (var row in _noticeRows) AddRow(row);
                 _noticeRows.Clear();
@@ -512,23 +521,85 @@ internal sealed class PopupForm : Form
             reload = AddRuns(section, shownIds) ?? reload;
         }
 
+        if (multi) AddLocal(sections);
+
         if (_expandedRun is { } open && !shownIds.Contains(open))
         {
             ForgetDetails(); // The run left the list.
         }
 
+        var kept = _keep is not null && _keepAt >= 0;
+        if (_keep is { } keep)
+        {
+            if (kept)
+            {
+                _list.Controls.SetChildIndex(keep, _keepAt);
+            }
+            else
+            {
+                _list.Controls.Remove(keep); // the row left the list: the focus goes to the same run or the first row below
+                keep.Dispose();
+            }
+        }
+
         FitRows();
         _list.ResumeLayout();
         _tips.Active = true;
-        if (hadFocus && Visible)
+        if (kept)
+        {
+            // Same row, still focused: screen readers hear it again only when what it says changed.
+            if (_keepChanged) Announce(_keep!, _keep!.SpokenText);
+        }
+        else if (hadFocus && Visible)
         {
             var same = _list.Controls.OfType<RowControl>().FirstOrDefault(r => focusRun is not null && Equals(r.Tag, focusRun));
             if (same is not null) same.Focus();
             else FocusFirst();
         }
 
+        _keep = null;
+        _scrollHint.Sync();
         if (reload is not null) _ = LoadJobsAsync(reload);
     }
+
+    /// <summary>Runner containers on this PC. They belong to the first account.</summary>
+    private void AddLocal(IReadOnlyList<PanelSection> sections)
+    {
+        if (_local.Count == 0)
+        {
+            return;
+        }
+
+        var first = sections.Count > 0 && !sections[0].Snapshot.Loading ? sections[0].Snapshot : null;
+        var busy = _local.Where(j => j.Busy).ToList();
+        AddSection(Lang.Format(Strings.SectionThisMachine, busy.Count, _local.Count));
+        foreach (var j in busy)
+        {
+            var started = j.Started;
+            AddRow(new RowControl
+            {
+                Dot = Theme.Blue, Glyph = Glyph.Play, Live = true, Compact = _compactRows, StateWords = Strings.RunningOnThisMachine,
+                Title = j.Repo ?? Strings.CheckingOut, Subtitle = j.Job ?? "",
+                RightText = () => started is null ? "" : Theme.Elapsed(started.Value),
+                RightWords = () => started is null ? "" : Theme.ElapsedWords(started.Value),
+                Url = j.Repo is null || first is null ? null : $"{GitHubHosts.Web(first.Host)}{first.Owner}/{j.Repo}/actions",
+                Tag = $"local:{j.Repo}/{j.Job}",
+            });
+        }
+
+        var idle = _local.Count - busy.Count;
+        if (idle > 0)
+        {
+            AddRow(new RowControl
+            {
+                Dot = Theme.Green, Glyph = Glyph.Check, Compact = true, StateWords = Strings.StateIdle,
+                Title = Lang.Format(Strings.IdleCount, idle), Subtitle = Strings.WaitingForJob, Tag = "local:idle",
+            });
+        }
+    }
+
+    /// <summary>The summary of one account in words, for example "2 running, 1 failing since a run by ana".</summary>
+    private static string SummaryWords(Snapshot s) => string.Join(", ", SummaryParts(s).Select(p => p.Text));
 
     /// <summary>Running, queued and failing counts with "who broke it", and the runners online, each with a badge.</summary>
     private static List<SummaryPart> SummaryParts(Snapshot s)
@@ -563,14 +634,14 @@ internal sealed class PopupForm : Form
         {
             _noticeRows.Add(new RowControl
             {
-                Compact = true, Dot = Theme.Yellow, Glyph = Glyph.Bang, StateWords = Strings.StateNote, Title = notice,
+                Compact = true, Dot = Theme.Yellow, Glyph = Glyph.Bang, StateWords = Strings.StateNote, Title = notice, Tag = $"notice:{notice}",
             });
         }
     }
 
     /// <summary>
     /// The header of an account's section when there are several accounts, for example "Work  ·  contoso  ·
-    /// ghes.example.com". Not focusable: Tab goes from run to run. Screen readers read it as a heading.
+    /// ghes.example.com". Not focusable: Tab goes from row to row. Screen readers read it as a heading.
     /// </summary>
     private void AddAccountHeader(PanelSection section)
     {
@@ -593,7 +664,11 @@ internal sealed class PopupForm : Form
         if (s.Blocked)
         {
             // An account on a server the organization does not allow: never read. Its section says so.
-            AddRow(new RowControl { Compact = true, Dot = Theme.Gray, Glyph = Glyph.Dash, StateWords = Strings.StateNotUsed, Title = s.Error ?? PolicySettings.Note });
+            AddRow(new RowControl
+            {
+                Compact = true, Dot = Theme.Gray, Glyph = Glyph.Dash, StateWords = Strings.StateNotUsed, Title = s.Error ?? PolicySettings.Note,
+                Tag = $"blocked:{section.Account.Id}",
+            });
             return null;
         }
 
@@ -615,17 +690,30 @@ internal sealed class PopupForm : Form
             });
         }
 
+        var empty = $"empty:{section.Account.Id}";
         if (s.Runs.Count == 0)
         {
-            AddRow(new RowControl { Compact = true, Title = Strings.NoRunsYet, Subtitle = filterNote is null ? Strings.InWatchedRepos : Strings.ThatMatchFilters });
+            // "No runs yet" only when RunnerTray read the runs; after a failed refresh the banner says why.
+            switch (RunView.NoRuns(s))
+            {
+                case NoRunsLine.Loading:
+                    AddRow(new RowControl { Compact = true, Glyph = Glyph.Loading, Title = Strings.LoadingEllipsis, Tag = empty });
+                    break;
+                case NoRunsLine.SignIn:
+                    AddRow(new RowControl { Compact = true, Title = Strings.NoRunsSignIn, Tag = empty });
+                    break;
+                case NoRunsLine.NoRunsYet:
+                    AddRow(new RowControl { Compact = true, Title = Strings.NoRunsYet, Subtitle = filterNote is null ? Strings.InWatchedRepos : Strings.ThatMatchFilters, Tag = empty });
+                    break;
+            }
         }
         else if (shown.Count == 0 && query.Length > 0)
         {
-            AddRow(new RowControl { Compact = true, Title = Lang.Format(Strings.NoRunsMatchQuery, query), Subtitle = Strings.EscClears });
+            AddRow(new RowControl { Compact = true, Title = Lang.Format(Strings.NoRunsMatchQuery, query), Subtitle = Strings.EscClears, Tag = empty });
         }
         else if (shown.Count == 0)
         {
-            AddRow(new RowControl { Compact = true, Title = Strings.AllPassed, Subtitle = Strings.PassingHidden });
+            AddRow(new RowControl { Compact = true, Title = Strings.AllPassed, Subtitle = Strings.PassingHidden, Tag = empty });
         }
 
         var insights = s.Insights;
@@ -659,7 +747,7 @@ internal sealed class PopupForm : Form
                 Compact = _compactRows,
                 Tag = run.Id,
             };
-            row.ToggleRequested += (_, _) => ToggleDetails(row, run);
+            row.ToggleRequested += (sender, _) => ToggleDetails((RowControl)sender!, run); // the sender: a focused row is kept through a refresh
             AddRow(row);
             if (row.Expanded)
             {
@@ -696,7 +784,9 @@ internal sealed class PopupForm : Form
                     Title = r.Name,
                     Subtitle = string.Join(", ", r.Labels),
                     RightText = () => words,
+                    RightWords = () => "", // the state is said once, at the start
                     Url = s.OwnerIsOrg ? GitHubHosts.RunnersPage(s.Host, s.Owner) : null,
+                    Tag = $"runner:{section.Account.Id}:{r.Name}",
                 });
             }
         }
@@ -963,9 +1053,21 @@ internal sealed class PopupForm : Form
 
     private void AddRow(RowControl row)
     {
+        if (_keep is { } keep && _keepAt < 0 && Equals(row.Tag, keep.Tag))
+        {
+            // The focused row is still in the list: the old control takes the new content and stays where the focus is.
+            _keepChanged = keep.CopyFrom(row);
+            row.Dispose();
+            row = keep;
+            _keepAt = _list.Controls.Count - 1; // the kept row is in the list already
+        }
+        else
+        {
+            _list.Controls.Add(row);
+        }
+
         var height = _compactRows ? 32 : row.Compact ? 34 : 48;
         row.Height = LogicalToDeviceUnits(Theme.Scaled(height));
-        _list.Controls.Add(row);
 
         // A tooltip with the full text when the row has a description or a long name that ends with "…".
         if (!string.IsNullOrEmpty(row.Description) || IsCut(row))
@@ -1137,10 +1239,14 @@ internal sealed class SummaryControl : Control
     public SummaryControl()
     {
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint
-                 | ControlStyles.ResizeRedraw, true);
+                 | ControlStyles.ResizeRedraw | ControlStyles.Selectable, true);
         Theme.Paint(this, ColorRole.Bg);
         AccessibleRole = AccessibleRole.StaticText;
+        TabStop = true; // the keyboard reaches the summary too, with a focus ring
     }
+
+    protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); (Parent as ScrollableControl)?.ScrollControlIntoView(this); Invalidate(); }
+    protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
     public IReadOnlyList<SummaryPart> Parts
     {
@@ -1208,6 +1314,74 @@ internal sealed class SummaryControl : Control
             TextRenderer.DrawText(g, p.Text, Theme.Body, new Rectangle(tx, top, size.Width, lh), Theme.Fg,
                 TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
+
+        if (Focused)
+        {
+            using var ring = new Pen(Theme.Focus, Math.Max(2f, LogicalToDeviceUnits(2)));
+            g.DrawRectangle(ring, 1, 1, Width - 3, Height - 3);
+        }
+    }
+}
+
+/// <summary>
+/// A thin bar at the right edge of the run list: shown only when the list is longer than the panel, with a thumb
+/// where the visible part is. The list's own scrollbar is clipped away to keep the panel clean.
+/// </summary>
+internal sealed class ScrollHint : Control
+{
+    private readonly ScrollableControl _list;
+    private readonly System.Windows.Forms.Timer _timer = new() { Interval = 150 };
+    private (int Top, int Height) _thumb = (-1, 0);
+
+    public ScrollHint(ScrollableControl list)
+    {
+        _list = list;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
+        Theme.Paint(this, ColorRole.Bg);
+        _timer.Tick += (_, _) => Sync();
+    }
+
+    /// <summary>Follow the scroll position while the panel is open.</summary>
+    public bool Watching
+    {
+        set
+        {
+            _timer.Enabled = value;
+            if (value) Sync();
+        }
+    }
+
+    /// <summary>Moves the thumb to the list's scroll position; repaints only when it moved.</summary>
+    public void Sync()
+    {
+        var total = _list.DisplayRectangle.Height;
+        var view = _list.ClientSize.Height;
+        var thumb = (-1, 0);
+        if (total > view + 1 && view > 0 && Height > 0)
+        {
+            var height = Math.Max(LogicalToDeviceUnits(24), Height * view / total);
+            var offset = Math.Clamp(-_list.DisplayRectangle.Y, 0, total - view);
+            thumb = ((Height - height) * offset / (total - view), height);
+        }
+
+        if (thumb == _thumb) return;
+        _thumb = thumb;
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (_thumb.Top < 0) return;
+        using var brush = new SolidBrush(Theme.Muted);
+        e.Graphics.FillRectangle(brush, 0, _thumb.Top, Width, _thumb.Height);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _timer.Dispose();
+        base.Dispose(disposing);
     }
 }
 

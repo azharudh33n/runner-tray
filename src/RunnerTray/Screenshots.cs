@@ -65,7 +65,7 @@ internal static class Screenshots
             SaveWindow(signIn, Path.Combine(folder, "sign-in.png"));
         }
 
-        using (var settings = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts() }, _ => "Signed in with GitHub.", StartupState.On, true))
+        using (var settings = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts() }, _ => Lang.Format(Strings.AccountStateSignedInAs, "octo-dev", "GitHub"), StartupState.On, true))
         {
             SaveWindow(settings, Path.Combine(folder, "settings.png"));
         }
@@ -182,11 +182,11 @@ internal static class Screenshots
         using var appFont = new Font("Segoe UI", 8.5f);
         using var titleFont = new Font("Segoe UI Semibold", 10.5f);
         using var bodyFont = new Font("Segoe UI", 9.5f);
-        using (var icon = Icons.Tray(TrayState.Idle, false, 16)) g.DrawImage(icon, 14, 12);
+        using (var icon = Icons.Tray(TrayState.Failing, false, 16)) g.DrawImage(icon, 14, 12); // the icon a failed run shows
         TextRenderer.DrawText(g, "RunnerTray", appFont, new Point(36, 11), Color.FromArgb(200, 200, 205));
         Badge.Draw(g, new RectangleF(16, 44, 34, 34), Theme.Red, Glyph.Cross);
         TextRenderer.DrawText(g, "atlas-mobile failed", titleFont, new Point(62, 40), Color.White);
-        TextRenderer.DrawText(g, "Android release on release/3.2 (jlee)", bodyFont, new Point(62, 64), Color.FromArgb(210, 210, 215));
+        TextRenderer.DrawText(g, "Android release on release/3.2, by jlee", bodyFont, new Point(62, 64), Color.FromArgb(210, 210, 215));
         return bmp;
     }
 

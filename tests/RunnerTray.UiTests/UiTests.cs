@@ -111,18 +111,18 @@ public sealed class UiTests : IDisposable
     }
 
     [UiFact]
-    public void Failed_run_says_who_broke_it_and_expands_to_its_jobs()
+    public void Failed_run_says_since_which_run_it_fails_and_expands_to_its_jobs()
     {
         var panel = Start("panel", "RunnerTray");
 
         var summary = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Select(e => e.Name)
             .FirstOrDefault(n => n.StartsWith("Summary:", StringComparison.Ordinal));
         _output.WriteLine(summary);
-        Assert.Contains("1 failing, broken by m-santos", summary, StringComparison.Ordinal);
+        Assert.Contains("1 failing since a run by m-santos", summary, StringComparison.Ordinal);
 
         var row = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
             .First(e => e.Name.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
-        Assert.Contains("Broken by m-santos", row.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
+        Assert.Contains("Failing since a run by m-santos", row.Patterns.LegacyIAccessible.Pattern.Description.Value, StringComparison.Ordinal);
         Assert.Contains("Ctrl+Enter to open the run on GitHub", row.HelpText, StringComparison.Ordinal);
 
         // Expand with Enter. When another window holds the focus (UI tests run side by side),
@@ -157,7 +157,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    private static readonly string[] SettingsTabs = { "Watch", "Runners", "Notifications", "General" };
+    private static readonly string[] SettingsTabs = { "Accounts", "Runners", "Notifications", "General" };
 
     /// <summary>Selects a Settings tab; only the controls of the selected tab are on screen.</summary>
     private static void SelectTab(Window settings, string name)
@@ -176,16 +176,16 @@ public sealed class UiTests : IDisposable
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         Assert.NotNull(Find(settings, "Hide passing runs", ControlType.CheckBox));
         SelectTab(settings, "General");
         Assert.NotNull(Find(settings, "Shortcut key", ControlType.ComboBox));
     }
 
-    /// <summary>Settings, Watch: selects the first account and opens its edit dialog.</summary>
+    /// <summary>Settings, Accounts: selects the first account and opens its edit dialog.</summary>
     private static Window EditFirstAccount(Window settings)
     {
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var list = Find(settings, "Accounts", ControlType.List)!.AsListBox();
         list.Select(0);
         Find(settings, "Edit…", ControlType.Button)!.AsButton().Invoke(); // the dialog opens after the click returns
@@ -379,13 +379,13 @@ public sealed class UiTests : IDisposable
     }
 
     [UiFact]
-    public void Settings_offers_my_pull_requests_on_the_watch_tab()
+    public void Settings_offers_my_pull_requests_on_the_accounts_tab()
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var show = Find(settings, "Show my pull requests", ControlType.CheckBox);
-        var notify = Find(settings, "Notify about my pull requests", ControlType.CheckBox);
+        var notify = Find(settings, "Notify me about my pull requests", ControlType.CheckBox);
         Assert.NotNull(show);
         Assert.NotNull(notify);
         Assert.Equal(ToggleState.On, show.Patterns.Toggle.Pattern.ToggleState.Value);
@@ -417,6 +417,54 @@ public sealed class UiTests : IDisposable
         Assert.Equal(2, texts.Count(t => t.StartsWith("Summary:", StringComparison.Ordinal))); // one summary per account
         Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. billing-core", StringComparison.Ordinal));
         Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("RunnerTray").And(cf.ByControlType(ControlType.Text))));
+
+        // Several accounts: the runners on this PC come after the account sections, so each summary stays at the top
+        // of its section; the panel's description has every account's summary for screen readers.
+        var thisPc = texts.FindIndex(t => t.StartsWith("THIS PC", StringComparison.Ordinal));
+        Assert.True(thisPc > work, "THIS PC must come after the account sections.");
+        var description = panel.Patterns.LegacyIAccessible.Pattern.Description.Value;
+        _output.WriteLine(description);
+        Assert.Contains("Personal: ", description, StringComparison.Ordinal);
+        Assert.Contains("Work: ", description, StringComparison.Ordinal);
+    }
+
+    [UiFact]
+    public void Every_row_takes_the_keyboard_focus_also_notes_and_idle_runners()
+    {
+        var panel = Start("panel", "RunnerTray");
+
+        var idle = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text))
+            .FirstOrDefault(e => e.Name.StartsWith("Idle. 2 idle", StringComparison.Ordinal));
+        Assert.NotNull(idle);
+        Assert.True(idle.Properties.IsKeyboardFocusable.ValueOrDefault, "Rows without an action must be reachable with the keyboard.");
+        var summaries = panel.FindAllDescendants(cf => cf.ByControlType(ControlType.Text)).Where(e => e.Name.StartsWith("Summary:", StringComparison.Ordinal)).ToList();
+        Assert.NotEmpty(summaries);
+        Assert.All(summaries, s => Assert.True(s.Properties.IsKeyboardFocusable.ValueOrDefault, "The summary must be reachable with the keyboard."));
+        Assert.Empty(AxeErrors());
+    }
+
+    [UiFact]
+    public void A_refresh_keeps_the_focus_on_the_same_row()
+    {
+        var panel = Start("panel", "RunnerTray");
+        panel.Focus();
+        Thread.Sleep(300);
+        var row = RunRowElements(panel).First(e => e.Name.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal));
+        row.Focus();
+        Thread.Sleep(300);
+        var before = _automation.FocusedElement();
+        if (before.Name != row.Name)
+        {
+            _output.WriteLine("Focus taken by another window; test skipped.");
+            return;
+        }
+
+        var handle = before.Properties.NativeWindowHandle.ValueOrDefault;
+        Keyboard.Press(VirtualKeyShort.F5); // refresh: the focused row stays the same control
+        Thread.Sleep(1500);
+        var after = _automation.FocusedElement();
+        Assert.Equal(row.Name, after.Name);
+        Assert.Equal(handle, after.Properties.NativeWindowHandle.ValueOrDefault);
     }
 
     [UiFact]
@@ -424,7 +472,7 @@ public sealed class UiTests : IDisposable
     {
         var settings = Start("settings", "Settings - RunnerTray");
 
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var list = Find(settings, "Accounts", ControlType.List)!.AsListBox();
         var items = list.Items.Select(i => i.Name).ToList();
         foreach (var i in items) _output.WriteLine(i);
@@ -508,7 +556,7 @@ public sealed class UiTests : IDisposable
         }
 
         // Ctrl+Tab and Ctrl+Page Down move to the next tab. Skip the keys when another window holds the focus.
-        SelectTab(settings, "Watch");
+        SelectTab(settings, "Accounts");
         var owner = Find(settings, "Accounts", ControlType.List)!;
         settings.Focus();
         owner.Focus();
@@ -591,6 +639,9 @@ public sealed class UiTests : IDisposable
     }
 
     /// <summary>Names of the run rows (expandable buttons whose name starts with the state in words).</summary>
+    private static List<AutomationElement> RunRowElements(AutomationElement panel) => panel
+        .FindAllDescendants(cf => cf.ByControlType(ControlType.Button)).Where(e => e.Name.Contains(". ", StringComparison.Ordinal)).ToList();
+
     private static List<string> RunRows(AutomationElement panel) => panel
         .FindAllDescendants(cf => cf.ByControlType(ControlType.Button))
         .Select(e => e.Name)
@@ -904,14 +955,18 @@ public sealed class UiTests : IDisposable
         FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Start with Windows: on", ControlType.CheckBox), TimeSpan.FromSeconds(3));
         Assert.NotNull(Find(welcome, "Start with Windows: on", ControlType.CheckBox));
 
-        // Demo mode: the GitHub CLI is signed in. Using it lists the organizations.
+        // Demo mode: the GitHub CLI is signed in. Until the user uses it, step 2 and Done are off; Skip works.
         var useCli = FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Use the GitHub CLI sign-in", ControlType.Button), TimeSpan.FromSeconds(5)).Result;
         Assert.NotNull(useCli);
-        useCli.AsButton().Invoke();
         var watch = Find(welcome, "Watch", ControlType.ComboBox)!.AsComboBox();
+        Assert.False(Find(welcome, "Done", ControlType.Button)!.IsEnabled, "Done must wait for a sign-in.");
+        Assert.False(watch.IsEnabled, "What to watch must wait for a sign-in.");
+        Assert.True(Find(welcome, "Skip", ControlType.Button)!.IsEnabled);
+        useCli.AsButton().Invoke();
         FlaUI.Core.Tools.Retry.WhileFalse(() => watch.IsEnabled && watch.Value.StartsWith("Your account (octo-dev", StringComparison.Ordinal), TimeSpan.FromSeconds(5));
         Assert.Equal("Your account (octo-dev, RunnerTray not installed)", watch.Value);
-        Assert.NotNull(welcome.FindFirstDescendant(cf => cf.ByName("Signed in as octo-dev. Choose your account or one of your 1 organization.")));
+        Assert.NotNull(welcome.FindFirstDescendant(cf => cf.ByName("Signed in as octo-dev. Choose your account or your organization.")));
+        Assert.True(Find(welcome, "Done", ControlType.Button)!.IsEnabled);
 
         // Down arrow picks the organization. Skip the key when another window holds the focus (UI tests run side by side).
         welcome.Focus();
