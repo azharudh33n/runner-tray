@@ -78,7 +78,7 @@ public class ToastReviewTests
     [Fact]
     public void Two_balloons_of_one_refresh_keep_the_first_page()
     {
-        var run = new NotificationMessage("api failed", "CI on main (jlee)", true, "https://github.com/acme/api/actions/runs/1") { MutePattern = "acme/api/CI" };
+        var run = new NotificationMessage("api failed", "CI on main, by jlee", true, "https://github.com/acme/api/actions/runs/1") { MutePattern = "acme/api/CI" };
         var alert = new NotificationMessage("Runner offline", "mac-mini-01 is offline for 6 minutes.", false, "https://github.com/organizations/acme/settings/actions/runners");
 
         var combined = NotificationPolicy.Combine(run, alert);
@@ -86,7 +86,7 @@ public class ToastReviewTests
         Assert.Equal("api failed", combined.Title);
         Assert.Equal(run.Url, combined.Url);
         Assert.True(combined.IsError);
-        Assert.Contains("CI on main (jlee)", combined.Text, StringComparison.Ordinal);
+        Assert.Contains("CI on main, by jlee", combined.Text, StringComparison.Ordinal);
         Assert.Contains("Runner offline: mac-mini-01", combined.Text, StringComparison.Ordinal);
         Assert.Equal(run.Url, NotificationPolicy.Combine(alert with { Url = null }, run).Url); // no page in the first: the second's
     }

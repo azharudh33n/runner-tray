@@ -154,12 +154,6 @@
   <data name="Someone" xml:space="preserve">
     <value>quelqu’un</value>
   </data>
-  <data name="BrokenBy" xml:space="preserve">
-    <value>Cassé par {0}</value>
-  </data>
-  <data name="BrokenByWithMessage" xml:space="preserve">
-    <value>Cassé par {0} : {1}</value>
-  </data>
   <data name="FailingSince" xml:space="preserve">
     <value>En échec depuis une exécution de {0}</value>
   </data>
@@ -182,46 +176,46 @@
     <value>{0} h</value>
   </data>
   <data name="BrokenBySingle" xml:space="preserve">
-    <value>cassé par {0}</value>
+    <value>depuis une exécution de {0}</value>
   </data>
   <data name="BrokenByTwo" xml:space="preserve">
-    <value>cassé par {0} et {1}</value>
+    <value>depuis des exécutions de {0} et {1}</value>
   </data>
   <data name="BrokenByManyOne" xml:space="preserve">
-    <value>cassé par {1} et {0} autre personne</value>
+    <value>depuis des exécutions de {1} et {0} autre personne</value>
   </data>
   <data name="BrokenByManyOther" xml:space="preserve">
-    <value>cassé par {1} et {0} autres</value>
+    <value>depuis des exécutions de {1} et {0} autres</value>
   </data>
   <data name="NoJobsYet" xml:space="preserve">
     <value>Pas encore de jobs.</value>
   </data>
   <data name="JobsCountPassed" xml:space="preserve">
-    <value>{0} réussi(s)</value>
+    <value>réussis : {0}</value>
   </data>
   <data name="JobsCountFailed" xml:space="preserve">
-    <value>{0} en échec</value>
+    <value>en échec : {0}</value>
   </data>
   <data name="JobsCountRunning" xml:space="preserve">
-    <value>{0} en cours</value>
+    <value>en cours : {0}</value>
   </data>
   <data name="JobsCountQueued" xml:space="preserve">
-    <value>{0} en file d’attente</value>
+    <value>en file d’attente : {0}</value>
   </data>
   <data name="JobsCountCancelled" xml:space="preserve">
-    <value>{0} annulé(s)</value>
+    <value>annulés : {0}</value>
   </data>
   <data name="JobsCountFinished" xml:space="preserve">
-    <value>{0} terminé(s)</value>
+    <value>terminés : {0}</value>
   </data>
   <data name="JobsCountSkipped" xml:space="preserve">
-    <value>{0} ignoré(s)</value>
+    <value>ignorés : {0}</value>
   </data>
   <data name="JobsSummaryOne" xml:space="preserve">
-    <value>{0} job : {1}.</value>
+    <value>{0} job ({1}).</value>
   </data>
   <data name="JobsSummaryOther" xml:space="preserve">
-    <value>{0} jobs : {1}.</value>
+    <value>{0} jobs ({1}).</value>
   </data>
   <data name="JobFailedAtStep" xml:space="preserve">
     <value>{0} a échoué à l’étape {1}.</value>
@@ -329,7 +323,7 @@
     <value>{0} sur {1}</value>
   </data>
   <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
-    <value>{0} sur {1} ({2})</value>
+    <value>{0} sur {1}, par {2}</value>
   </data>
   <data name="NotifyRunsFailed" xml:space="preserve">
     <value>{0} exécutions en échec</value>
@@ -611,10 +605,10 @@
     <value>attend votre revue</value>
   </data>
   <data name="PrChecksNotRead" xml:space="preserve">
-    <value>Vérifications pas encore lues</value>
+    <value>Vérifications pas encore chargées</value>
   </data>
   <data name="PrChecksNotReadLower" xml:space="preserve">
-    <value>vérifications pas encore lues</value>
+    <value>vérifications pas encore chargées</value>
   </data>
   <data name="PrChecksFailing" xml:space="preserve">
     <value>Vérifications en échec</value>
@@ -809,7 +803,7 @@
     <value>{0} en cours</value>
   </data>
   <data name="TipAllPassing" xml:space="preserve">
-    <value>tout réussit</value>
+    <value>tout est réussi</value>
   </data>
   <data name="TipNoAccount" xml:space="preserve">
     <value>aucun compte</value>

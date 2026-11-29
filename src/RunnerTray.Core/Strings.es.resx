@@ -154,12 +154,6 @@
   <data name="Someone" xml:space="preserve">
     <value>alguien</value>
   </data>
-  <data name="BrokenBy" xml:space="preserve">
-    <value>Roto por {0}</value>
-  </data>
-  <data name="BrokenByWithMessage" xml:space="preserve">
-    <value>Roto por {0}: {1}</value>
-  </data>
   <data name="FailingSince" xml:space="preserve">
     <value>Falla desde una ejecución de {0}</value>
   </data>
@@ -182,16 +176,16 @@
     <value>{0} h</value>
   </data>
   <data name="BrokenBySingle" xml:space="preserve">
-    <value>roto por {0}</value>
+    <value>desde una ejecución de {0}</value>
   </data>
   <data name="BrokenByTwo" xml:space="preserve">
-    <value>roto por {0} y {1}</value>
+    <value>desde ejecuciones de {0} y {1}</value>
   </data>
   <data name="BrokenByManyOne" xml:space="preserve">
-    <value>roto por {1} y {0} persona más</value>
+    <value>desde ejecuciones de {1} y {0} persona más</value>
   </data>
   <data name="BrokenByManyOther" xml:space="preserve">
-    <value>roto por {1} y {0} más</value>
+    <value>desde ejecuciones de {1} y {0} más</value>
   </data>
   <data name="NoJobsYet" xml:space="preserve">
     <value>Aún no hay trabajos.</value>
@@ -329,7 +323,7 @@
     <value>{0} en {1}</value>
   </data>
   <data name="NotifyWorkflowOnBranchBy" xml:space="preserve">
-    <value>{0} en {1} ({2})</value>
+    <value>{0} en {1}, de {2}</value>
   </data>
   <data name="NotifyRunsFailed" xml:space="preserve">
     <value>{0} ejecuciones con errores</value>
@@ -611,10 +605,10 @@
     <value>esperando tu revisión</value>
   </data>
   <data name="PrChecksNotRead" xml:space="preserve">
-    <value>Comprobaciones aún sin leer</value>
+    <value>Comprobaciones aún sin cargar</value>
   </data>
   <data name="PrChecksNotReadLower" xml:space="preserve">
-    <value>comprobaciones aún sin leer</value>
+    <value>comprobaciones aún sin cargar</value>
   </data>
   <data name="PrChecksFailing" xml:space="preserve">
     <value>Comprobaciones fallando</value>

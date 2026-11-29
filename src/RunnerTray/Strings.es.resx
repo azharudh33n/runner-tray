@@ -26,13 +26,19 @@
     <value>&amp;Editar…</value>
   </data>
   <data name="SettingsRemoveAccount" xml:space="preserve">
-    <value>&amp;Quitar</value>
+    <value>Q&amp;uitar</value>
   </data>
   <data name="SettingsMoveUp" xml:space="preserve">
     <value>&amp;Subir</value>
   </data>
   <data name="SettingsMoveDown" xml:space="preserve">
     <value>Ba&amp;jar</value>
+  </data>
+  <data name="SettingsSignIn" xml:space="preserve">
+    <value>&amp;Iniciar sesión…</value>
+  </data>
+  <data name="SettingsSignInDescription" xml:space="preserve">
+    <value>Inicia sesión en la cuenta seleccionada.</value>
   </data>
   <data name="SettingsHidePassing" xml:space="preserve">
     <value>&amp;Ocultar ejecuciones correctas</value>
@@ -41,7 +47,7 @@
     <value>Mostrar mis pull re&amp;quests</value>
   </data>
   <data name="SettingsNotifyPrs" xml:space="preserve">
-    <value>Noti&amp;ficar sobre ellas</value>
+    <value>Noti&amp;ficarme sobre mis pull requests</value>
   </data>
   <data name="SettingsShowRunners" xml:space="preserve">
     <value>Mostrar los runners autohospedados de la organi&amp;zación</value>
@@ -53,7 +59,7 @@
     <value>Avisar cuando un trabajo esp&amp;ere un runner más de</value>
   </data>
   <data name="SettingsAlertContainer" xml:space="preserve">
-    <value>Avisar cuando un contenedor de runner en este PC se &amp;detenga</value>
+    <value>&amp;Avisar cuando un contenedor de runner en este PC se detenga</value>
   </data>
   <data name="SettingsNotifyFail" xml:space="preserve">
     <value>Notificar cuando una ejecución &amp;falle</value>
@@ -65,7 +71,7 @@
     <value>Notificar cuando una ejecución emp&amp;iece</value>
   </data>
   <data name="SettingsNotifyFixed" xml:space="preserve">
-    <value>Notificar cuando se corrija un flujo de trabajo con errores (&amp;X)</value>
+    <value>Notificar cuando se co&amp;rrija un flujo de trabajo que falla</value>
   </data>
   <data name="SettingsNotifyStill" xml:space="preserve">
     <value>Notificar cuando un flujo de trabajo vuel&amp;va a fallar</value>
@@ -110,7 +116,7 @@
     <value>Configuración - RunnerTray</value>
   </data>
   <data name="TabWatch" xml:space="preserve">
-    <value>Supervisar</value>
+    <value>Cuentas</value>
   </data>
   <data name="TabRunners" xml:space="preserve">
     <value>Runners</value>
@@ -134,7 +140,7 @@
     <value>Ejecuciones</value>
   </data>
   <data name="LabelLookBack" xml:space="preserve">
-    <value>Días hacia &amp;atrás:</value>
+    <value>&amp;Días hacia atrás:</value>
   </data>
   <data name="LabelRunsShown" xml:space="preserve">
     <value>Ejecuciones &amp;mostradas:</value>
@@ -142,11 +148,8 @@
   <data name="ShowPrsDescription" xml:space="preserve">
     <value>Tus pull requests abiertas con sus comprobaciones, y las que esperan tu revisión, debajo de Ejecuciones recientes de cada cuenta.</value>
   </data>
-  <data name="NotifyPrsName" xml:space="preserve">
-    <value>Notificar sobre mis pull requests</value>
-  </data>
   <data name="NotifyPrsDescription" xml:space="preserve">
-    <value>Cuando las comprobaciones fallan o se ponen en verde, y cuando alguien solicita tu revisión. Requiere: mostrar mis pull requests.</value>
+    <value>Cuando las comprobaciones fallan o se ponen en verde, y cuando alguien solicita tu revisión. Activa primero Mostrar mis pull requests.</value>
   </data>
   <data name="LabelRefresh" xml:space="preserve">
     <value>Actualizar en &amp;reposo (segundos):</value>
@@ -188,7 +191,7 @@
     <value>Requiere la etiqueta de Docker. Solo cuando el trabajo no terminó en GitHub; los runners efímeros que salen tras cada trabajo no avisan.</value>
   </data>
   <data name="NotifyStillDescription" xml:space="preserve">
-    <value>Requiere: notificar cuando una ejecución falle.</value>
+    <value>Activa primero Notificar cuando una ejecución falle.</value>
   </data>
   <data name="EventDescription" xml:space="preserve">
     <value>Notificar las ejecuciones iniciadas por este evento.</value>
@@ -203,7 +206,7 @@
     <value>Notificar las ejecuciones iniciadas por cualquier otro evento, por ejemplo release.</value>
   </data>
   <data name="RulesButton" xml:space="preserve">
-    <value>Reglas por flujo de trabajo (&amp;W)…</value>
+    <value>Reglas por flu&amp;jo de trabajo…</value>
   </data>
   <data name="RulesButtonDescription" xml:space="preserve">
     <value>Cada resultado, solo errores o desactivado para un flujo de trabajo o repositorio.</value>
@@ -218,7 +221,7 @@
     <value>Separados por comas: repo, owner/repo o repo/nombre del flujo de trabajo. Pon entre comillas un nombre con coma: "web/Build, test".</value>
   </data>
   <data name="LabelMutePeople" xml:space="preserve">
-    <value>Silenciar &amp;personas:</value>
+    <value>Silenciar perso&amp;nas:</value>
   </data>
   <data name="HintMutePeople" xml:space="preserve">
     <value>Inicios de sesión de GitHub separados por comas. Sus ejecuciones se siguen mostrando en el panel.</value>
@@ -227,7 +230,7 @@
     <value>Cuentas cuyo inicio de sesión termina en [bot], por ejemplo dependabot[bot].</value>
   </data>
   <data name="LabelHotkey" xml:space="preserve">
-    <value>&amp;Tecla de método abreviado:</value>
+    <value>Tecla de método a&amp;breviado:</value>
   </data>
   <data name="HintHotkey" xml:space="preserve">
     <value>Abre o cierra el panel desde cualquier lugar.</value>
@@ -242,7 +245,7 @@
     <value>Agrupar ejecuciones &amp;por:</value>
   </data>
   <data name="LabelLanguage" xml:space="preserve">
-    <value>&amp;Idioma:</value>
+    <value>Idiom&amp;a:</value>
   </data>
   <data name="HintLanguage" xml:space="preserve">
     <value>Se aplica tras reiniciar.</value>
@@ -293,7 +296,7 @@
     <value>Otros monitores de compilación en este PC, por ejemplo CCMenu o Nevergreen, pueden leer el estado. Otros PC no.</value>
   </data>
   <data name="LabelPort" xml:space="preserve">
-    <value>P&amp;uerto:</value>
+    <value>Pue&amp;rto:</value>
   </data>
   <data name="PortName" xml:space="preserve">
     <value>Puerto</value>
@@ -663,10 +666,10 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
     <value>Ejecuciones y runners</value>
   </data>
   <data name="SectionThisMachine" xml:space="preserve">
-    <value>ESTE EQUIPO   {0} de {1} ocupados</value>
+    <value>ESTE PC   {0} de {1} ocupados</value>
   </data>
   <data name="RunningOnThisMachine" xml:space="preserve">
-    <value>En curso en este equipo</value>
+    <value>En curso en este PC</value>
   </data>
   <data name="CheckingOut" xml:space="preserve">
     <value>(descargando el código)</value>
@@ -693,7 +696,7 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
     <value>{0} con errores</value>
   </data>
   <data name="SummaryFailingBy" xml:space="preserve">
-    <value>{0} con errores, {1}</value>
+    <value>{0} con errores {1}</value>
   </data>
   <data name="SummaryNoFailures" xml:space="preserve">
     <value>sin errores</value>
@@ -721,6 +724,9 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
   </data>
   <data name="NoRunsYet" xml:space="preserve">
     <value>Aún no hay ejecuciones</value>
+  </data>
+  <data name="NoRunsSignIn" xml:space="preserve">
+    <value>Las ejecuciones aparecen aquí cuando inicies sesión.</value>
   </data>
   <data name="InWatchedRepos" xml:space="preserve">
     <value>en los repositorios supervisados</value>
@@ -1074,7 +1080,7 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
     <value>Sesión iniciada como {0}. RunnerTray supervisa tu cuenta.</value>
   </data>
   <data name="SignedInChooseOne" xml:space="preserve">
-    <value>Sesión iniciada como {1}. Elige tu cuenta o tu {0} organización.</value>
+    <value>Sesión iniciada como {1}. Elige tu cuenta o tu organización.</value>
   </data>
   <data name="SignedInChooseOther" xml:space="preserve">
     <value>Sesión iniciada como {1}. Elige tu cuenta o una de tus {0} organizaciones.</value>
@@ -1158,7 +1164,7 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
     <value>&amp;Repositorios:</value>
   </data>
   <data name="LabelBranches" xml:space="preserve">
-    <value>&amp;Ramas:</value>
+    <value>Ram&amp;as:</value>
   </data>
   <data name="HintBranches" xml:space="preserve">
     <value>Separadas por comas. * coincide con cualquier texto, por ejemplo main, release/*. Vacío: todas.</value>
@@ -1215,7 +1221,7 @@ Para quitar por completo el acceso de RunnerTray, revócalo también en {0} (Set
     <value>Crear un token en {0}</value>
   </data>
   <data name="SaveToken" xml:space="preserve">
-    <value>&amp;Guardar token</value>
+    <value>G&amp;uardar token</value>
   </data>
   <data name="SignInWithGitHubG" xml:space="preserve">
     <value>Iniciar sesión con &amp;GitHub…</value>
@@ -1300,7 +1306,7 @@ Cada resultado: iniciada, con errores, vuelve a fallar, corregida, correcta. Sol
     <value>Agrega una regla y va a su patrón.</value>
   </data>
   <data name="AddMutes" xml:space="preserve">
-    <value>Agregar flujos de trabajo &amp;silenciados como reglas ({0})</value>
+    <value>Agregar flujos de trabajo silenciados como &amp;reglas ({0})</value>
   </data>
   <data name="AddMutesDescription" xml:space="preserve">
     <value>Cada flujo de trabajo silenciado se convierte en una regla Desactivado y la lista Silenciar flujos de trabajo se vacía. Las notificaciones no cambian.</value>

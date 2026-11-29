@@ -34,14 +34,20 @@
   <data name="SettingsMoveDown" xml:space="preserve">
     <value>Nach &amp;unten</value>
   </data>
+  <data name="SettingsSignIn" xml:space="preserve">
+    <value>Anmel&amp;den…</value>
+  </data>
+  <data name="SettingsSignInDescription" xml:space="preserve">
+    <value>Meldet das ausgewählte Konto an.</value>
+  </data>
   <data name="SettingsHidePassing" xml:space="preserve">
-    <value>Erfolgreiche Ausführungen &amp;ausblenden</value>
+    <value>Er&amp;folgreiche Ausführungen ausblenden</value>
   </data>
   <data name="SettingsShowPrs" xml:space="preserve">
     <value>Meine Pull Re&amp;quests anzeigen</value>
   </data>
   <data name="SettingsNotifyPrs" xml:space="preserve">
-    <value>Darüber benachrichti&amp;gen</value>
+    <value>Über meine Pull Requests benachrichti&amp;gen</value>
   </data>
   <data name="SettingsShowRunners" xml:space="preserve">
     <value>Selbstgehostete Runner der Organi&amp;sation anzeigen</value>
@@ -53,28 +59,28 @@
     <value>Warnen, wenn ein Job länger auf einen Runner &amp;wartet als</value>
   </data>
   <data name="SettingsAlertContainer" xml:space="preserve">
-    <value>Warnen, wenn ein Runner-Container auf diesem PC &amp;stoppt</value>
+    <value>Warnen, wenn ein Runner-&amp;Container auf diesem PC stoppt</value>
   </data>
   <data name="SettingsNotifyFail" xml:space="preserve">
     <value>Benachrichti&amp;gen, wenn eine Ausführung fehlschlägt</value>
   </data>
   <data name="SettingsNotifyPass" xml:space="preserve">
-    <value>Benachrichtigen, wenn eine Ausführung &amp;erfolgreich ist</value>
+    <value>Benachrichtigen, wenn eine Ausführung erfolg&amp;reich ist</value>
   </data>
   <data name="SettingsNotifyStart" xml:space="preserve">
     <value>Benachrichtigen, wenn eine Ausführung s&amp;tartet</value>
   </data>
   <data name="SettingsNotifyFixed" xml:space="preserve">
-    <value>Benachrichtigen, wenn ein fehlerhafter Workflow repariert ist (&amp;X)</value>
+    <value>Benachrichtigen, wenn ein fehlgeschlagener Workflow beh&amp;oben ist</value>
   </data>
   <data name="SettingsNotifyStill" xml:space="preserve">
-    <value>Benachrichtigen, wenn ein Workflow erneut fehlschlägt (&amp;N)</value>
+    <value>Benachrichtigen, wenn ein Workflow &amp;erneut fehlschlägt</value>
   </data>
   <data name="SettingsMuteBots" xml:space="preserve">
     <value>&amp;Bots stummschalten</value>
   </data>
   <data name="SettingsPlaySound" xml:space="preserve">
-    <value>&amp;Ton abspielen</value>
+    <value>Ton ab&amp;spielen</value>
   </data>
   <data name="EventPush" xml:space="preserve">
     <value>P&amp;ush</value>
@@ -110,7 +116,7 @@
     <value>Einstellungen - RunnerTray</value>
   </data>
   <data name="TabWatch" xml:space="preserve">
-    <value>Beobachten</value>
+    <value>Konten</value>
   </data>
   <data name="TabRunners" xml:space="preserve">
     <value>Runner</value>
@@ -142,11 +148,8 @@
   <data name="ShowPrsDescription" xml:space="preserve">
     <value>Ihre offenen Pull Requests mit ihren Checks und die, die auf Ihr Review warten, unter „Letzte Ausführungen“ jedes Kontos.</value>
   </data>
-  <data name="NotifyPrsName" xml:space="preserve">
-    <value>Über meine Pull Requests benachrichtigen</value>
-  </data>
   <data name="NotifyPrsDescription" xml:space="preserve">
-    <value>Wenn Checks fehlschlagen oder grün werden und wenn jemand um Ihr Review bittet. Benötigt: Meine Pull Requests anzeigen.</value>
+    <value>Wenn Checks fehlschlagen oder grün werden und wenn jemand um Ihr Review bittet. Schalten Sie zuerst „Meine Pull Requests anzeigen“ ein.</value>
   </data>
   <data name="LabelRefresh" xml:space="preserve">
     <value>Aktualisieren im &amp;Leerlauf (Sekunden):</value>
@@ -167,7 +170,7 @@
     <value>Zum Beispiel ci-job=build-box. Leer: aus.</value>
   </data>
   <data name="LabelDockerDir" xml:space="preserve">
-    <value>Arbeits&amp;ordner des Runners:</value>
+    <value>&amp;Arbeitsordner des Runners:</value>
   </data>
   <data name="HintDockerDir" xml:space="preserve">
     <value>Arbeitsordner in diesen Containern. Wird mit dem Docker-Label verwendet.</value>
@@ -188,7 +191,7 @@
     <value>Benötigt das Docker-Label. Nur wenn der Job auf GitHub nicht fertig wurde; kurzlebige Runner, die nach jedem Job enden, bleiben still.</value>
   </data>
   <data name="NotifyStillDescription" xml:space="preserve">
-    <value>Benötigt: Benachrichtigen, wenn eine Ausführung fehlschlägt.</value>
+    <value>Schalten Sie zuerst „Benachrichtigen, wenn eine Ausführung fehlschlägt“ ein.</value>
   </data>
   <data name="EventDescription" xml:space="preserve">
     <value>Für Ausführungen benachrichtigen, die durch dieses Ereignis gestartet wurden.</value>
@@ -236,7 +239,7 @@
     <value>Darstellung</value>
   </data>
   <data name="LabelTheme" xml:space="preserve">
-    <value>&amp;Design:</value>
+    <value>D&amp;esign:</value>
   </data>
   <data name="LabelGroupBy" xml:space="preserve">
     <value>Ausführungen &amp;gruppieren nach:</value>
@@ -407,7 +410,7 @@
     <value>&amp;Fortsetzen</value>
   </data>
   <data name="MenuOpenInGitHub" xml:space="preserve">
-    <value>In &amp;GitHub öffnen</value>
+    <value>Auf &amp;GitHub öffnen</value>
   </data>
   <data name="TrayDemo" xml:space="preserve">
     <value>RunnerTray (Demo)</value>
@@ -582,7 +585,7 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>RunnerTray dein&amp;stallieren…</value>
   </data>
   <data name="MenuRemove" xml:space="preserve">
-    <value>RunnerTray ent&amp;fernen…</value>
+    <value>RunnerTray entfe&amp;rnen…</value>
   </data>
   <data name="UninstallDemo" xml:space="preserve">
     <value>Deinstallieren ist im Demomodus nicht verfügbar.</value>
@@ -663,10 +666,10 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>Ausführungen und Runner</value>
   </data>
   <data name="SectionThisMachine" xml:space="preserve">
-    <value>DIESER RECHNER   {0} von {1} beschäftigt</value>
+    <value>DIESER PC   {0} von {1} beschäftigt</value>
   </data>
   <data name="RunningOnThisMachine" xml:space="preserve">
-    <value>Läuft auf diesem Rechner</value>
+    <value>Läuft auf diesem PC</value>
   </data>
   <data name="CheckingOut" xml:space="preserve">
     <value>(Checkout läuft)</value>
@@ -690,10 +693,10 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>{0} in Warteschlange</value>
   </data>
   <data name="SummaryFailing" xml:space="preserve">
-    <value>{0} fehlerhaft</value>
+    <value>{0} fehlgeschlagen</value>
   </data>
   <data name="SummaryFailingBy" xml:space="preserve">
-    <value>{0} fehlerhaft, {1}</value>
+    <value>{0} fehlgeschlagen {1}</value>
   </data>
   <data name="SummaryNoFailures" xml:space="preserve">
     <value>keine Fehler</value>
@@ -721,6 +724,9 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
   </data>
   <data name="NoRunsYet" xml:space="preserve">
     <value>Noch keine Ausführungen</value>
+  </data>
+  <data name="NoRunsSignIn" xml:space="preserve">
+    <value>Ausführungen erscheinen hier, nachdem Sie sich angemeldet haben.</value>
   </data>
   <data name="InWatchedRepos" xml:space="preserve">
     <value>in den beobachteten Repositorys</value>
@@ -807,7 +813,7 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>{0} Pull Requests angezeigt.</value>
   </data>
   <data name="PrKeyHelpCheck" xml:space="preserve">
-    <value>Drücken Sie die Eingabetaste, um den Pull Request zu öffnen. Strg+Eingabe öffnet den fehlerhaften Check.</value>
+    <value>Drücken Sie die Eingabetaste, um den Pull Request zu öffnen. Strg+Eingabe öffnet den fehlgeschlagenen Check.</value>
   </data>
   <data name="PrKeyHelp" xml:space="preserve">
     <value>Drücken Sie die Eingabetaste, um den Pull Request zu öffnen.</value>
@@ -984,7 +990,7 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>&amp;Protokollordner öffnen</value>
   </data>
   <data name="ReportIssue" xml:space="preserve">
-    <value>&amp;Problem melden</value>
+    <value>Problem &amp;melden</value>
   </data>
   <data name="ToastOpenRun" xml:space="preserve">
     <value>Ausführung öffnen</value>
@@ -1074,7 +1080,7 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>Angemeldet als {0}. RunnerTray beobachtet Ihr Konto.</value>
   </data>
   <data name="SignedInChooseOne" xml:space="preserve">
-    <value>Angemeldet als {1}. Wählen Sie Ihr Konto oder Ihre {0} Organisation.</value>
+    <value>Angemeldet als {1}. Wählen Sie Ihr Konto oder Ihre Organisation.</value>
   </data>
   <data name="SignedInChooseOther" xml:space="preserve">
     <value>Angemeldet als {1}. Wählen Sie Ihr Konto oder eine Ihrer {0} Organisationen.</value>
@@ -1149,7 +1155,7 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>github.com oder die Adresse Ihres GitHub Enterprise Servers, zum Beispiel github.example.com.</value>
   </data>
   <data name="LabelOwner" xml:space="preserve">
-    <value>&amp;Besitzer:</value>
+    <value>Bes&amp;itzer:</value>
   </data>
   <data name="HintOwner" xml:space="preserve">
     <value>Benutzer oder Organisation. Leer: Ihr eigenes Konto.</value>
@@ -1290,11 +1296,11 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>owner/repo/Workflow-Name, repo/Workflow-Name, */Workflow-Name, owner/repo oder repo. Groß-/Kleinschreibung ist egal.</value>
   </data>
   <data name="NotifyDescription" xml:space="preserve">
-    <value>Jedes Ergebnis: gestartet, fehlgeschlagen, erneut fehlgeschlagen, repariert und erfolgreich. Nur Fehler: fehlgeschlagen, erneut fehlgeschlagen und repariert.</value>
+    <value>Jedes Ergebnis: gestartet, fehlgeschlagen, erneut fehlgeschlagen, behoben und erfolgreich. Nur Fehler: fehlgeschlagen, erneut fehlgeschlagen und behoben.</value>
   </data>
   <data name="RulesHint" xml:space="preserve">
     <value>Muster: owner/repo/Workflow-Name, repo/Workflow-Name, */Workflow-Name, owner/repo oder repo.
-Jedes Ergebnis: gestartet, fehlgeschlagen, erneut fehlgeschlagen, repariert, erfolgreich. Nur Fehler: fehlgeschlagen, erneut fehlgeschlagen, repariert.</value>
+Jedes Ergebnis: gestartet, fehlgeschlagen, erneut fehlgeschlagen, behoben, erfolgreich. Nur Fehler: fehlgeschlagen, erneut fehlgeschlagen, behoben.</value>
   </data>
   <data name="AddRuleDescription" xml:space="preserve">
     <value>Fügt eine Regel hinzu und springt zu ihrem Muster.</value>

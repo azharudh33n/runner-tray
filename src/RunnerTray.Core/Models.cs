@@ -95,8 +95,17 @@ public sealed record Snapshot(
     /// <summary>True when the data is not from the latest refresh.</summary>
     public bool Stale => Failure != FailureKind.None;
 
+    /// <summary>
+    /// True for a placeholder before the first refresh of an account: nothing is known yet, so the panel says
+    /// "Loading…" instead of "No runs yet".
+    /// </summary>
+    public bool Loading { get; init; }
+
     public static Snapshot Empty(string owner) =>
         new(owner, false, Array.Empty<RunInfo>(), Array.Empty<RunnerInfo>(), null, DateTimeOffset.Now);
+
+    /// <summary>The placeholder of an account that has no data yet. See <see cref="Loading"/>.</summary>
+    public static Snapshot Placeholder(string owner, string host) => Empty(owner) with { Loading = true, Host = host };
 }
 
 public interface IDataSource
