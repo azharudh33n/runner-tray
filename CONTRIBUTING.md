@@ -35,6 +35,35 @@ dotnet run --project src/RunnerTray -- --demo
 
 `--demo` shows made-up data, so you need no GitHub account.
 
+| Command | Purpose |
+|---|---|
+| `RunnerTray.exe --demo` | Made-up data, no account needed |
+| `RunnerTray.exe --demo --lang de` | Demo in one language for this start: `en`, `de`, `es`, `fr`, `ja`, or `qps-ploc` (pseudo-localization) |
+| `RunnerTray.exe --team-screen` | Opens the team screen at start |
+| `RunnerTray.exe --selftest` | Opens every window once and exits. Exit code 0 means OK. |
+| `RunnerTray.exe --screenshot docs` | Renders the README and user guide images from demo data |
+| `RunnerTray.exe --screenshot docs --lang de` | Renders `popup-de.png` and `settings-de.png` in one language |
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `src/RunnerTray.Core/ApiClient.cs` | GitHub REST client: request queue, ETag cache, rate limits, retries |
+| `src/RunnerTray.Core/GitHubSource.cs` | Reads runs, repositories and runners |
+| `src/RunnerTray.Core/PullRequestSource.cs` | Reads My pull requests |
+| `src/RunnerTray.Core/DeviceFlow.cs` | Sign in with GitHub (device flow) |
+| `src/RunnerTray.Core/SignedInTokenSource.cs` | Token storage and refresh |
+| `src/RunnerTray.Core/PollPolicy.cs` | When to refresh |
+| `src/RunnerTray/TrayApp.cs` | Tray icon, scheduling, notifications, menu |
+| `src/RunnerTray/PopupForm.cs` | The panel |
+| `src/RunnerTray/SignInForm.cs`, `SettingsForm.cs`, `DiagnosticsForm.cs`, `TeamScreenForm.cs` | Windows |
+| `src/RunnerTray*/Strings*.resx`, `src/RunnerTray.Core/Lang.cs` | Translated text and the language setting |
+| `tests/RunnerTray.Tests` | Unit and scenario tests with a fake GitHub |
+| `tests/RunnerTray.UiTests` | UI Automation and Axe.Windows tests of the real app |
+
+The user documentation is in [docs/USER-GUIDE.md](docs/USER-GUIDE.md). When you change a feature,
+setting or message, update the user guide too. Keep the README short: it links to the user guide.
+
 ## Rules for code
 
 - Build with no warnings: analyzers run with warnings as errors.
@@ -94,6 +123,12 @@ If you change the share image template (`tools/og/og.html`), render it again:
 ```bash
 pwsh tools/render-og.ps1
 ```
+
+## Releases
+
+Push a tag such as `v1.3.1`. The [Release workflow](.github/workflows/release.yml) runs the tests,
+builds the installers and portable zips for x64 and ARM64 with [Velopack](https://velopack.io), and
+publishes the GitHub release that installed copies update from.
 
 ## Pull requests
 

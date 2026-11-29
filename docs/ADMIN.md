@@ -134,7 +134,7 @@ Example:
 }
 ```
 
-The [Settings table in the README](../README.md#settings) lists every setting. The names in the file are
+The [settings reference in the user guide](USER-GUIDE.md#settings-reference) lists every setting. The names in the file are
 the property names in `config.json`. Never put tokens in the preset: each user signs in.
 
 ## Policies (Group Policy and Intune)
@@ -166,8 +166,8 @@ own value stays in `config.json`; when you remove the policy, the user's value c
 
 ### Policies and several accounts
 
-Users can watch up to 5 accounts, on github.com and on GitHub Enterprise Server servers (see the README,
-"Several accounts").
+Users can watch up to 5 accounts, on github.com and on GitHub Enterprise Server servers (see
+[Several accounts](USER-GUIDE.md#several-accounts) in the user guide).
 
 - **`Owner` and `Repos`** set the **first github.com account** in the user's account list only: the
   account that RunnerTray 1.2 and older had. In that account's Edit window, Owner and Repositories are
