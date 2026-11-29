@@ -92,13 +92,38 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "vpk pack failed for $($b.Channel)" }
           }
 
-      - name: Install, update and uninstall test (real x64 installer)
+      # Every 0.9.9 user updates to this version: test exactly that with the real 0.9.9 installer.
+      - name: Download RunnerTray 0.9.9 (x64) for the update test
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force v099 | Out-Null
+          gh release download v0.9.9 --repo ${{ github.repository }} --dir v099 `
+            --pattern RunnerTray-win-Setup.exe --pattern RunnerTray-0.9.9-full.nupkg --pattern releases.win.json
+          if ($LASTEXITCODE -ne 0) { throw "Could not download the v0.9.9 release" }
+          Get-ChildItem v099 | Format-Table Name, Length
+
+      # A feed like the stable release: 0.9.9's full package and a delta from it, so 0.9.9's updater can take
+      # the delta path (the release itself has a delta from the newest earlier release, which for a beta is not 0.9.9).
+      - name: Update feed from 0.9.9 to this version (x64)
         shell: pwsh
         run: |
-          # An older package of the same build, to test updating from it.
-          vpk pack --packId RunnerTray --packVersion 0.0.1 --packDir out/app --mainExe RunnerTray.exe `
-            --packTitle RunnerTray --packAuthors "RunnerTray contributors" --icon assets/app.ico -o releases-old
-          ./tools/test-install.ps1 -OldReleases releases-old -NewReleases releases -NewVersion $env:VERSION
+          New-Item -ItemType Directory -Force feed-from-099 | Out-Null
+          Copy-Item v099/RunnerTray-0.9.9-full.nupkg, v099/releases.win.json feed-from-099/
+          vpk pack --packId RunnerTray --packVersion $env:VERSION --packDir out/app --mainExe RunnerTray.exe `
+            --channel win --runtime win-x64 `
+            --packTitle RunnerTray --packAuthors "RunnerTray contributors" --icon assets/app.ico --splashImage assets/splash.png `
+            --releaseNotes release-notes.md -o feed-from-099
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack of the update feed failed" }
+          Get-ChildItem feed-from-099 | Format-Table Name, Length
+          if (-not (Test-Path "feed-from-099/RunnerTray-$env:VERSION-delta.nupkg")) { Write-Host "::warning::No delta from 0.9.9 was built; the test uses the full package." }
+
+      - name: Update from 0.9.9, new install, Setup.exe over an existing copy, uninstall (real x64 installers)
+        shell: pwsh
+        run: |
+          ./tools/test-install.ps1 -OldSetup v099/RunnerTray-win-Setup.exe -NewReleases feed-from-099 `
+            -NewVersion $env:VERSION -NewSetup releases/RunnerTray-win-Setup.exe
 
       - name: Checksums
         shell: pwsh
@@ -141,3 +166,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Upload of the ARM64 files failed; the release is still a draft" }
           gh release upload ${{ github.ref_name }} releases/SHA256SUMS.txt --clobber
           gh release edit ${{ github.ref_name }} --notes-file release-notes.md
+
+      # Installed copies on the stable channel check for updates at this address, not with the GitHub API
+      # (Releases.LatestDownloadUrl in the app). It must now give this version's packages.
+      - name: Check the stable update feed
+        if: startsWith(github.ref, 'refs/tags/v') && env.PRERELEASE == 'false'
+        shell: pwsh
+        run: |
+          foreach ($channel in @('win', 'win-arm64')) {
+            $url = "https://github.com/${{ github.repository }}/releases/latest/download/releases.$channel.json"
+            $found = $false
+            for ($i = 0; $i -lt 12 -and -not $found; $i++) {
+              if ($i -gt 0) { Start-Sleep -Seconds 15 }
+              $json = curl.exe -fsSL $url
+              if ($LASTEXITCODE -eq 0) {
+                $found = [bool](($json | ConvertFrom-Json).Assets | Where-Object { $_.Version -eq $env:VERSION -and $_.Type -eq 'Full' })
+              }
+            }
+            if (-not $found) { throw "$url does not list the $env:VERSION full package: stable copies would not find this update" }
+            Write-Host "$url lists $env:VERSION"
+          }

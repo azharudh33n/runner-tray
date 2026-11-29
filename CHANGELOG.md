@@ -2,6 +2,15 @@
 
 ## 1.3.0
 
+First stable release of 1.3, with everything in 1.3.0-beta.2 below. RunnerTray 0.9.9 updates to it automatically. Changes since 1.3.0-beta.2:
+
+- **Updating from 0.9.9 keeps your choices.** If you turned off both failure and success notifications in 0.9.9, the new notifications (workflow fixed, still failing, runner alerts and pull requests) stay off too.
+- **Setup.exe over an existing copy** keeps Start with Windows as you set it, also "turned off in Task Manager", and does not show the welcome window again. Only a new install for a new user turns Start with Windows on.
+- After the update from 0.9.9, the "updated" notification also shows when you never signed in.
+- If the shortcut key Ctrl+Alt+Shift+R is already taken, RunnerTray no longer warns people who updated from 0.9.9 and never chose a shortcut key. It writes the problem to the log only.
+- Settings from 0.9.9 with more than 100 repositories: RunnerTray watches the first 100, writes a warning to the log, and **Diagnostics** says how many it left out.
+- **My pull requests is off by default**, because it needs the "Pull requests: read" and "Checks: read" permissions. Turn it on in **Settings > Watch**. Copies that already have the setting keep it.
+- Update checks on the stable channel read the newest release directly from github.com, so they no longer count against the GitHub API limit of 60 requests an hour for each IP address (many PCs behind one company address shared it). The beta channel still uses the GitHub API.
 - Saving Settings when the settings file has an error no longer loses what was in it: RunnerTray first keeps the file as `config.json.broken-DATE-TIME` next to it, and says so.
 - The welcome window shows the owner and repositories that are already set (for example after a reinstall that kept the settings, or from your IT department's preset) and changes only what you change.
 - RunnerTray starts when it cannot create its settings file (for example a read-only `%APPDATA%`): it uses the default settings and says so.

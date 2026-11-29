@@ -172,14 +172,20 @@ internal sealed class Updater
         }
     }
 
-    /// <summary>An update manager for the installed app, or null for a portable or development copy.</summary>
+    /// <summary>
+    /// An update manager for the installed app, or null for a portable or development copy. Stable reads the newest
+    /// release's files from github.com's latest/download address, which does not count against the GitHub API limit
+    /// (60 requests an hour for each IP address without a token, shared by everyone behind one company address). Each
+    /// release lists only its own packages, so a copy that is more than one version behind downloads the full package.
+    /// Beta needs the list of all releases to find pre-releases, so it uses the GitHub API.
+    /// </summary>
     private UpdateManager? Create(bool prerelease)
     {
         try
         {
-            IUpdateSource source = string.IsNullOrEmpty(_localDir)
-                ? new GithubSource(Releases.RepoUrl, null, prerelease, new ProxySignInDownloader())
-                : new SimpleFileSource(new DirectoryInfo(_localDir));
+            IUpdateSource source = !string.IsNullOrEmpty(_localDir) ? new SimpleFileSource(new DirectoryInfo(_localDir))
+                : prerelease ? new GithubSource(Releases.RepoUrl, null, true, new ProxySignInDownloader())
+                : new SimpleWebSource(Releases.LatestDownloadUrl, new ProxySignInDownloader());
             var manager = new UpdateManager(source);
             return manager.IsInstalled ? manager : null;
         }

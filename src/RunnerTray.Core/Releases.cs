@@ -9,6 +9,13 @@ public static class Releases
 
     /// <summary>Release page of a version, for example .../releases/tag/v1.1.0.</summary>
     public static string PageUrl(string version) => $"{RepoUrl}/releases/tag/v{version}";
+
+    /// <summary>
+    /// The files of the newest stable release. github.com redirects .../releases/latest/download/FILE to that file of the
+    /// newest release that is not a pre-release, without the GitHub API and its limit of 60 requests an hour for each IP
+    /// address without a token. The stable update channel reads releases.CHANNEL.json and the packages from here.
+    /// </summary>
+    public const string LatestDownloadUrl = RepoUrl + "/releases/latest/download/";
 }
 
 /// <summary>Update channels in Settings. Beta also installs GitHub pre-releases.</summary>
