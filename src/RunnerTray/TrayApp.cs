@@ -55,8 +55,9 @@ internal sealed class TrayApp : ApplicationContext
     public TrayApp(StartOptions options)
     {
         _options = options;
-        // Checked before Load, which creates the file. Covers the portable zip, where Velopack reports no first run.
-        var showWelcome = FirstStart.ShowWelcome(options.Demo, options.FirstRun, File.Exists(AppConfig.FilePath));
+        // Checked before Load, which creates the file: no file means RunnerTray never ran for this user.
+        var settingsFileExisted = File.Exists(AppConfig.FilePath);
+        var showWelcome = FirstStart.ShowWelcome(options.Demo, settingsFileExisted);
         if (!options.Demo)
         {
             PresetConfig.CopyOnFirstStart(PresetConfig.DefaultPath, AppConfig.FilePath); // the IT department's defaults for a new user
@@ -136,7 +137,7 @@ internal sealed class TrayApp : ApplicationContext
         RefreshNow();
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
-        if (!options.Demo) _ = ShowWhatsNewAsync();
+        if (!options.Demo) _ = ShowWhatsNewAsync(settingsFileExisted);
         if (showWelcome) _ = ShowWelcomeAsync();
 
         switch (options.TestUi)
@@ -1184,6 +1185,12 @@ internal sealed class TrayApp : ApplicationContext
         {
             problem = Lang.Format(Strings.HotkeyInUse, hotkey);
             Log.Warn($"{hotkey} is already used by another app.");
+            if (!_config.ReportHotkeyProblems)
+            {
+                // The default shortcut of settings from an older version: the user never turned it on. Log only.
+                _hotkeyProblemShown = null;
+                return;
+            }
         }
         else
         {
@@ -1302,6 +1309,11 @@ internal sealed class TrayApp : ApplicationContext
         sb.AppendLine($"Start with Windows:  {CurrentStartup}{(_options.Demo ? "" : $" ({StartupEntry.CurrentUser.Command ?? "no entry"})")}");
         sb.AppendLine($"CCTray feed:         {(_feed is { Running: true } f ? FeedRoutes.Url(f.Port) : _config.ShareCcTrayFeed ? $"not listening on port {_config.FeedPort}{(_feed?.Problem is { } why ? $" ({why})" : "")}" : "off")}");
         sb.AppendLine($"Settings file:       {AppConfig.FilePath}{(_config.LoadError is null ? "" : " (has an error)")}");
+        if (_config.DroppedRepos > 0)
+        {
+            sb.AppendLine($"  Repositories:      {_config.DroppedRepos} left out: an account lists more than {AppConfig.MaxRepos}; only the first {AppConfig.MaxRepos} are watched");
+        }
+
         sb.AppendLine($"Preset file:         {PresetConfig.DefaultPath} ({(_options.Demo ? "none" : PresetConfig.Status(PresetConfig.DefaultPath))})");
         var policies = _config.Policy.Lines;
         sb.AppendLine($"Policies:            {(policies.Count == 0 ? "none" : $"{policies.Count} set by your organization")}");
@@ -1430,10 +1442,11 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>On the first start of a new version, one balloon that opens its release page. Never on a first install.</summary>
-    private async Task ShowWhatsNewAsync()
+    private async Task ShowWhatsNewAsync(bool settingsFileExisted)
     {
-        // Earlier versions kept no version record; saved data means this is an update, not a first install.
-        var version = WhatsNewNotice.Check(AppVersion.Text, ranBefore: File.Exists(SnapshotStore.DefaultPath));
+        // Earlier versions kept no version record; a settings file or saved data means this is an update, not a first
+        // install. The settings file also covers 0.9.9 users who never signed in, who have no saved data.
+        var version = WhatsNewNotice.Check(AppVersion.Text, ranBefore: FirstStart.RanBefore(settingsFileExisted, File.Exists(SnapshotStore.DefaultPath)));
         if (version is null)
         {
             return;
@@ -1776,6 +1789,8 @@ internal sealed class TrayApp : ApplicationContext
         {
             Accounts = DemoSource.Accounts(),
             Language = Lang.Setting,
+            ShowPullRequests = true, // off by default for real users; the demo shows the section
+            NotifyPullRequests = true,
             WorkflowRules = new List<WorkflowRule>
             {
                 new("atlas-mobile/Android release", WorkflowNotify.All),

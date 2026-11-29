@@ -60,7 +60,7 @@ it with `SHA256SUMS.txt` in the release, or with the build log of the
 
 ### Welcome window
 
-After a new install, and on the first start of a portable copy, a welcome window opens:
+The first time RunnerTray starts for your Windows user (after a new install, or the first start of a portable copy), a welcome window opens. Updates, and Setup.exe over a copy that has settings, do not show it again:
 
 1. **Sign in.** Select **Sign in with GitHub…**. If the GitHub CLI is signed in, you can select
    **Use the GitHub CLI sign-in** instead.
@@ -483,7 +483,7 @@ organization". **Diagnostics** lists the policies. See the
 | Runs shown | 15 | Number of runs in the panel, for each account. |
 | Hide passing runs | Off | Leave passing runs out of the list. Runs that wait for an approval stay. The summary line still counts every run. |
 | Show my pull requests | Off | Show [My pull requests](#my-pull-requests) below Recent runs. Needs the "Pull requests: read" and "Checks: read" permissions. |
-| Notify about them | On | Notify when the checks of your pull request fail or turn green, and when someone asks for your review. Works only when Show my pull requests is on. |
+| Notify about them | Off | Notify when the checks of your pull request fail or turn green, and when someone asks for your review. Works only when Show my pull requests is on. |
 | Refresh when idle | 60 s | While runs are active, RunnerTray refreshes every 15 s. After 30 quiet minutes, every 5 minutes. |
 
 ### Account settings (Add or Edit on the Watch tab)
@@ -493,7 +493,7 @@ organization". **Diagnostics** lists the policies. See the
 | Name | The owner | Shown in the panel section and in notifications, for example "Work". |
 | Server | github.com | `github.com`, or the address of your GitHub Enterprise Server. |
 | Owner | You | The GitHub user or organization to watch. |
-| Repositories | All | Names to watch. At most 100, because each repository costs one request per refresh. Empty: every repository with a push in the last *Look back* days (at most 40). |
+| Repositories | All | Names to watch. At most 100, because each repository costs one request per refresh. Empty: every repository with a push in the last *Look back* days (at most 40). If config.json lists more than 100 (possible in RunnerTray 0.9.9), RunnerTray watches the first 100, and **Diagnostics** says how many it left out. |
 | Branches | All | Only runs on these branches, comma-separated. `*` matches any text, for example `main, release/*`. Applies to the list, the tray icon and notifications. At most 50. |
 | Only my runs | Off | Only runs that you started. Applies to the list, the tray icon and notifications. |
 | Pinned repositories | None | Runs of these repositories come first in the list. Nothing is hidden. At most 50. |
@@ -531,12 +531,12 @@ panel says when runs are filtered.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once. Choose another key or **Off**. |
+| Shortcut key | Ctrl+Alt+Shift+R | Opens or closes the panel from anywhere. If another app uses it, RunnerTray says so once. Choose another key or **Off**. After an update from a version without a shortcut key, RunnerTray does not warn about the default key; it only writes it to the log. |
 | Language | System | **System** follows the Windows display language. Or choose English, Deutsch, Español, Français or 日本語. Applies after a restart. |
 | Theme | System | **System** follows **Settings > Personalization > Colors > Choose your app mode** in Windows, and changes when Windows does. Or choose **Light** or **Dark**. High contrast mode always uses your system colors. |
 | Group runs by | None | Headers in Recent runs: by **Repository** (in list order) or by **Status** (failed, running, queued, passed, cancelled). |
 | Compact rows | Off | Smaller rows, one line for each run. |
-| Start with Windows | On (installer), off (portable) | Start RunnerTray when you sign in to Windows. |
+| Start with Windows | On (new install), off (portable) | Start RunnerTray when you sign in to Windows. Updates, and Setup.exe over a copy that has settings, keep your choice, also when you turned it off in Task Manager. |
 | Install updates automatically | On | Installer and portable zip only. |
 | Get updates from | Stable releases | The update channel. **Beta** also installs pre-releases. A change applies at the next update check. |
 | Export settings, Import settings | | See [Share settings with your team](#share-settings-with-your-team). |
