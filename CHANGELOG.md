@@ -2,7 +2,24 @@
 
 ## 1.3.0
 
-First stable release of 1.3, with everything in 1.3.0-beta.2 below. RunnerTray 0.9.9 updates to it automatically. Changes since 1.3.0-beta.2:
+The biggest RunnerTray update since 0.9.9, which updates to it automatically and keeps your settings and sign-in. Windows 10 version 1809 or later, or Windows 11, on x64 or ARM64.
+
+### Highlights
+
+- **Runner health:** alerts when a self-hosted runner goes offline, when a job waits too long for a runner, and when a runner container on this PC stops before its job finished. A busy, idle and offline summary per runner label.
+- **Notifications you can act on:** Windows notifications with **Open run**, **Open logs** and **Mute workflow**. Notifications when a workflow is fixed or still failing. Rules per workflow, mute people and bots, choose run events, and pause for 1 hour or until tomorrow.
+- **Run details:** estimated time left, "failing since a run by …", jobs and the failed step when you open a run, and Ctrl+Enter to open it on GitHub.
+- **Several accounts and GitHub Enterprise Server:** up to 5 accounts, each with its own sign-in and section in the panel.
+- **My pull requests** (off by default; it needs two read permissions): checks of your pull requests and reviews that wait for you.
+- **A panel that fits your Windows:** light and dark themes that follow Windows, search (Ctrl+F), grouping, compact rows, filters for branches and your own runs, pinned repositories.
+- **Teams and IT:** a team screen for a shared monitor, a local CCTray feed for other build monitors, settings export and import, a preset file and Group Policy templates, and an [admin guide](docs/ADMIN.md).
+- **Easy start:** a welcome window, clear fixes for organization single sign-on and app access, and **Start with Windows** that says "on" or "off" in words.
+- **Languages:** English, German, Spanish, French and Japanese.
+- **Updates:** stable and beta channels, a note about what is new after each update, and an ARM64 build.
+
+Read the [user guide](docs/USER-GUIDE.md) for details. The full list of changes is below, in this section and in 1.3.0-beta.2.
+
+### Changes since 1.3.0-beta.2
 
 - **Updating from 0.9.9 keeps your choices.** If you turned off both failure and success notifications in 0.9.9, the new notifications (workflow fixed, still failing, runner alerts and pull requests) stay off too.
 - **Setup.exe over an existing copy** keeps Start with Windows as you set it, also "turned off in Task Manager", and does not show the welcome window again. Only a new install for a new user turns Start with Windows on.
