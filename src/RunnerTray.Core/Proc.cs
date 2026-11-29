@@ -6,10 +6,20 @@ namespace RunnerTray;
 /// <summary>Runs command-line tools without showing a console window.</summary>
 public static class Proc
 {
+    /// <summary>
+    /// Runs <paramref name="file"/>. A name without a folder (gh, docker) is found on PATH only (<see cref="FindOnPath"/>):
+    /// never in RunnerTray's folder or the current folder, where another program with that name could be put.
+    /// Exit code -1 when the tool is not installed or did not finish in time.
+    /// </summary>
     public static async Task<(int ExitCode, string Output)> RunAsync(
         string file, IEnumerable<string> args, int timeoutMs, CancellationToken ct, bool includeStdErr = true)
     {
-        var psi = new ProcessStartInfo(file)
+        if (FindOnPath(file) is not { } program)
+        {
+            return (-1, ""); // tool not installed
+        }
+
+        var psi = new ProcessStartInfo(program)
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
@@ -63,6 +73,46 @@ public static class Proc
                 return (-1, "");
             }
         }
+    }
+
+    /// <summary>
+    /// The full path of <paramref name="name"/> (".exe" is added when it has no extension) in the first folder of
+    /// <paramref name="path"/> (default: the PATH variable) that has it. Folders that are not full paths, such as
+    /// ".", are skipped. A full path is returned as it is. Null when it is not found.
+    /// </summary>
+    public static string? FindOnPath(string name, string? path = null, Func<string, bool>? exists = null)
+    {
+        if (Path.IsPathFullyQualified(name))
+        {
+            return name;
+        }
+
+        exists ??= File.Exists;
+        var file = Path.HasExtension(name) ? name : name + ".exe";
+        path ??= Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var entry in path.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var folder = Environment.ExpandEnvironmentVariables(entry.Trim('"'));
+            if (!Path.IsPathFullyQualified(folder))
+            {
+                continue;
+            }
+
+            try
+            {
+                var candidate = Path.Combine(folder, file);
+                if (exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+            catch (ArgumentException)
+            {
+                // A PATH entry with characters a path cannot have.
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Web sites RunnerTray links to besides GitHub servers: the GitHub status page.</summary>

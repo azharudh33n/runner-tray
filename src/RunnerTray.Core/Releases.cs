@@ -59,6 +59,23 @@ public sealed class UpdateState
 
     public void Downloaded(string? version) => DownloadedVersion = version;
 
+    private string? _announced;
+
+    /// <summary>
+    /// True once per pending version: "Update ready" is said when a version is first found, not again at every
+    /// check (every 6 hours) while it waits.
+    /// </summary>
+    public bool Announce()
+    {
+        if (PendingVersion is null || string.Equals(PendingVersion, _announced, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        _announced = PendingVersion;
+        return true;
+    }
+
     /// <summary>
     /// True when a downloaded package must be deleted after a switch to <paramref name="channel"/>: a pre-release
     /// on the stable channel. Velopack would otherwise install it at the next start.

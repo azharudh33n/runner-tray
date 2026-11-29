@@ -52,7 +52,7 @@ public sealed class DeviceFlowClient : IDisposable
         BaseAddress = new Uri(GitHubHosts.Web(host));
         _delay = delay ?? ((t, ct) => Task.Delay(t, ct));
         _now = now ?? (() => DateTimeOffset.UtcNow);
-        _http = new HttpClient(handler ?? new SocketsHttpHandler())
+        _http = new HttpClient(handler ?? HttpHandlers.Create())
         {
             BaseAddress = this.BaseAddress,
             Timeout = TimeSpan.FromSeconds(30),

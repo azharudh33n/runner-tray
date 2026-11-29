@@ -50,11 +50,13 @@ public sealed partial class ApiClient : IDisposable
         _cachePrefix = GitHubHosts.IsDotCom(Host) ? "" : Host + "|";
         _delay = delay ?? ((t, ct) => Task.Delay(t, ct));
         _now = now ?? (() => DateTimeOffset.UtcNow);
-        handler ??= new SocketsHttpHandler
+        if (handler is null)
         {
-            AutomaticDecompression = DecompressionMethods.All,
-            PooledConnectionLifetime = TimeSpan.FromMinutes(15),
-        };
+            var sockets = HttpHandlers.Create(); // Windows proxy, with sign-in
+            sockets.AutomaticDecompression = DecompressionMethods.All;
+            sockets.PooledConnectionLifetime = TimeSpan.FromMinutes(15);
+            handler = sockets;
+        }
         _http = new HttpClient(handler)
         {
             BaseAddress = _base,

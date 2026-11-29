@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.3.0
+
+- Saving Settings when the settings file has an error no longer loses what was in it: RunnerTray first keeps the file as `config.json.broken-DATE-TIME` next to it, and says so.
+- The welcome window shows the owner and repositories that are already set (for example after a reinstall that kept the settings, or from your IT department's preset) and changes only what you change.
+- RunnerTray starts when it cannot create its settings file (for example a read-only `%APPDATA%`): it uses the default settings and says so.
+- The tray icon no longer uses more Windows resources each time the theme or the display changes.
+- The check of runner containers on this PC no longer starts again while Docker is still answering, and an old answer never replaces a newer one.
+- A proxy that asks for sign-in works: RunnerTray signs in to it as the Windows user (Kerberos or NTLM), also for updates.
+- A portable or development copy no longer takes over Start with Windows from the installed copy. An entry for a copy that was moved or deleted, or for an old version of this install, is still repaired.
+- The response cache removes files not used for 14 days and keeps at most 2000 files.
+- "Update ready" shows once for each new version, not every 6 hours.
+- RunnerTray runs `gh` and `docker` only from the folders in PATH, never from its own folder or the current folder.
+- No ghost tray icon is left behind when RunnerTray restarts to install an update.
+- Settings, Diagnostics, the welcome window and sign-in open once: a second request brings the open window to the front.
+- When the GitHub CLI has no token, RunnerTray asks it again after 60 seconds, not before every request.
+- A failed run that leaves the newest runs and comes back no longer notifies "still failing" again.
+- The user guide and the admin guide say that other users of a shared PC (for example a remote desktop server) can read the CCTray feed.
+
 ## 1.3.0-beta.2 (beta)
 
 First beta of 1.3. It includes everything planned for 1.1, 1.2 and 1.3 (see docs/REVAMP.md). Only copies on the beta update channel install it; 0.9.9 users are not updated automatically.

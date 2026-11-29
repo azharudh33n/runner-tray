@@ -30,10 +30,12 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _updateItem = new() { Visible = false };
     private readonly ToolStripMenuItem _startupItem = new(Strings.SettingsStartup) { CheckOnClick = true }; // CheckOnClick: screen readers hear "checked" or "not checked"
     private readonly HotkeyWindow _hotkey = new();
+    private readonly SingleDialogs _dialogs = new(); // a second Settings (or Diagnostics, Welcome, sign-in) brings the open one forward
 
     private AppConfig _config;
     private List<Watch> _watches = new(); // one per account, in the order of the settings
     private IReadOnlyList<LocalJob> _local = Array.Empty<LocalJob>();
+    private readonly RefreshGate _localGate = new(); // Docker can take longer than the 5-second timer
     private bool _fetching;
     private bool _refreshAgain;
     private bool _locked;
@@ -112,7 +114,10 @@ internal sealed class TrayApp : ApplicationContext
 
         _pollTimer.Tick += (_, _) => RefreshNow();
         SetUpPullRequests();
-        _localTimer.Tick += async (_, _) => await RefreshLocalAsync();
+        _localTimer.Tick += async (_, _) =>
+        {
+            if (!_localGate.Busy) await RefreshLocalAsync(); // the last read is still running: skip this tick
+        };
         _localTimer.Start();
         _updateTimer.Tick += async (_, _) => await CheckUpdatesAsync();
         _updateTimer.Start();
@@ -396,14 +401,24 @@ internal sealed class TrayApp : ApplicationContext
 
     private async Task RefreshLocalAsync()
     {
+        var ticket = _localGate.Start();
+        var finished = false;
         try
         {
-            _local = await _watches[0].Source.FetchLocalAsync(CancellationToken.None); // the Docker settings are the same for every account
+            var local = await _watches[0].Source.FetchLocalAsync(CancellationToken.None); // the Docker settings are the same for every account
+            finished = true;
+            if (!_localGate.Finish(ticket))
+            {
+                return; // started before a newer read (for example before a settings change): its result is old
+            }
+
+            _local = local;
             _popup.ShowLocal(_local);
             UpdateIcon();
         }
         catch (Exception ex)
         {
+            if (!finished) _localGate.Finish(ticket);
             Log.Error("Reading local runners failed", ex);
         }
     }
@@ -902,20 +917,25 @@ internal sealed class TrayApp : ApplicationContext
     /// </summary>
     private bool ShowSignInDialog(IWin32Window? owner, bool demo, AccountServices? account = null)
     {
+        if (_dialogs.BringToFront(SignInDialog))
+        {
+            return false;
+        }
+
         account ??= _services?.First;
         if (demo || account is null)
         {
             using var demoForm = new SignInForm(
                 _ => Task.FromResult(new DeviceCode("demo", "ABCD-1234", "https://github.com/login/device", TimeSpan.FromMinutes(15), TimeSpan.FromSeconds(5))),
                 (_, ct) => Task.Delay(Timeout.Infinite, ct).ContinueWith<TokenSet>(_ => throw new OperationCanceledException(), TaskScheduler.Default));
-            demoForm.ShowDialog(owner);
+            _dialogs.Show(SignInDialog, demoForm, owner);
             return false;
         }
 
         if (!account.Account.IsDotCom)
         {
             using var choose = new EnterpriseSignInForm(account.Account, account.Flow is not null);
-            if (choose.ShowDialog(owner) != DialogResult.OK)
+            if (_dialogs.Show(SignInDialog, choose, owner) != DialogResult.OK)
             {
                 return false;
             }
@@ -933,7 +953,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         using var form = new SignInForm(flow.StartAsync, flow.WaitForTokenAsync);
-        if (form.ShowDialog(owner) == DialogResult.OK && form.Result is { } tokens)
+        if (_dialogs.Show(SignInDialog, form, owner) == DialogResult.OK && form.Result is { } tokens)
         {
             account.SignedIn.Save(tokens); // raises Changed → OnSignInChanged
             return true;
@@ -1048,11 +1068,16 @@ internal sealed class TrayApp : ApplicationContext
     private void OpenSettings()
     {
         _popup.Hide();
+        if (_dialogs.BringToFront(SettingsDialog))
+        {
+            return;
+        }
+
         var startup = CurrentStartup;
         var mutedAtOpen = _config.MutedWorkflows.ToList(); // "Mute workflow" on a toast can add to it while Settings is open
         using var form = new SettingsForm(_config, AccountState, startup, _updater.Installed,
             account => _watches.FirstOrDefault(w => w.Account.Id == account.Id)?.Login);
-        if (form.ShowDialog() != DialogResult.OK)
+        if (_dialogs.Show(SettingsDialog, form) != DialogResult.OK)
         {
             return;
         }
@@ -1071,15 +1096,15 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        try
+        // Settings made from a broken file (defaults, LoadError) replace it; Save keeps a copy of the broken file first.
+        if (!TrySave(updated, out var brokenCopy))
         {
-            _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
-            updated.Save();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(Lang.Format(Strings.SettingsNotSaved, ex.Message), "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
+        }
+
+        if (brokenCopy is not null)
+        {
+            MessageBox.Show(Lang.Format(Strings.BrokenConfigReplaced, brokenCopy), "RunnerTray", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         var languageChanged = updated.Language != _config.Language;
@@ -1097,7 +1122,8 @@ internal sealed class TrayApp : ApplicationContext
         // A removed account's sign-in is removed too, and so is the sign-in of an account that moved to another
         // server: a token is never sent to a server it was not made for. Also after a hand edit or an import.
         // Demo mode has no services and touches nothing; a broken settings file (defaults until fixed) removes nothing.
-        var keep = _services is null || config.LoadError is not null;
+        // Settings that replace a broken file remove nothing either: its accounts were never known.
+        var keep = _services is null || config.LoadError is not null || _config.LoadError is not null;
         // Its cache folder and last data go too. An ID that was only made up at load and never saved keeps its sign-in.
         foreach (var id in keep ? Array.Empty<string>() : AccountSecrets.Obsolete(_config.Accounts, config.Accounts, _config.UnsavedIds))
         {
@@ -1217,9 +1243,20 @@ internal sealed class TrayApp : ApplicationContext
     private void OpenDiagnostics()
     {
         _popup.Hide();
+        if (_dialogs.BringToFront(DiagnosticsDialog))
+        {
+            return;
+        }
+
         using var form = new DiagnosticsForm(DiagnosticsReport);
-        form.ShowDialog();
+        _dialogs.Show(DiagnosticsDialog, form);
     }
+
+    // The kinds of window that open once (SingleDialogs).
+    private const string SettingsDialog = "settings";
+    private const string DiagnosticsDialog = "diagnostics";
+    private const string WelcomeDialog = "welcome";
+    private const string SignInDialog = "sign-in";
 
     private string DiagnosticsReport()
     {
@@ -1375,9 +1412,9 @@ internal sealed class TrayApp : ApplicationContext
         if (_updater.SwitchChannel(_config.UpdateChannel)) SyncUpdateItem();
         var found = await _updater.CheckAsync(download: _config.AutoUpdate, _config.UpdateChannel);
         SyncUpdateItem();
-        if (!found)
+        if (!found || !_updater.Announce())
         {
-            return;
+            return; // nothing new, or this version was already announced: the menu item still shows it
         }
 
         Balloon(Strings.UpdateTitle, Lang.Format(Strings.UpdateReady, _updater.PendingVersion), ToolTipIcon.Info, null);
@@ -1428,14 +1465,23 @@ internal sealed class TrayApp : ApplicationContext
     private void ShowWelcome()
     {
         _popup.Hide();
+        if (_dialogs.BringToFront(WelcomeDialog))
+        {
+            return;
+        }
+
         var startup = CurrentStartup == StartupState.On;
+        // The welcome window sets up the first account and starts with its values (demo mode shows a first start).
+        var shownOwner = _options.Demo ? "" : _config.Accounts[0].Owner;
+        var shownRepos = _options.Demo ? new List<string>() : _config.Accounts[0].Repos.ToList();
         var options = new WelcomeOptions(DetectSignInAsync, owner => ShowSignInDialog(owner, demo: _services is null), LoadOwnersAsync, startup,
-            _options.Demo ? "" : _config.Owner) // demo mode shows a first start
+            shownOwner)
         {
             AddEnterpriseAccount = AddEnterpriseAccount,
+            CurrentRepos = shownRepos,
         };
         using var form = new WelcomeForm(options);
-        if (form.ShowDialog() != DialogResult.OK)
+        if (_dialogs.Show(WelcomeDialog, form) != DialogResult.OK)
         {
             return;
         }
@@ -1446,8 +1492,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         var updated = _config.Clone();
-        updated.Accounts[0].Owner = form.ChosenOwner; // the welcome window sets up the first account
-        updated.Accounts[0].Repos = form.Repos.ToList();
+        WelcomeChoices.Apply(updated.Accounts[0], shownOwner, shownRepos, form.ChosenOwner, form.Repos); // only what the user changed
         updated.Normalize();
         updated.ApplyPolicy(_config.Policy); // an owner or repositories the organization sets stay set
         if (!_options.Demo && _config.LoadError is null) // demo mode never writes; a broken file is kept for the user to fix
@@ -1499,12 +1544,16 @@ internal sealed class TrayApp : ApplicationContext
     }
 
     /// <summary>Saves the settings; says so when they cannot be saved.</summary>
-    private bool TrySave(AppConfig config)
+    private bool TrySave(AppConfig config) => TrySave(config, out _);
+
+    /// <summary>Saves the settings; says so when they cannot be saved. <paramref name="brokenCopy"/>: see <see cref="AppConfig.Save"/>.</summary>
+    private bool TrySave(AppConfig config, out string? brokenCopy)
     {
+        brokenCopy = null;
         try
         {
             _ignoreConfigUntil = DateTime.Now.AddSeconds(2);
-            config.Save();
+            brokenCopy = config.Save();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -1595,7 +1644,7 @@ internal sealed class TrayApp : ApplicationContext
         };
         menu.Opening += (_, _) => SyncStartupItem(); // the user may have changed it in Task Manager
         SyncStartupItem();
-        _updateItem.Click += async (_, _) => await _updater.ApplyAndRestartAsync();
+        _updateItem.Click += async (_, _) => await _updater.ApplyAndRestartAsync(() => _icon.Visible = false, () => _icon.Visible = true);
         menu.Items.Add(_updateItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(Uninstall.Installed ? Strings.MenuUninstall : Strings.MenuRemove, null, (_, _) =>

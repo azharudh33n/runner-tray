@@ -31,6 +31,9 @@ internal sealed class Updater
 
     public bool ReadyToRestart => _state.ReadyToRestart;
 
+    /// <summary>True once per pending version, so "Update ready" is not repeated at every check.</summary>
+    public bool Announce() => _state.Announce();
+
     /// <summary>
     /// Uses <paramref name="channel"/> from now on. When it changed, forgets the update found on the old
     /// channel and deletes a downloaded pre-release that the new channel does not accept. True when it changed.
@@ -102,8 +105,12 @@ internal sealed class Updater
         }
     }
 
-    /// <summary>Downloads if needed, then restarts into the new version.</summary>
-    public async Task ApplyAndRestartAsync()
+    /// <summary>
+    /// Downloads if needed, then restarts into the new version. Velopack ends the process at once, so
+    /// <paramref name="beforeRestart"/> hides the tray icon first (no ghost icon is left in the tray), and
+    /// <paramref name="restartFailed"/> shows it again when the restart could not start.
+    /// </summary>
+    public async Task ApplyAndRestartAsync(Action? beforeRestart = null, Action? restartFailed = null)
     {
         if (_manager is null || _pending is null)
         {
@@ -118,10 +125,12 @@ internal sealed class Updater
                 _state.Downloaded(PendingVersion);
             }
 
+            beforeRestart?.Invoke();
             _manager.ApplyUpdatesAndRestart(_pending);
         }
         catch (Exception ex)
         {
+            restartFailed?.Invoke();
             Problems.Report(Strings.UpdateFailed, ex);
         }
     }
@@ -152,13 +161,24 @@ internal sealed class Updater
         }
     }
 
+    /// <summary>Velopack's downloader, which also signs in to a proxy that asks for it, as the Windows user.</summary>
+    private sealed class ProxySignInDownloader : HttpClientFileDownloader
+    {
+        protected override HttpClientHandler CreateHttpClientHandler()
+        {
+            var handler = base.CreateHttpClientHandler();
+            handler.DefaultProxyCredentials = System.Net.CredentialCache.DefaultCredentials;
+            return handler;
+        }
+    }
+
     /// <summary>An update manager for the installed app, or null for a portable or development copy.</summary>
     private UpdateManager? Create(bool prerelease)
     {
         try
         {
             IUpdateSource source = string.IsNullOrEmpty(_localDir)
-                ? new GithubSource(Releases.RepoUrl, null, prerelease)
+                ? new GithubSource(Releases.RepoUrl, null, prerelease, new ProxySignInDownloader())
                 : new SimpleFileSource(new DirectoryInfo(_localDir));
             var manager = new UpdateManager(source);
             return manager.IsInstalled ? manager : null;

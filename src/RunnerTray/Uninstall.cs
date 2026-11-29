@@ -53,8 +53,11 @@ internal static class Uninstall
         }
     }
 
-    /// <summary>If Start with Windows runs another copy (old version, moved folder), point it at this copy.</summary>
-    public static void RepairStartup() => StartupEntry.CurrentUser.Repair(LaunchPath);
+    /// <summary>
+    /// If Start with Windows runs a copy that is gone (moved folder) or an old version of this install, point it at
+    /// this copy. Another copy that still exists keeps it: a portable or development copy never takes it over.
+    /// </summary>
+    public static void RepairStartup() => StartupEntry.CurrentUser.Repair(LaunchPath, InstallRoot);
 
     /// <summary>
     /// Removes everything RunnerTray created outside its install folder. Never throws.
