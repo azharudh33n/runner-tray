@@ -40,6 +40,10 @@ dotnet run --project src/RunnerTray -- --demo
 - Build with no warnings: analyzers run with warnings as errors.
 - Add or update tests in `tests/RunnerTray.Tests` for logic, and `tests/RunnerTray.UiTests` for
   windows and accessibility.
+- UI tests open real windows and take the keyboard focus, so they run only on CI. A plain
+  `dotnet test` on your PC skips them. To run them anyway, set `RUNNERTRAY_UI_TESTS=1` and leave the
+  PC alone while they run, or start CI for your branch: `gh workflow run build.yml --ref <branch>`.
+  CI keeps the test results and screenshots as a download (ui-results-and-screenshots).
 - Keep RunnerTray **read-only** on GitHub. Do not add permissions to the GitHub App without an issue
   that explains why.
 - Follow GitHub's API rules: one request at a time through `ApiClient`, conditional requests, and

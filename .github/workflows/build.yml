@@ -5,6 +5,9 @@ on:
     branches: ["**"]
     tags-ignore: ["**"]
   pull_request:
+  # Run on demand for any branch (gh workflow run build.yml --ref <branch>). UI tests run only on CI, so
+  # nobody's desktop is taken over by them.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,7 +29,28 @@ jobs:
         run: dotnet test tests/RunnerTray.Tests -c Release --no-build --collect:"XPlat Code Coverage" --results-directory coverage
 
       - name: UI and accessibility tests (FlaUI, Axe.Windows)
-        run: dotnet test tests/RunnerTray.UiTests -c Release --no-build
+        env:
+          RUNNERTRAY_UI_TESTS: "1"
+        run: dotnet test tests/RunnerTray.UiTests -c Release --no-build --logger "trx;LogFileName=ui-tests.trx" --results-directory ui-results
+
+      - name: Screenshots for review (English and German)
+        if: always()
+        shell: pwsh
+        run: |
+          $exe = 'src/RunnerTray/bin/Release/net8.0-windows10.0.17763.0/RunnerTray.exe'
+          New-Item -ItemType Directory -Force shots | Out-Null
+          Start-Process $exe -ArgumentList '--screenshot', 'shots' -Wait
+          Start-Process $exe -ArgumentList '--screenshot', 'shots', '--lang', 'de' -Wait
+
+      - name: Upload UI test results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-results-and-screenshots
+          path: |
+            ui-results
+            shots
+          retention-days: 14
 
       - name: Self-test of the app
         shell: pwsh

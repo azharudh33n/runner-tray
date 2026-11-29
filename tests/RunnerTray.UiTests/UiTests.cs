@@ -75,7 +75,7 @@ public sealed class UiTests : IDisposable
         throw new TimeoutException($"Window '{titleContains}' did not appear.");
     }
 
-    [Fact]
+    [UiFact]
     public void Panel_rows_have_names_with_status_in_words()
     {
         var panel = Start("panel", "RunnerTray");
@@ -93,7 +93,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("Refresh now").And(cf.ByControlType(ControlType.Button))));
     }
 
-    [Fact]
+    [UiFact]
     public void Keyboard_moves_focus_through_runs()
     {
         var panel = Start("panel", "RunnerTray");
@@ -110,7 +110,7 @@ public sealed class UiTests : IDisposable
         Assert.NotEqual(first.Name, second.Name);
     }
 
-    [Fact]
+    [UiFact]
     public void Failed_run_says_who_broke_it_and_expands_to_its_jobs()
     {
         var panel = Start("panel", "RunnerTray");
@@ -171,7 +171,7 @@ public sealed class UiTests : IDisposable
     private static AutomationElement? Find(Window settings, string name, ControlType type) =>
         settings.FindFirstDescendant(cf => cf.ByName(name).And(cf.ByControlType(type)));
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_hide_passing_runs_and_a_shortcut()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -201,7 +201,7 @@ public sealed class UiTests : IDisposable
         return dialog;
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_branch_my_runs_and_pinned_filters()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -214,7 +214,7 @@ public sealed class UiTests : IDisposable
         Find(account, "Cancel", ControlType.Button)!.AsButton().Invoke();
     }
 
-    [Fact]
+    [UiFact]
     public void New_filters_apply_as_soon_as_settings_are_saved()
     {
         var settings = Start("settings-then-panel", "Settings - RunnerTray");
@@ -240,7 +240,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(note);
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_notification_events_and_a_mute_list()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -254,7 +254,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Mute workflows", ControlType.Edit));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_noise_control_and_sound()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -287,7 +287,7 @@ public sealed class UiTests : IDisposable
 
     private static uint Dpi(IntPtr hwnd) => Math.Max(96u, GetDpiForWindow(hwnd));
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_runner_options()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -299,7 +299,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Runner work folder", ControlType.Edit));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_runner_health_alerts()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -320,7 +320,7 @@ public sealed class UiTests : IDisposable
         Assert.False(minutes.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Panel_shows_runner_health_per_label_in_words()
     {
         var panel = Start("panel", "RunnerTray");
@@ -341,7 +341,7 @@ public sealed class UiTests : IDisposable
 
     // ---------- pull requests ----------
 
-    [Fact]
+    [UiFact]
     public void Panel_shows_my_pull_requests_with_checks_in_words_and_hides_them()
     {
         var panel = Start("panel", "RunnerTray");
@@ -378,7 +378,7 @@ public sealed class UiTests : IDisposable
             "My pull requests. 1 failing, 1 running, 1 waits for your review"))));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_my_pull_requests_on_the_watch_tab()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -402,7 +402,7 @@ public sealed class UiTests : IDisposable
 
     // ---------- accounts ----------
 
-    [Fact]
+    [UiFact]
     public void Panel_shows_one_section_per_account_with_its_name_owner_and_server()
     {
         var panel = Start("panel", "RunnerTray");
@@ -419,7 +419,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(panel.FindFirstDescendant(cf => cf.ByName("RunnerTray").And(cf.ByControlType(ControlType.Text))));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_lists_accounts_with_add_edit_remove_and_move()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -442,7 +442,7 @@ public sealed class UiTests : IDisposable
         Assert.False(Find(settings, "Move up", ControlType.Button)!.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Account_window_access_keys_are_unique()
     {
         var window = Start("account", "Edit account - RunnerTray");
@@ -457,7 +457,7 @@ public sealed class UiTests : IDisposable
             .Where(g => g.Select(k => k.Name.TrimEnd(':')).Distinct(StringComparer.Ordinal).Count() > 1).Select(g => g.Key));
     }
 
-    [Fact]
+    [UiFact]
     public void Welcome_window_offers_a_github_enterprise_server_account()
     {
         var welcome = Start("welcome", "Welcome to RunnerTray");
@@ -466,7 +466,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(link);
     }
 
-    [Fact]
+    [UiFact]
     public void Enterprise_sign_in_lists_the_read_only_token_permissions()
     {
         var window = Start("enterprise-signin", "Sign in to GitHub Enterprise Server - RunnerTray");
@@ -480,7 +480,7 @@ public sealed class UiTests : IDisposable
         Assert.False(Find(window, "Sign in with GitHub…", ControlType.Button)!.IsEnabled); // no client ID in the demo account
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_offers_an_update_channel()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -492,7 +492,7 @@ public sealed class UiTests : IDisposable
         Assert.False(channel.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_tabs_keep_save_and_cancel_and_move_with_ctrl_tab()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -538,7 +538,7 @@ public sealed class UiTests : IDisposable
         return selected;
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_tabs_have_no_accessibility_errors()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -558,7 +558,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Fact]
+    [UiFact]
     public void Tray_menu_access_keys_are_unique()
     {
         var menu = Start("menu", "");
@@ -574,7 +574,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(duplicates);
     }
 
-    [Fact]
+    [UiFact]
     public void Start_with_Windows_shows_its_state_and_keeps_the_menu_open()
     {
         var menu = Start("menu", "");
@@ -597,7 +597,7 @@ public sealed class UiTests : IDisposable
         .Where(n => new[] { "Passed. ", "Failed. ", "Running. ", "Queued. ", "Cancelled. " }.Any(p => n.StartsWith(p, StringComparison.Ordinal)))
         .ToList();
 
-    [Fact]
+    [UiFact]
     public void Status_line_stays_on_one_line_and_screen_readers_hear_every_key()
     {
         var panel = Start("panel", "RunnerTray");
@@ -613,7 +613,7 @@ public sealed class UiTests : IDisposable
             $"The status line wraps: {status.BoundingRectangle.Height} px high.");
     }
 
-    [Fact]
+    [UiFact]
     public void Search_filters_runs_and_esc_clears_it_then_closes_the_panel()
     {
         var panel = Start("panel", "RunnerTray");
@@ -695,7 +695,7 @@ public sealed class UiTests : IDisposable
         Assert.False(PanelShown(), "The second Esc closes the panel.");
     }
 
-    [Fact]
+    [UiFact]
     public void Appearance_settings_group_runs_and_switch_to_light_theme()
     {
         var settings = Start("settings-then-panel", "Settings - RunnerTray");
@@ -780,7 +780,7 @@ public sealed class UiTests : IDisposable
         public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
     }
 
-    [Theory]
+    [UiTheory]
     [InlineData("panel", "RunnerTray")]
     [InlineData("signin", "Sign in with GitHub")]
     [InlineData("diagnostics", "Diagnostics - RunnerTray")]
@@ -805,7 +805,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_general_tab_offers_export_and_import()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -816,7 +816,7 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(settings, "Include Docker settings when exporting", ControlType.CheckBox));
     }
 
-    [Fact]
+    [UiFact]
     public void Settings_general_tab_offers_the_team_screen_and_the_cctray_feed()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -837,7 +837,7 @@ public sealed class UiTests : IDisposable
         Assert.True(port.IsEnabled);
     }
 
-    [Fact]
+    [UiFact]
     public void Team_screen_shows_failing_tiles_first_with_status_in_words()
     {
         var team = Start("team-screen", "Team screen - RunnerTray");
@@ -877,7 +877,7 @@ public sealed class UiTests : IDisposable
         }
     }
 
-    [Fact]
+    [UiFact]
     public void Tray_menu_opens_the_team_screen_after_diagnostics()
     {
         var menu = Start("menu", "");
@@ -888,7 +888,7 @@ public sealed class UiTests : IDisposable
         Assert.Equal("Team screen", names[diagnostics + 1]);
     }
 
-    [Fact]
+    [UiFact]
     public void Welcome_window_signs_in_chooses_an_owner_and_opens_the_panel()
     {
         var welcome = Start("welcome", "Welcome to RunnerTray");
@@ -1005,7 +1005,7 @@ public sealed class UiTests : IDisposable
     private static List<string> ListItems(AutomationElement list) =>
         list.FindAllChildren(cf => cf.ByControlType(ControlType.ListItem)).Select(i => i.Name).ToList();
 
-    [Fact]
+    [UiFact]
     public void Rules_per_workflow_edit_the_list_and_have_no_accessibility_errors()
     {
         var settings = Start("settings", "Settings - RunnerTray");
@@ -1068,7 +1068,7 @@ public sealed class UiTests : IDisposable
         "{\"Owner\":\"northwind-labs\",\"Repos\":\"storefront-web, payments-api\",\"Hotkey\":\"\","
         + "\"ForceStartWithWindows\":1,\"AutoUpdate\":0,\"UpdateChannel\":\"stable\",\"FeedAllowed\":0}";
 
-    [Fact]
+    [UiFact]
     public void Settings_set_by_the_organization_are_turned_off_with_a_note()
     {
         var settings = Start("settings", "Settings - RunnerTray", TestPolicy);
@@ -1115,7 +1115,7 @@ public sealed class UiTests : IDisposable
         }
     }
 
-    [Fact]
+    [UiFact]
     public void Account_on_a_server_the_organization_does_not_allow_is_not_used_and_says_why()
     {
         var panel = Start("panel", "RunnerTray", "{\"AllowedHosts\":[\"github.com\"]}");
@@ -1129,7 +1129,7 @@ public sealed class UiTests : IDisposable
         Assert.Contains(RunRows(panel), n => n.StartsWith("Failed. atlas-mobile", StringComparison.Ordinal)); // github.com still works
     }
 
-    [Fact]
+    [UiFact]
     public void Diagnostics_lists_the_policies_set_by_the_organization()
     {
         var diagnostics = Start("diagnostics", "Diagnostics - RunnerTray", TestPolicy);
@@ -1162,7 +1162,7 @@ public sealed class UiTests : IDisposable
         return lines;
     }
 
-    [Theory]
+    [UiTheory]
     [InlineData("de", "Einstellungen - RunnerTray")]
     [InlineData("qps-ploc", "[Šéţţîñĝš")] // pseudo-localization: English 40 % longer, with accents
     public void Settings_fit_in_a_longer_language_with_no_clipped_text(string language, string title)
@@ -1196,7 +1196,7 @@ public sealed class UiTests : IDisposable
         Assert.Empty(errors);
     }
 
-    [Theory]
+    [UiTheory]
     [InlineData("de", "RunnerTray", "Aktualisiert")]
     [InlineData("qps-ploc", "ŔûññéŕŢŕàý", "[Ûþðàţéð")] // the panel's accessible name is pseudo-localized too
     public void Panel_speaks_a_longer_language_with_no_clipped_text(string language, string title, string statusStart)
