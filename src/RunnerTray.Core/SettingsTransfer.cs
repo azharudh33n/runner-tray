@@ -39,6 +39,7 @@ public static class SettingsTransfer
         "language", // the language of this PC's user
         "pullRequestsCollapsed", // an open or closed panel section on this PC
         "shareCcTrayFeed", "feedPort", "teamScreenMonitor", // a listener and a display on this PC
+        "startupOffered", // whether this PC's user saw the Start with Windows offer
     };
 
     /// <summary>Settings about this PC's Docker containers, shared only when the user ticks "include Docker settings".</summary>

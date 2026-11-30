@@ -626,15 +626,16 @@ public sealed class UiTests : IDisposable
     public void Start_with_Windows_shows_its_state_and_keeps_the_menu_open()
     {
         var menu = Start("menu", "");
-        var item = menu.FindFirstDescendant(cf => cf.ByName("Start with Windows: off").And(cf.ByControlType(ControlType.MenuItem)));
+        // Demo mode shows a new install: Setup.exe turned Start with Windows on.
+        var item = menu.FindFirstDescendant(cf => cf.ByName("Start with Windows: on").And(cf.ByControlType(ControlType.MenuItem)));
         Assert.NotNull(item);
-        Assert.Equal(ToggleState.Off, item.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal(ToggleState.On, item.Patterns.Toggle.Pattern.ToggleState.Value);
 
         item.Patterns.Invoke.Pattern.Invoke(); // demo mode: never touches the real registry
-        FlaUI.Core.Tools.Retry.WhileFalse(() => item.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(3));
+        FlaUI.Core.Tools.Retry.WhileFalse(() => item.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.Off, TimeSpan.FromSeconds(3));
 
-        Assert.Equal(ToggleState.On, item.Patterns.Toggle.Pattern.ToggleState.Value);
-        Assert.Equal("Start with Windows: on", item.Name); // the state in words, not only a check mark
+        Assert.Equal(ToggleState.Off, item.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal("Start with Windows: off", item.Name); // the state in words, not only a check mark
         Assert.False(menu.IsOffscreen, "The menu closed, so the user cannot see the new state.");
     }
 
@@ -948,12 +949,17 @@ public sealed class UiTests : IDisposable
         Assert.NotNull(Find(welcome, "Repositories (optional)", ControlType.Edit));
         Assert.NotNull(Find(welcome, "Skip", ControlType.Button));
 
-        // Start with Windows says its state in words. Demo mode never touches the real setting.
-        var startup = Find(welcome, "Start with Windows: off", ControlType.CheckBox);
+        // Start with Windows: on after a new install, and it can be changed before the sign-in. Demo mode never
+        // touches the real setting.
+        var startup = Find(welcome, StartupBox, ControlType.CheckBox);
         Assert.NotNull(startup);
+        Assert.True(startup.IsEnabled);
+        Assert.Equal(ToggleState.On, startup.Patterns.Toggle.Pattern.ToggleState.Value);
         startup.AsCheckBox().Toggle();
-        FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Start with Windows: on", ControlType.CheckBox), TimeSpan.FromSeconds(3));
-        Assert.NotNull(Find(welcome, "Start with Windows: on", ControlType.CheckBox));
+        FlaUI.Core.Tools.Retry.WhileFalse(() => startup.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.Off, TimeSpan.FromSeconds(3));
+        startup.AsCheckBox().Toggle();
+        FlaUI.Core.Tools.Retry.WhileFalse(() => startup.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.On, TimeSpan.FromSeconds(3));
+        Assert.Equal(ToggleState.On, startup.Patterns.Toggle.Pattern.ToggleState.Value);
 
         // Demo mode: the GitHub CLI is signed in. Until the user uses it, step 2 and Done are off; Skip works.
         var useCli = FlaUI.Core.Tools.Retry.WhileNull(() => Find(welcome, "Use the GitHub CLI sign-in", ControlType.Button), TimeSpan.FromSeconds(5)).Result;
@@ -994,6 +1000,60 @@ public sealed class UiTests : IDisposable
         }
 
         Assert.NotNull(panel);
+    }
+
+    /// <summary>The Start with Windows check box of the welcome window.</summary>
+    private const string StartupBox = "Start RunnerTray when I sign in to Windows (recommended)";
+
+    /// <summary>
+    /// The welcome window is the setup step of the install: Start with Windows is the first choice there, on by
+    /// default (demo mode shows a new install), with a note, usable before the sign-in. Skip keeps it as it is, or
+    /// applies the user's change; Settings (General) then shows the state.
+    /// </summary>
+    [UiTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Welcome_window_start_with_windows_is_on_and_skip_keeps_the_choice(bool turnOff)
+    {
+        var welcome = Start("welcome-then-settings", "Welcome to RunnerTray");
+
+        var startup = Find(welcome, StartupBox, ControlType.CheckBox);
+        Assert.NotNull(startup);
+        Assert.Equal(ToggleState.On, startup.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.True(startup.IsEnabled, "Start with Windows must work before the sign-in.");
+        Assert.False(Find(welcome, "Done", ControlType.Button)!.IsEnabled); // not signed in yet
+        Assert.Equal("You can change this later in the tray menu or Settings.", startup.Patterns.LegacyIAccessible.Pattern.Description.Value);
+        Assert.NotNull(welcome.FindFirstDescendant(cf => cf.ByName("You can change this later in the tray menu or Settings.").And(cf.ByControlType(ControlType.Text))));
+        Assert.Empty(AxeErrors());
+
+        if (turnOff)
+        {
+            startup.AsCheckBox().Toggle();
+            FlaUI.Core.Tools.Retry.WhileFalse(() => startup.Patterns.Toggle.Pattern.ToggleState.Value == ToggleState.Off, TimeSpan.FromSeconds(3));
+        }
+
+        Find(welcome, "Skip", ControlType.Button)!.AsButton().Invoke();
+        var settings = WaitForWindow("Settings - RunnerTray");
+        Assert.NotNull(settings);
+
+        // Settings opens on the General tab, as from the offer after an update.
+        var box = Find(settings, "Start with Windows", ControlType.CheckBox);
+        Assert.NotNull(box);
+        Assert.True(box.IsEnabled);
+        Assert.Equal(turnOff ? ToggleState.Off : ToggleState.On, box.Patterns.Toggle.Pattern.ToggleState.Value);
+    }
+
+    [UiFact]
+    public void Welcome_window_shows_a_start_with_windows_policy_that_cannot_be_changed()
+    {
+        var welcome = Start("welcome", "Welcome to RunnerTray", "{\"DisableStartWithWindows\":1}");
+
+        var startup = Find(welcome, StartupBox, ControlType.CheckBox);
+        Assert.NotNull(startup);
+        Assert.False(startup.IsEnabled);
+        Assert.Equal(ToggleState.Off, startup.Patterns.Toggle.Pattern.ToggleState.Value);
+        Assert.Equal(PolicyNote, startup.Patterns.LegacyIAccessible.Pattern.Description.Value);
+        Assert.Empty(AxeErrors());
     }
 
     /// <summary>

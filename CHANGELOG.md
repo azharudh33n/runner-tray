@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1
+
+- **Start with Windows in the welcome window.** After a new install, the welcome window shows **Start RunnerTray when I sign in to Windows (recommended)** as its own check box, selected, with a note that you can change it later. It works before you sign in. **Done** and **Skip** both keep your choice; **Skip** never turns it off.
+- **One question after an update.** If you updated with Start with Windows off (for example from 0.9.9), RunnerTray asks once with the notification **Start RunnerTray with Windows?** Select **Turn on** or **Not now**. It does not ask when you turned RunnerTray off in Task Manager, or when your organization sets Start with Windows.
+- Without notification buttons, a message opens **Settings > General**, where you can turn Start with Windows on.
+- The tests of RunnerTray no longer write to your RunnerTray log or your Credential Manager when you run them on your PC.
+
 ## 1.3.0
 
 The biggest RunnerTray update since 0.9.9, which updates to it automatically and keeps your settings and sign-in. Windows 10 version 1809 or later, or Windows 11, on x64 or ARM64.

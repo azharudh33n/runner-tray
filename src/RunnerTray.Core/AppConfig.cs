@@ -154,6 +154,12 @@ public sealed class AppConfig
     /// <summary>The display for the team screen, as Windows names it (for example DISPLAY2). Empty: the main display.</summary>
     public string TeamScreenMonitor { get; set; } = "";
 
+    /// <summary>
+    /// True once RunnerTray offered Start with Windows: the welcome window closed, or the offer after an update
+    /// showed (see <see cref="StartupOffer"/>). It is offered only once. A setting of this PC: never exported.
+    /// </summary>
+    public bool StartupOffered { get; set; }
+
     public const int DefaultFeedPort = 8452;
 
     /// <summary>Lowest feed port. Lower ports are often used by Windows services.</summary>

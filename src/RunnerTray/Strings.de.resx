@@ -1031,9 +1031,6 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
   <data name="ReposHint" xml:space="preserve">
     <value>Namen durch Kommas getrennt. Leer: alle mit aktuellen Pushes.</value>
   </data>
-  <data name="StartupDescription" xml:space="preserve">
-    <value>RunnerTray startet, wenn Sie sich bei Windows anmelden.</value>
-  </data>
   <data name="AddEnterprise" xml:space="preserve">
     <value>GitHub-&amp;Enterprise-Server-Konto hinzufügen</value>
   </data>
@@ -1050,7 +1047,7 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
     <value>Über&amp;springen</value>
   </data>
   <data name="SkipDescription" xml:space="preserve">
-    <value>Schließt dieses Fenster und behält die Standardeinstellungen.</value>
+    <value>Schließt dieses Fenster und behält die Standardeinstellungen und Ihre Wahl für „Mit Windows starten“.</value>
   </data>
   <data name="DoneDescription" xml:space="preserve">
     <value>Speichert Ihre Auswahl und öffnet das Panel.</value>
@@ -1090,12 +1087,6 @@ Um den Zugriff von RunnerTray vollständig zu entfernen, widerrufen Sie ihn auch
   </data>
   <data name="CouldNotReadOrgs" xml:space="preserve">
     <value>Ihre Organisationen konnten nicht gelesen werden. Sie können später in den Einstellungen einen Besitzer wählen.</value>
-  </data>
-  <data name="WelcomeStartupOn" xml:space="preserve">
-    <value>Mit Windows s&amp;tarten: ein</value>
-  </data>
-  <data name="WelcomeStartupOff" xml:space="preserve">
-    <value>Mit Windows s&amp;tarten: aus</value>
   </data>
   <data name="SignInTitle" xml:space="preserve">
     <value>Mit GitHub anmelden - RunnerTray</value>
@@ -1419,5 +1410,26 @@ Jedes Ergebnis: gestartet, fehlgeschlagen, erneut fehlgeschlagen, behoben, erfol
   </data>
   <data name="SignInAgainSentence" xml:space="preserve">
     <value>Melden Sie sich erneut an.</value>
+  </data>
+  <data name="WelcomeStartupBox" xml:space="preserve">
+    <value>RunnerTray s&amp;tarten, wenn ich mich bei Windows anmelde (empfohlen)</value>
+  </data>
+  <data name="WelcomeStartupNote" xml:space="preserve">
+    <value>Sie können das später im Infobereichsmenü oder in den Einstellungen ändern.</value>
+  </data>
+  <data name="StartupOfferTitle" xml:space="preserve">
+    <value>RunnerTray mit Windows starten?</value>
+  </data>
+  <data name="StartupOfferText" xml:space="preserve">
+    <value>RunnerTray startet nicht, wenn Sie sich anmelden. Schalten Sie es ein, um Ihre Builds nach jedem Neustart zu sehen.</value>
+  </data>
+  <data name="StartupOfferTurnOn" xml:space="preserve">
+    <value>Einschalten</value>
+  </data>
+  <data name="StartupOfferNotNow" xml:space="preserve">
+    <value>Jetzt nicht</value>
+  </data>
+  <data name="StartupOfferBalloon" xml:space="preserve">
+    <value>RunnerTray startet nicht, wenn Sie sich anmelden. Wählen Sie diese Meldung, um die Einstellungen zu öffnen und es einzuschalten.</value>
   </data>
 </root>
