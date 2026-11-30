@@ -1031,9 +1031,6 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
   <data name="ReposHint" xml:space="preserve">
     <value>コンマ区切りの名前。空欄: 最近 push されたすべて。</value>
   </data>
-  <data name="StartupDescription" xml:space="preserve">
-    <value>Windows へのサインイン時に RunnerTray が起動します。</value>
-  </data>
   <data name="AddEnterprise" xml:space="preserve">
     <value>GitHub Enterprise Server のアカウントを追加(&amp;E)</value>
   </data>
@@ -1050,7 +1047,7 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
     <value>スキップ(&amp;K)</value>
   </data>
   <data name="SkipDescription" xml:space="preserve">
-    <value>このウィンドウを閉じ、既定の設定のままにします。</value>
+    <value>このウィンドウを閉じ、既定の設定と [Windows と同時に起動] の選択をそのままにします。</value>
   </data>
   <data name="DoneDescription" xml:space="preserve">
     <value>選択内容を保存してパネルを開きます。</value>
@@ -1090,12 +1087,6 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
   </data>
   <data name="CouldNotReadOrgs" xml:space="preserve">
     <value>Organization を読み取れませんでした。オーナーは後で設定で選べます。</value>
-  </data>
-  <data name="WelcomeStartupOn" xml:space="preserve">
-    <value>Windows と同時に起動(&amp;T): オン</value>
-  </data>
-  <data name="WelcomeStartupOff" xml:space="preserve">
-    <value>Windows と同時に起動(&amp;T): オフ</value>
   </data>
   <data name="SignInTitle" xml:space="preserve">
     <value>GitHub でサインイン - RunnerTray</value>
@@ -1419,5 +1410,26 @@ RunnerTray のアクセスを完全に削除するには、{0} でも取り消�
   </data>
   <data name="SignInAgainSentence" xml:space="preserve">
     <value>もう一度サインインしてください。</value>
+  </data>
+  <data name="WelcomeStartupBox" xml:space="preserve">
+    <value>Windows へのサインイン時に RunnerTray を起動する (推奨)(&amp;T)</value>
+  </data>
+  <data name="WelcomeStartupNote" xml:space="preserve">
+    <value>あとでトレイ メニューまたは設定で変更できます。</value>
+  </data>
+  <data name="StartupOfferTitle" xml:space="preserve">
+    <value>Windows と同時に RunnerTray を起動しますか?</value>
+  </data>
+  <data name="StartupOfferText" xml:space="preserve">
+    <value>サインイン時に RunnerTray は起動しません。オンにすると、再起動のたびにビルドが表示されます。</value>
+  </data>
+  <data name="StartupOfferTurnOn" xml:space="preserve">
+    <value>オンにする</value>
+  </data>
+  <data name="StartupOfferNotNow" xml:space="preserve">
+    <value>後で</value>
+  </data>
+  <data name="StartupOfferBalloon" xml:space="preserve">
+    <value>サインイン時に RunnerTray は起動しません。このメッセージを選ぶと設定が開き、オンにできます。</value>
   </data>
 </root>

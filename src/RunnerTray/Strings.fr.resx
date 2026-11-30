@@ -1031,9 +1031,6 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
   <data name="ReposHint" xml:space="preserve">
     <value>Noms séparés par des virgules. Vide : tous ceux avec des pushs récents.</value>
   </data>
-  <data name="StartupDescription" xml:space="preserve">
-    <value>RunnerTray démarre quand vous ouvrez une session Windows.</value>
-  </data>
   <data name="AddEnterprise" xml:space="preserve">
     <value>Ajouter un compte GitHub &amp;Enterprise Server</value>
   </data>
@@ -1050,7 +1047,7 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
     <value>&amp;Ignorer</value>
   </data>
   <data name="SkipDescription" xml:space="preserve">
-    <value>Ferme cette fenêtre et garde les paramètres par défaut.</value>
+    <value>Ferme cette fenêtre et garde les paramètres par défaut et votre choix pour Démarrer avec Windows.</value>
   </data>
   <data name="DoneDescription" xml:space="preserve">
     <value>Enregistre vos choix et ouvre le panneau.</value>
@@ -1090,12 +1087,6 @@ Pour supprimer complètement l’accès de RunnerTray, révoquez-le aussi sur {0
   </data>
   <data name="CouldNotReadOrgs" xml:space="preserve">
     <value>Impossible de lire vos organisations. Vous pourrez choisir un propriétaire plus tard dans Paramètres.</value>
-  </data>
-  <data name="WelcomeStartupOn" xml:space="preserve">
-    <value>Démarrer avec &amp;Windows : activé</value>
-  </data>
-  <data name="WelcomeStartupOff" xml:space="preserve">
-    <value>Démarrer avec &amp;Windows : désactivé</value>
   </data>
   <data name="SignInTitle" xml:space="preserve">
     <value>Se connecter avec GitHub - RunnerTray</value>
@@ -1419,5 +1410,26 @@ Chaque résultat : démarrée, en échec, à nouveau en échec, réparée, réus
   </data>
   <data name="SignInAgainSentence" xml:space="preserve">
     <value>Reconnectez-vous.</value>
+  </data>
+  <data name="WelcomeStartupBox" xml:space="preserve">
+    <value>Démarrer RunnerTray quand j’ouvre ma session &amp;Windows (recommandé)</value>
+  </data>
+  <data name="WelcomeStartupNote" xml:space="preserve">
+    <value>Vous pouvez le changer plus tard dans le menu de la zone de notification ou dans Paramètres.</value>
+  </data>
+  <data name="StartupOfferTitle" xml:space="preserve">
+    <value>Démarrer RunnerTray avec Windows ?</value>
+  </data>
+  <data name="StartupOfferText" xml:space="preserve">
+    <value>RunnerTray ne démarre pas quand vous ouvrez votre session. Activez-le pour voir vos builds après chaque redémarrage.</value>
+  </data>
+  <data name="StartupOfferTurnOn" xml:space="preserve">
+    <value>Activer</value>
+  </data>
+  <data name="StartupOfferNotNow" xml:space="preserve">
+    <value>Pas maintenant</value>
+  </data>
+  <data name="StartupOfferBalloon" xml:space="preserve">
+    <value>RunnerTray ne démarre pas quand vous ouvrez votre session. Sélectionnez ce message pour ouvrir Paramètres et l’activer.</value>
   </data>
 </root>

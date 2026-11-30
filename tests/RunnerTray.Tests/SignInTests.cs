@@ -203,7 +203,7 @@ public class SignedInTokenSourceTests
         Assert.Null(store.Read("github"));
     }
 
-    [Fact]
+    [SystemFact] // writes to the real Credential Manager: CI only
     public void Credential_manager_round_trip()
     {
         var store = new CredentialManagerStore();

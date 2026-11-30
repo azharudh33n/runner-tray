@@ -46,7 +46,7 @@ public partial class TranslationTests
         ["Welcome"] = new[]
         {
             "WelcomeSignIn|SignInAgain", "WelcomeUseCli", "WelcomeWatch", "WelcomeRepos", "AddEnterprise|EnterpriseAdded",
-            "WelcomeStartupOn|WelcomeStartupOff", "Done", "Skip",
+            "WelcomeStartupBox", "Done", "Skip",
         },
         ["Tray menu"] = new[]
         {

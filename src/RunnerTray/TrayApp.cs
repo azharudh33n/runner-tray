@@ -40,11 +40,12 @@ internal sealed class TrayApp : ApplicationContext
     private bool _refreshAgain;
     private bool _locked;
     private string? _balloonUrl;
+    private Action? _balloonClick; // instead of a page: what a click on the last balloon does
     private (NotificationMessage Message, ToolTipIcon Icon, DateTime At)? _balloonShown; // to combine balloons of one refresh
     private DateTime _lastProblemBalloon = DateTime.MinValue;
     private DateTime _ignoreConfigUntil = DateTime.MinValue;
     private string? _hotkeyProblemShown;
-    private bool _demoStartup; // demo and UI tests never touch the real Start with Windows entry
+    private bool _demoStartup; // demo and UI tests never touch the real Start with Windows entry; on, as after a new install
 
     // Team screen and CCTray feed.
     private readonly FeedServer? _feed; // null in demo mode and UI tests: they never open a network listener
@@ -64,6 +65,7 @@ internal sealed class TrayApp : ApplicationContext
         }
 
         _config = options.Demo ? DemoConfig(ReadPolicy()) : AppConfig.Load(policy: ReadPolicy());
+        _demoStartup = options.Demo; // demo mode shows a new install: Setup.exe turned Start with Windows on
 
         _popup = new PopupForm { AutoHide = options.TestUi is null, ConfigError = _config.LoadError, HidePassingRuns = _config.HidePassingRuns };
         _popup.RefreshRequested += (_, _) => RefreshNow();
@@ -100,7 +102,8 @@ internal sealed class TrayApp : ApplicationContext
         };
         _icon.BalloonTipClicked += (_, _) =>
         {
-            if (_balloonUrl is not null) Proc.OpenPage(_balloonUrl);
+            if (_balloonClick is not null) _balloonClick();
+            else if (_balloonUrl is not null) Proc.OpenPage(_balloonUrl);
         };
 
         // Toasts register RunnerTray with Windows (registry), so demo mode and UI tests never use them.
@@ -137,17 +140,18 @@ internal sealed class TrayApp : ApplicationContext
         RefreshNow();
         _ = RefreshLocalAsync();
         _ = DelayedUpdateCheckAsync();
-        if (!options.Demo) _ = ShowWhatsNewAsync(settingsFileExisted);
+        if (!options.Demo) _ = ShowWhatsNewAndStartupOfferAsync(settingsFileExisted);
         if (showWelcome) _ = ShowWelcomeAsync();
 
         switch (options.TestUi)
         {
-            case "settings": Post(OpenSettings); break;
+            case "settings": Post(() => OpenSettings()); break;
             case "settings-then-panel": Post(() => { OpenSettings(); OpenPopup(); }); break;
             case "signin": Post(() => SignIn(demo: true)); break;
             case "diagnostics": Post(OpenDiagnostics); break;
             case "workflow-rules": Post(() => { using var f = new WorkflowRulesForm(_config.WorkflowRules, new[] { "docs-portal" }); f.ShowDialog(); }); break;
             case "welcome": Post(ShowWelcome); break;
+            case "welcome-then-settings": Post(() => { ShowWelcome(); OpenSettings(startWithWindows: true); }); break; // Settings shows what Skip or Done kept
             case "account": Post(() => { using var f = new AccountForm(_config.Accounts[^1], adding: false); f.ShowDialog(); }); break;
             case "enterprise-signin": Post(() => { using var f = new EnterpriseSignInForm(_config.Accounts[^1], canUseApp: false); f.ShowDialog(); }); break;
             case "uninstall": Post(() => { using var f = new UninstallForm(installed: true); f.ShowDialog(); }); break;
@@ -520,6 +524,9 @@ internal sealed class TrayApp : ApplicationContext
             case ToastAction.Open: OpenPopup(); break;
             case ToastAction.OpenLogs: _ = OpenLogsAsync(command); break;
             case ToastAction.Mute when command.Mute is not null: MuteWorkflow(command.Mute); break;
+            case ToastAction.TurnOnStartup: TurnOnStartupFromOffer(); break;
+            case ToastAction.NotNow: break; // the offer is already remembered: nothing changes
+            case ToastAction.OpenSettings: OpenSettings(startWithWindows: true); break;
         }
     }
 
@@ -630,6 +637,12 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
+        ShowBalloon(message, icon);
+    }
+
+    /// <summary>Shows a balloon. A click opens the message's page, or runs <paramref name="click"/> when it is set.</summary>
+    private void ShowBalloon(NotificationMessage message, ToolTipIcon icon, Action? click = null)
+    {
         // A second balloon within its 8 seconds would hide the first and take its click page: combine them.
         if (_balloonShown is { } shown && DateTime.Now - shown.At < TimeSpan.FromMilliseconds(BalloonMilliseconds))
         {
@@ -639,6 +652,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _balloonShown = (message, icon, DateTime.Now);
         _balloonUrl = message.Url;
+        _balloonClick = click;
         _icon.ShowBalloonTip(BalloonMilliseconds, message.Title, message.Text, icon);
     }
 
@@ -1070,7 +1084,8 @@ internal sealed class TrayApp : ApplicationContext
 
     // ---------- settings ----------
 
-    private void OpenSettings()
+    /// <param name="startWithWindows">Open on the General tab with the focus on Start with Windows.</param>
+    private void OpenSettings(bool startWithWindows = false)
     {
         _popup.Hide();
         if (_dialogs.BringToFront(SettingsDialog))
@@ -1084,6 +1099,7 @@ internal sealed class TrayApp : ApplicationContext
             account => _watches.FirstOrDefault(w => w.Account.Id == account.Id)?.Login,
             (owner, account) => SavedAccount(account) is { } saved && ShowSignInDialog(owner, false, saved),
             account => SavedAccount(account)?.Tokens.Kind is TokenKind.None);
+        if (startWithWindows) form.ShowStartWithWindows();
         if (_dialogs.Show(SettingsDialog, form) != DialogResult.OK)
         {
             return;
@@ -1447,19 +1463,84 @@ internal sealed class TrayApp : ApplicationContext
             : Lang.Format(Strings.MenuUpdateTo, _updater.PendingVersion);
     }
 
-    /// <summary>On the first start of a new version, one balloon that opens its release page. Never on a first install.</summary>
-    private async Task ShowWhatsNewAsync(bool settingsFileExisted)
+    /// <summary>
+    /// On the first start of a new version, one notification that opens its release page. Never on a first install.
+    /// Then, once, the Start with Windows offer for a user who updated with it off (<see cref="StartupOffer"/>): a
+    /// separate notification <see cref="StartupOffer.Delay"/> after start-up, so it never shows at the same moment.
+    /// </summary>
+    private async Task ShowWhatsNewAndStartupOfferAsync(bool settingsFileExisted)
     {
         // Earlier versions kept no version record; a settings file or saved data means this is an update, not a first
         // install. The settings file also covers 0.9.9 users who never signed in, who have no saved data.
         var version = WhatsNewNotice.Check(AppVersion.Text, ranBefore: FirstStart.RanBefore(settingsFileExisted, File.Exists(SnapshotStore.DefaultPath)));
-        if (version is null)
+        var started = DateTime.UtcNow;
+        if (version is not null)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5)); // the tray is often still starting after an update restart
+            Balloon("RunnerTray", Lang.Format(Strings.UpdatedTo, version), ToolTipIcon.Info, Releases.PageUrl(version));
+        }
+
+        if (!ShouldOfferStartup(settingsFileExisted || version is not null))
         {
             return;
         }
 
-        await Task.Delay(TimeSpan.FromSeconds(5)); // the tray is often still starting after an update restart
-        Balloon("RunnerTray", Lang.Format(Strings.UpdatedTo, version), ToolTipIcon.Info, Releases.PageUrl(version));
+        var wait = StartupOffer.Delay - (DateTime.UtcNow - started);
+        if (wait > TimeSpan.Zero) await Task.Delay(wait);
+        if (ShouldOfferStartup(ranBefore: true)) // checked again: the user may have turned it on meanwhile
+        {
+            ShowStartupOffer();
+        }
+    }
+
+    private bool ShouldOfferStartup(bool ranBefore) => StartupOffer.ShouldOffer(
+        demo: _options.Demo || _options.TestUi is not null, ranBefore, CurrentStartup, _config.Policy.StartWithWindows,
+        offeredBefore: _config.StartupOffered, canSave: _config.LoadError is null);
+
+    /// <summary>
+    /// "Start RunnerTray with Windows?" with Turn on and Not now. Shown once: it is remembered as soon as it shows.
+    /// Without toasts, a balloon whose click opens Settings on the General tab; a balloon click never changes the setting.
+    /// </summary>
+    private void ShowStartupOffer()
+    {
+        Log.Info("Offering Start with Windows (off after an update).");
+        RememberStartupOffered();
+        if (_toasts?.ShowStartupOffer(_config.PlaySound) == true)
+        {
+            return;
+        }
+
+        ShowBalloon(new NotificationMessage(Strings.StartupOfferTitle, Strings.StartupOfferBalloon, false, null), ToolTipIcon.Info,
+            () => OpenSettings(startWithWindows: true));
+    }
+
+    /// <summary>"Turn on" in the offer. A policy set since the offer wins: nothing changes then.</summary>
+    private void TurnOnStartupFromOffer()
+    {
+        RememberStartupOffered(); // also when Windows started RunnerTray for the click
+        if (_config.Policy.StartWithWindows is null)
+        {
+            SetStartup(true);
+        }
+        else
+        {
+            SyncStartupItem();
+        }
+    }
+
+    /// <summary>Saves that Start with Windows was offered (welcome window or notification), so it is offered once.</summary>
+    private void RememberStartupOffered()
+    {
+        if (_config.StartupOffered)
+        {
+            return;
+        }
+
+        _config.StartupOffered = true;
+        if (!TrySaveConfig())
+        {
+            Log.Warn("Could not save that Start with Windows was offered.");
+        }
     }
 
     // ---------- first start ----------
@@ -1489,28 +1570,33 @@ internal sealed class TrayApp : ApplicationContext
             return;
         }
 
-        var startup = CurrentStartup == StartupState.On;
         // The welcome window sets up the first account and starts with its values (demo mode shows a first start).
         var shownOwner = _options.Demo ? "" : _config.Accounts[0].Owner;
         var shownRepos = _options.Demo ? new List<string>() : _config.Accounts[0].Repos.ToList();
-        var options = new WelcomeOptions(DetectSignInAsync, owner => ShowSignInDialog(owner, demo: _services is null), LoadOwnersAsync, startup,
+        var options = new WelcomeOptions(DetectSignInAsync, owner => ShowSignInDialog(owner, demo: _services is null), LoadOwnersAsync, CurrentStartup,
             shownOwner)
         {
+            StartupPolicy = _config.Policy.StartWithWindows,
             AddEnterpriseAccount = AddEnterpriseAccount,
             CurrentRepos = shownRepos,
         };
         using var form = new WelcomeForm(options);
-        if (_dialogs.Show(WelcomeDialog, form) != DialogResult.OK)
-        {
-            return;
-        }
+        var result = _dialogs.Show(WelcomeDialog, form);
 
-        if (form.StartWithWindows != startup)
+        // Done and Skip both apply the Start with Windows check box. Without a change it stays as it is: Skip never turns it off.
+        if (form.StartWithWindows != options.StartWithWindows)
         {
             SetStartup(form.StartWithWindows);
         }
 
+        if (result != DialogResult.OK)
+        {
+            RememberStartupOffered(); // the user saw the choice: no offer after a later update
+            return;
+        }
+
         var updated = _config.Clone();
+        updated.StartupOffered = true;
         WelcomeChoices.Apply(updated.Accounts[0], shownOwner, shownRepos, form.ChosenOwner, form.Repos); // only what the user changed
         updated.Normalize();
         updated.ApplyPolicy(_config.Policy); // an owner or repositories the organization sets stay set

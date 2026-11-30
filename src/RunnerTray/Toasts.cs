@@ -59,7 +59,40 @@ internal sealed class Toasts
     /// <param name="message">Title, text, and the run for the buttons.</param>
     /// <param name="sound">Play the Windows notification sound.</param>
     /// <param name="important">A failure or warning: the toast stays on screen longer (about 25 seconds instead of 7).</param>
-    public bool Show(NotificationMessage message, bool sound, bool important = false)
+    public bool Show(NotificationMessage message, bool sound, bool important = false) => TryShow(
+        message.Title,
+        message.Text,
+        builder =>
+        {
+            if (message.Run is { } run)
+            {
+                builder.AddButton(new ToastButton(Strings.ToastOpenRun, new ToastCommand(ToastAction.Open, run.Url).Format()));
+                builder.AddButton(new ToastButton(Strings.ToastOpenLogs, new ToastCommand(ToastAction.OpenLogs, run.Url, run.Id).Format()));
+                if (message.MutePattern is { } pattern)
+                {
+                    builder.AddButton(new ToastButton(Strings.ToastMuteWorkflow, new ToastCommand(ToastAction.Mute, Mute: pattern).Format()));
+                }
+            }
+        },
+        new ToastCommand(ToastAction.Open, message.Url),
+        sound,
+        important);
+
+    /// <summary>
+    /// The Start with Windows offer after an update (<see cref="StartupOffer"/>): "Turn on" and "Not now". A click on
+    /// the toast itself opens Settings on the General tab. False when the caller must show a balloon instead.
+    /// </summary>
+    public bool ShowStartupOffer(bool sound) => TryShow(
+        Strings.StartupOfferTitle,
+        Strings.StartupOfferText,
+        builder => builder
+            .AddButton(new ToastButton(Strings.StartupOfferTurnOn, new ToastCommand(ToastAction.TurnOnStartup).Format()))
+            .AddButton(new ToastButton(Strings.StartupOfferNotNow, new ToastCommand(ToastAction.NotNow).Format())),
+        new ToastCommand(ToastAction.OpenSettings),
+        sound,
+        important: true); // stays longer on screen, so the user has time to choose
+
+    private bool TryShow(string title, string text, Action<ToastContentBuilder> addButtons, ToastCommand launch, bool sound, bool important)
     {
         try
         {
@@ -78,18 +111,9 @@ internal sealed class Toasts
             }
 
             var builder = new ToastContentBuilder()
-                .AddText(message.Title, hintMaxLines: 1)
-                .AddText(message.Text);
-            if (message.Run is { } run)
-            {
-                builder.AddButton(new ToastButton(Strings.ToastOpenRun, new ToastCommand(ToastAction.Open, run.Url).Format()));
-                builder.AddButton(new ToastButton(Strings.ToastOpenLogs, new ToastCommand(ToastAction.OpenLogs, run.Url, run.Id).Format()));
-                if (message.MutePattern is { } pattern)
-                {
-                    builder.AddButton(new ToastButton(Strings.ToastMuteWorkflow, new ToastCommand(ToastAction.Mute, Mute: pattern).Format()));
-                }
-            }
-
+                .AddText(title, hintMaxLines: 1)
+                .AddText(text);
+            addButtons(builder);
             builder.AddAudio(new ToastAudio { Silent = !sound });
             if (important)
             {
@@ -97,7 +121,7 @@ internal sealed class Toasts
             }
 
             var content = builder.GetToastContent();
-            content.Launch = new ToastCommand(ToastAction.Open, message.Url).Format();
+            content.Launch = launch.Format();
             notifier.Show(new ToastNotification(content.GetXml()) { ExpirationTime = DateTimeOffset.Now.AddDays(1) });
             return true;
         }

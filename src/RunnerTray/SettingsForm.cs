@@ -16,6 +16,8 @@ internal sealed class SettingsForm : Form
     private static int NoteWidth => Theme.Scaled(540);
 
     private readonly AppConfig _config;
+    private readonly TabControl _tabs;
+    private readonly TabPage _generalTab;
     private readonly Func<AccountConfig, string> _accountState;
     private readonly Func<AccountConfig, string?> _viewerLogin;
     private readonly List<AccountConfig> _accountList;
@@ -345,6 +347,8 @@ internal sealed class SettingsForm : Form
         notifications.SetColumnSpan(quiet, 2);
 
         var general = Page(Strings.TabGeneral);
+        _tabs = tabs;
+        _generalTab = (TabPage)general.Parent!;
         Row(general, Strings.LabelHotkey, _hotkey, policy.Hotkey is null ? Strings.HintHotkey : PolicySettings.Note);
         _hotkey.Enabled = policy.Hotkey is null;
         // Language: the note on the same line as the list, so the General tab stays within 700 pixels.
@@ -516,7 +520,7 @@ internal sealed class SettingsForm : Form
         {
             _events[i].Checked = _config.NotifyEvents.Contains(NotificationPolicy.EventGroups[i], StringComparer.OrdinalIgnoreCase);
         }
-        _startup.Checked = policy.StartWithWindows ?? startup == StartupState.On;
+        _startup.Checked = StartupOffer.IsChecked(startup, policy.StartWithWindows); // Off and turned off in Task Manager: not checked
         _autoUpdate.Checked = _config.AutoUpdate;
         _channel.Items.AddRange(new object[] { Strings.ChannelStable, Strings.ChannelBeta });
         _channel.SelectedIndex = _config.UpdateChannel == UpdateChannels.Beta ? 1 : 0;
@@ -593,6 +597,13 @@ internal sealed class SettingsForm : Form
     }
 
     public bool StartWithWindows => _startup.Checked;
+
+    /// <summary>Opens on the General tab with the focus on Start with Windows (the offer after an update).</summary>
+    public void ShowStartWithWindows()
+    {
+        _tabs.SelectedTab = _generalTab;
+        if (_startup.Enabled) ActiveControl = _startup;
+    }
 
     private static IEnumerable<Control> Descendants(Control parent)
     {

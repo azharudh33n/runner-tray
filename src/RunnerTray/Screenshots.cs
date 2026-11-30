@@ -26,6 +26,7 @@ internal static class Screenshots
             RenderPopup(snapshot, local, ThemeModes.Dark, Path.Combine(folder, $"popup-{Lang.Setting}.png")).Dispose();
             using var translated = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts(), Language = Lang.Setting }, _ => Strings.AccountStateDemo, StartupState.On, true);
             SaveWindow(translated, Path.Combine(folder, $"settings-{Lang.Setting}.png"));
+            SaveWelcome(Path.Combine(folder, $"welcome-{Lang.Setting}.png"));
             return;
         }
 
@@ -64,6 +65,8 @@ internal static class Screenshots
         {
             SaveWindow(signIn, Path.Combine(folder, "sign-in.png"));
         }
+
+        SaveWelcome(Path.Combine(folder, "welcome.png"));
 
         using (var settings = new SettingsForm(new AppConfig { Accounts = DemoSource.Accounts() }, _ => Lang.Format(Strings.AccountStateSignedInAs, "octo-dev", "GitHub"), StartupState.On, true))
         {
@@ -240,6 +243,14 @@ internal static class Screenshots
             using var path = Theme.Rounded(new RectangleF(r.X - grow, r.Y - grow + 8f, r.Width + 2f * grow, r.Height + 2f * grow), radius + grow);
             g.FillPath(shadow, path);
         }
+    }
+
+    /// <summary>The welcome window of a new install (Start with Windows on), before the sign-in. For review on CI, not the README.</summary>
+    private static void SaveWelcome(string path)
+    {
+        using var welcome = new WelcomeForm(new WelcomeOptions(
+            _ => Task.FromResult(TokenKind.None), _ => false, _ => Task.FromException<OwnerList>(new OperationCanceledException()), StartupState.On, ""));
+        SaveWindow(welcome, path);
     }
 
     /// <summary>Shows a window off screen, lets it finish loading, and saves an image of it.</summary>
