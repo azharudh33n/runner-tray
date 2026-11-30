@@ -32,6 +32,8 @@ On an ARM64 PC, use `RunnerTray-win-arm64-Setup.exe --silent`.
   Setup.exe turns on **Start with Windows** (unless a [policy](#policies-group-policy-and-intune) says otherwise)
   and RunnerTray shows the welcome window. Setup.exe over an existing copy keeps the users Start with Windows
   choice, the Task Manager setting and the settings, and shows no welcome window.
+- After an update, a user with Start with Windows off (not turned off in Task Manager) gets one notification
+  that offers to turn it on. A Start with Windows policy stops this offer.
 - RunnerTray updates itself from GitHub Releases. To control updates, use the `AutoUpdate` and
   `UpdateChannel` [policies](#policies-group-policy-and-intune).
 - Download both Setup.exe files and `SHA256SUMS.txt` from the

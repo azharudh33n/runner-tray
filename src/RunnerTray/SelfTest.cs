@@ -38,7 +38,7 @@ internal static class SelfTest
             using (var diagnostics = new DiagnosticsForm(() => "self-test")) Render(diagnostics);
             using (var rules = new WorkflowRulesForm(new[] { new WorkflowRule("web/Deploy", WorkflowNotify.All) }, new[] { "docs" })) Render(rules);
             using (var welcome = new WelcomeForm(new WelcomeOptions(
-                _ => Task.FromResult(TokenKind.None), _ => false, _ => Task.FromException<OwnerList>(new OperationCanceledException()), true, "")))
+                _ => Task.FromResult(TokenKind.None), _ => false, _ => Task.FromException<OwnerList>(new OperationCanceledException()), StartupState.On, "")))
             {
                 Render(welcome);
             }

@@ -11,6 +11,15 @@ public enum ToastAction
 
     /// <summary>Add the workflow to the mute list and save the settings.</summary>
     Mute,
+
+    /// <summary>"Turn on" in the Start with Windows offer (<see cref="StartupOffer"/>).</summary>
+    TurnOnStartup,
+
+    /// <summary>"Not now" in the Start with Windows offer: nothing changes.</summary>
+    NotNow,
+
+    /// <summary>Open Settings on the General tab. The body of the Start with Windows offer.</summary>
+    OpenSettings,
 }
 
 /// <summary>
@@ -58,6 +67,9 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
             "open" => ToastAction.Open,
             "logs" => ToastAction.OpenLogs,
             "mute" => ToastAction.Mute,
+            "startup-on" => ToastAction.TurnOnStartup,
+            "not-now" => ToastAction.NotNow,
+            "settings" => ToastAction.OpenSettings,
             _ => null,
         };
         if (action is null)
@@ -85,6 +97,9 @@ public sealed record ToastCommand(ToastAction Action, string? Url = null, long R
     {
         ToastAction.OpenLogs => "logs",
         ToastAction.Mute => "mute",
+        ToastAction.TurnOnStartup => "startup-on",
+        ToastAction.NotNow => "not-now",
+        ToastAction.OpenSettings => "settings",
         _ => "open",
     };
 }

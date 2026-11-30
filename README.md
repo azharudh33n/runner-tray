@@ -91,7 +91,9 @@ Download from the [latest release](https://github.com/azharudh33n/runner-tray/re
 | Installer | [`RunnerTray-win-Setup.exe`](https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-Setup.exe) | [`RunnerTray-win-arm64-Setup.exe`](https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-arm64-Setup.exe) |
 | Portable zip | [`RunnerTray-win-Portable.zip`](https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-Portable.zip) | [`RunnerTray-win-arm64-Portable.zip`](https://github.com/azharudh33n/runner-tray/releases/latest/download/RunnerTray-win-arm64-Portable.zip) |
 
-- **Installer:** installs for your Windows user only and adds RunnerTray to the Start menu.
+- **Installer:** installs for your Windows user only and adds RunnerTray to the Start menu. Then
+  RunnerTray starts and opens the welcome window, which is the setup step: sign in, choose what to
+  watch, and choose **Start RunnerTray when I sign in to Windows** (on by default).
 - **Portable zip:** extract it to a folder and run `RunnerTray.exe`.
 - **Updates:** both update themselves from GitHub Releases. To get pre-releases, set **Get updates
   from** to **Beta** in **Settings > General**.
@@ -112,8 +114,12 @@ To try RunnerTray without a GitHub account, run `RunnerTray.exe --demo`.
    the `^` arrow.
 2. In the welcome window, select **Sign in with GitHub…**. Copy the code, paste it on the GitHub
    page, and select **Authorize**.
-3. Choose your account or an organization to watch, then select **Done**. Left-click the tray icon
-   to open the panel.
+3. Choose your account or an organization to watch.
+4. Keep **Start RunnerTray when I sign in to Windows (recommended)** selected, so RunnerTray is
+   there after every restart. Then select **Done**. Left-click the tray icon to open the panel.
+
+If you updated from an older version and Start with Windows is off, RunnerTray asks once with a
+notification. See [Start with Windows](docs/USER-GUIDE.md#start-with-windows).
 
 For organization repositories, single sign-on and GitHub Enterprise Server, see
 [First start and sign-in](docs/USER-GUIDE.md#first-start-and-sign-in).

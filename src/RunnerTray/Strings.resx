@@ -1030,9 +1030,6 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
   <data name="ReposHint" xml:space="preserve">
     <value>Comma-separated names. Empty: all with recent pushes.</value>
   </data>
-  <data name="StartupDescription" xml:space="preserve">
-    <value>RunnerTray starts when you sign in to Windows.</value>
-  </data>
   <data name="AddEnterprise" xml:space="preserve">
     <value>Add a GitHub &amp;Enterprise Server account</value>
   </data>
@@ -1049,7 +1046,7 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
     <value>S&amp;kip</value>
   </data>
   <data name="SkipDescription" xml:space="preserve">
-    <value>Closes this window and keeps the default settings.</value>
+    <value>Closes this window and keeps the default settings and your Start with Windows choice.</value>
   </data>
   <data name="DoneDescription" xml:space="preserve">
     <value>Saves your choices and opens the panel.</value>
@@ -1089,12 +1086,6 @@ To remove RunnerTray's access completely, also revoke it on {0} (Settings &gt; A
   </data>
   <data name="CouldNotReadOrgs" xml:space="preserve">
     <value>Could not read your organizations. You can choose an owner later in Settings.</value>
-  </data>
-  <data name="WelcomeStartupOn" xml:space="preserve">
-    <value>S&amp;tart with Windows: on</value>
-  </data>
-  <data name="WelcomeStartupOff" xml:space="preserve">
-    <value>S&amp;tart with Windows: off</value>
   </data>
   <data name="SignInTitle" xml:space="preserve">
     <value>Sign in with GitHub - RunnerTray</value>
@@ -1418,5 +1409,26 @@ Every result: started, failed, failed again, fixed, passed. Failures only: faile
   </data>
   <data name="SignInAgainSentence" xml:space="preserve">
     <value>Sign in again.</value>
+  </data>
+  <data name="WelcomeStartupBox" xml:space="preserve">
+    <value>S&amp;tart RunnerTray when I sign in to Windows (recommended)</value>
+  </data>
+  <data name="WelcomeStartupNote" xml:space="preserve">
+    <value>You can change this later in the tray menu or Settings.</value>
+  </data>
+  <data name="StartupOfferTitle" xml:space="preserve">
+    <value>Start RunnerTray with Windows?</value>
+  </data>
+  <data name="StartupOfferText" xml:space="preserve">
+    <value>RunnerTray does not start when you sign in. Turn it on to see your builds after every restart.</value>
+  </data>
+  <data name="StartupOfferTurnOn" xml:space="preserve">
+    <value>Turn on</value>
+  </data>
+  <data name="StartupOfferNotNow" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="StartupOfferBalloon" xml:space="preserve">
+    <value>RunnerTray does not start when you sign in. Select this message to open Settings and turn it on.</value>
   </data>
 </root>

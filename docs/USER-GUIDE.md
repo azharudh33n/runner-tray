@@ -10,6 +10,7 @@ The screenshots use made-up demo data (`RunnerTray.exe --demo`).
 
 - [Install and updates](#install-and-updates)
 - [First start and sign-in](#first-start-and-sign-in)
+- [Start with Windows](#start-with-windows)
 - [Several accounts](#several-accounts)
 - [GitHub Enterprise Server](#github-enterprise-server)
 - [Organizations and single sign-on](#organizations-and-single-sign-on)
@@ -67,11 +68,16 @@ The first time RunnerTray starts for your Windows user (after a new install, or 
 2. **Choose what to watch.** **Watch** lists your account and your organizations, and says where
    RunnerTray is installed. You can also type repository names. Empty means every repository with
    recent pushes.
-3. **Start with Windows.** The check box says "on" or "off".
+3. **Start with Windows.** **Start RunnerTray when I sign in to Windows (recommended)** is selected
+   after a new install. Clear it if you start RunnerTray yourself. You can change it before you sign in.
+
+The welcome window is the setup step of the install: Setup.exe has no options page, so it starts
+RunnerTray and RunnerTray opens this window.
 
 Step 2 and **Done** are available after you sign in; until then, Enter selects **Sign in with GitHub…**.
-Select **Done** to save and open the panel. Select **Skip** to keep the default settings. You can
-change everything later in **Settings**.
+Select **Done** to save and open the panel. Select **Skip** to keep the default settings. **Done**
+and **Skip** both keep your Start with Windows choice: **Skip** never turns it off. You can change
+everything later in **Settings**.
 
 ### Sign in with GitHub
 
@@ -106,6 +112,29 @@ revoke it in [GitHub > Settings > Applications](https://github.com/settings/apps
 If you did not sign in, RunnerTray uses your `gh auth login` sign-in. It also uses a `GITHUB_TOKEN`
 environment variable. To see the runners of an organization with the GitHub CLI sign-in, run
 `gh auth refresh -h github.com -s admin:org`.
+
+## Start with Windows
+
+When Start with Windows is on, RunnerTray starts when you sign in to Windows, so you see your builds
+after every restart.
+
+- **New install.** Setup.exe turns Start with Windows on for a new Windows user. The welcome window
+  shows it as **Start RunnerTray when I sign in to Windows (recommended)**. Clear the check box if
+  you do not want it. The portable zip starts with it off; select it in the welcome window.
+- **Update.** An update keeps your choice, also when it is off. If Start with Windows is off after
+  an update, RunnerTray asks once with the notification **Start RunnerTray with Windows?** Select
+  **Turn on** to turn it on, or **Not now** to keep it off. RunnerTray does not ask again. If
+  Windows cannot show notifications with buttons, a message shows instead: select it to open
+  **Settings > General**, where you can turn it on.
+- **Task Manager.** If you turn RunnerTray off in the Startup tab of Task Manager (or in **Settings >
+  Apps > Startup** of Windows), RunnerTray respects that. The tray menu says "off in Task Manager",
+  and RunnerTray does not ask after an update. Select it in the tray menu or in **Settings >
+  General** to turn it on again.
+- **Your organization.** An IT policy can turn Start with Windows on or off for you. Then the check
+  box in the welcome window and in **Settings** cannot be changed and says "Set by your
+  organization.", and RunnerTray does not ask after an update. See the [admin guide](ADMIN.md).
+
+To change it later, use **Start with Windows** in the tray menu or in **Settings > General**.
 
 ## Several accounts
 
@@ -208,7 +237,7 @@ or "off", an update when one is ready, Uninstall RunnerTray (portable copy: Remo
 
 **Start with Windows.** The menu item says "on" or "off" and has a check mark when it is on. If you
 turn RunnerTray off in the Startup tab of Task Manager, the menu says "off in Task Manager". Select
-it to turn it on again.
+it to turn it on again. See [Start with Windows](#start-with-windows).
 
 ## The panel
 
@@ -538,7 +567,7 @@ panel says when runs are filtered.
 | Theme | System | **System** follows **Settings > Personalization > Colors > Choose your app mode** in Windows, and changes when Windows does. Or choose **Light** or **Dark**. High contrast mode always uses your system colors. |
 | Group runs by | None | Headers in Recent runs: by **Repository** (in list order) or by **Status** (failed, running, queued, passed, cancelled). |
 | Compact rows | Off | Smaller rows, one line for each run. |
-| Start with Windows | On (new install), off (portable) | Start RunnerTray when you sign in to Windows. Updates, and Setup.exe over a copy that has settings, keep your choice, also when you turned it off in Task Manager. |
+| Start with Windows | On (new install), off (portable) | Start RunnerTray when you sign in to Windows. Updates, and Setup.exe over a copy that has settings, keep your choice, also when you turned it off in Task Manager. See [Start with Windows](#start-with-windows). |
 | Install updates automatically | On | Installer and portable zip only. |
 | Get updates from | Stable releases | The update channel. **Beta** also installs pre-releases. A change applies at the next update check. |
 | Export settings, Import settings | | See [Share settings with your team](#share-settings-with-your-team). |

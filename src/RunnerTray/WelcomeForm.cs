@@ -4,15 +4,21 @@ namespace RunnerTray;
 /// <param name="DetectSignIn">Finds the token RunnerTray would use now.</param>
 /// <param name="SignIn">Shows "Sign in with GitHub" over the given window. True when the user signed in.</param>
 /// <param name="LoadOwners">Reads the signed-in user and their organizations.</param>
-/// <param name="StartWithWindows">True when Start with Windows is on now.</param>
+/// <param name="Startup">Start with Windows now (on after a new install).</param>
 /// <param name="CurrentOwner">The owner in the settings now. Empty: the signed-in user.</param>
 internal sealed record WelcomeOptions(
     Func<CancellationToken, Task<TokenKind>> DetectSignIn,
     Func<IWin32Window, bool> SignIn,
     Func<CancellationToken, Task<OwnerList>> LoadOwners,
-    bool StartWithWindows,
+    StartupState Startup,
     string CurrentOwner)
 {
+    /// <summary>The organization's Start with Windows policy: the check box shows it and cannot be changed. Null: none.</summary>
+    public bool? StartupPolicy { get; init; }
+
+    /// <summary>The check box as the window shows it at first. Closing with Done or Skip applies only a change from this.</summary>
+    public bool StartWithWindows => StartupOffer.IsChecked(Startup, StartupPolicy);
+
     /// <summary>Opens the account dialog for a GitHub Enterprise Server account over the given window. True when added. Null: no link.</summary>
     public Func<IWin32Window, bool>? AddEnterpriseAccount { get; init; }
 
@@ -21,10 +27,12 @@ internal sealed record WelcomeOptions(
 }
 
 /// <summary>
-/// First start: sign in, choose what to watch, Start with Windows, on one small window.
+/// First start: sign in, choose what to watch, Start with Windows, on one small window. It is the setup step of the
+/// install: Setup.exe has no options page and starts RunnerTray when it finishes.
 /// Done saves the choices and opens the panel; Skip keeps the defaults. Until the user is signed in, step 2 and
-/// Done are off and Sign in is the default button (see <see cref="WelcomeSteps"/>). Standard controls with system
-/// colours, so the keyboard, Narrator and high contrast work as in any Windows dialog.
+/// Done are off and Sign in is the default button (see <see cref="WelcomeSteps"/>). The Start with Windows check box
+/// works at all times, and Done and Skip both apply it. Standard controls with system colours, so the keyboard,
+/// Narrator and high contrast work as in any Windows dialog.
 /// </summary>
 internal sealed class WelcomeForm : Form
 {
@@ -119,11 +127,22 @@ internal sealed class WelcomeForm : Form
         _owner.SelectedIndex = _owner.Items.Count - 1;
         _repos.Text = string.Join(", ", options.CurrentRepos);
 
-        // The state in words too, so on and off never look alike.
+        // Start with Windows: the most visible choice (bold), with a note under it. Not GitHub-related, so it works
+        // before the sign-in. The organization's policy: shown, cannot be changed.
+        _startup.Text = Strings.WelcomeStartupBox;
+        _startup.Font = bold;
+        _startup.Margin = new Padding(0, 2, 0, 0);
         _startup.Checked = options.StartWithWindows;
-        _startup.CheckedChanged += (_, _) => SyncStartupText();
-        _startup.AccessibleDescription = Strings.StartupDescription;
-        SyncStartupText();
+        _startup.Enabled = options.StartupPolicy is null;
+        var startupNote = new Label
+        {
+            AutoSize = true, MaximumSize = new Size(width - Theme.Scaled(20), 0), ForeColor = SystemColors.GrayText,
+            Margin = new Padding(20, 0, 0, 0),
+            Text = options.StartupPolicy is not null ? PolicySettings.Note
+                : options.Startup == StartupState.DisabledInWindows ? Strings.StartupDisabledNote
+                : Strings.WelcomeStartupNote,
+        };
+        _startup.AccessibleDescription = startupNote.Text;
 
         // A work account on a GitHub Enterprise Server: the account dialog. Its own section shows in the panel.
         var enterprise = new LinkLabel
@@ -155,7 +174,7 @@ internal sealed class WelcomeForm : Form
             intro,
             Heading(Strings.StepSignIn), _status, signInButtons,
             Heading(Strings.StepWatch), grid, enterprise,
-            Heading(Strings.StepStartup), _startup,
+            Heading(Strings.StepStartup), _startup, startupNote,
             buttons,
         });
         Controls.Add(layout);
@@ -303,8 +322,6 @@ internal sealed class WelcomeForm : Form
             if (!IsDisposed) _owner.Enabled = true;
         }
     }
-
-    private void SyncStartupText() => _startup.Text = _startup.Checked ? Strings.WelcomeStartupOn : Strings.WelcomeStartupOff;
 
     private void SetStatus(string text)
     {
